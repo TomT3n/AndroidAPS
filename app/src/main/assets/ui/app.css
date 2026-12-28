@@ -17,7 +17,7 @@ h1,h2,h3,p{margin:0}svg{display:block}[hidden]{display:none!important}.dim{color
 .tab{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;padding:max(10px,var(--topp,0px)) 16px 132px;display:flex;flex-direction:column;gap:14px;scrollbar-width:none;opacity:0;visibility:hidden;transform:translateY(10px);transition:opacity .22s,transform .32s var(--myk),visibility .22s}
 .tab.on{opacity:1;visibility:visible;transform:none}.tab>*{flex:none}
 .tab>h1{font-size:28px;font-weight:600;letter-spacing:-.6px;padding:10px 4px 0}
-.drag{position:absolute;z-index:6;left:50%;top:0;width:44px;height:44px;display:grid;place-items:center;border-radius:50%;background:var(--card);color:var(--dim);box-shadow:0 4px 18px #0003;opacity:0;pointer-events:none;transform:translate(-50%,-50px)}.drag svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}.drag.klar{color:var(--blue)}.drag.slipp{transition:transform .28s var(--myk),opacity .28s}.drag.gar svg{animation:sn .8s linear infinite}@keyframes sn{to{transform:rotate(360deg)}}
+.drag{position:absolute;z-index:6;left:50%;top:var(--topp,0px);width:44px;height:44px;display:grid;place-items:center;border-radius:50%;background:var(--card);color:var(--dim);box-shadow:0 4px 18px #0003;opacity:0;pointer-events:none;transform:translate(-50%,-50px)}.drag svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}.drag.klar{color:var(--blue)}.drag.slipp{transition:transform .28s var(--myk),opacity .28s}.drag.gar svg{animation:sn .8s linear infinite}@keyframes sn{to{transform:rotate(360deg)}}
 .pill{display:flex;align-items:center;gap:10px;min-height:48px;padding:0 18px 0 14px;border-radius:24px;background:var(--card)}
 .ib{width:48px;height:48px;border-radius:50%;background:var(--card);display:grid;place-items:center;flex:none}
 .note{display:flex;gap:12px;align-items:center;width:100%;border-radius:22px;padding:14px 18px;font-weight:600;background:var(--badbg);color:var(--badink)}.note.w{background:var(--warnbg);color:var(--warn)}
@@ -92,3 +92,9 @@ button{transition:background-color .2s,color .2s,transform .22s var(--myk),opaci
 .mid .val{line-height:1.05}
 @media (max-width:350px){.num{padding-left:14px;gap:6px}.num input{font-size:34px}.sum{padding-left:14px}.sum input{font-size:42px;letter-spacing:-2px}.pm{width:44px;height:44px}}
 #deler{padding-top:16px}
+
+/* A running dose. The strip lies over the menu on the other tabs */
+.gir{padding:14px 18px 16px}.gir p>*{display:block}.gir .gt{font-size:18px;font-weight:600}.gir .gu:empty{display:none}.gir .bar{height:10px;border-radius:5px;margin-top:12px}.gir .bar i{border-radius:5px;transition:width 1s linear}
+#gib{position:absolute;z-index:5;left:16px;right:16px;bottom:calc(108px + var(--bunn,0px));box-shadow:0 10px 30px #0006;border:1px solid var(--line)}
+.akt{padding:16px 0 0;display:grid;gap:4px}.akt .row{padding:0 20px}.akt .row b{font-size:26px;font-weight:500}.akt svg{width:100%;height:64px;margin-top:8px}.akt .fot{padding:0 20px 14px}
+.vp{border-radius:28px;background:var(--card);padding:16px 18px;display:grid;gap:10px}.vp .plot svg{height:130px}.vp .n{font-size:34px;font-weight:500;letter-spacing:-1px;line-height:1}.vp .tr{width:38px;height:38px}.vp .tr svg{width:20px;height:20px}

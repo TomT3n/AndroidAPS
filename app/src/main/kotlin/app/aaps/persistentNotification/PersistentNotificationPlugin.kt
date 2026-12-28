@@ -16,6 +16,7 @@ import android.graphics.BitmapFactory
 import androidx.core.app.NotificationCompat
 import androidx.core.app.RemoteInput
 import app.aaps.core.data.model.GlucoseUnit
+import app.aaps.core.data.model.BS
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.data.plugin.PluginType
 import app.aaps.core.interfaces.aps.Loop
@@ -235,12 +236,13 @@ class PersistentNotificationPlugin(
         return HomePanel.Content(
             value = last?.takeIf { WebUiRules.age(it.timestamp, now) != WebUiRules.Age.OLD }?.let { it.value * Constants.MGDL_TO_MMOLL },
             measuredAt = last?.timestamp,
-            arrow = trendCalculator.getTrendArrow(iobCobCalculator.ads)?.takeIf { it != TrendArrow.NONE && it != TrendArrow.TRIPLE_UP && it != TrendArrow.TRIPLE_DOWN }?.symbol,
+            arrow = trendCalculator.getTrendArrow(iobCobCalculator.ads),
             change = status?.let { it.delta * Constants.MGDL_TO_MMOLL },
             iob = iobCobCalculator.calculateIobFromBolus().iob + iobCobCalculator.calculateIobFromTempBasalsIncludingConvertedExtended().basaliob,
             cob = iobCobCalculator.getCobInfo("home panel").displayCob,
             basal = rate?.let { "Basal ${WebUiText.number(it, 2)} E per time" } ?: "Ingen aktiv dosering",
             readings = readings,
+            doses = persistenceLayer.getBolusesFromTime(now - HomePanel.SPAN_MS, ascending = true).filter { it.isValid && it.type == BS.Type.NORMAL && it.timestamp <= now },
             low = preferences.getRaw(UnitDoubleKey.OverviewLowMark) * Constants.MGDL_TO_MMOLL,
             high = preferences.getRaw(UnitDoubleKey.OverviewHighMark) * Constants.MGDL_TO_MMOLL,
             now = now

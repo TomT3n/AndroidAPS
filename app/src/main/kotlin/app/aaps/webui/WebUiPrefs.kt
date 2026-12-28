@@ -64,6 +64,22 @@ class WebUiPrefs(private val preferences: Preferences) {
         get() = preferences.get(WebUiBooleanKey.PanelGraph)
         set(value) = preferences.put(WebUiBooleanKey.PanelGraph, value)
 
+    var panelSimple: Boolean
+        get() = preferences.get(WebUiBooleanKey.PanelSimple)
+        set(value) = preferences.put(WebUiBooleanKey.PanelSimple, value)
+
+    var panelChange: Boolean
+        get() = preferences.get(WebUiBooleanKey.PanelChange)
+        set(value) = preferences.put(WebUiBooleanKey.PanelChange, value)
+
+    var panelActive: Boolean
+        get() = preferences.get(WebUiBooleanKey.PanelActive)
+        set(value) = preferences.put(WebUiBooleanKey.PanelActive, value)
+
+    var panelBasal: Boolean
+        get() = preferences.get(WebUiBooleanKey.PanelBasal)
+        set(value) = preferences.put(WebUiBooleanKey.PanelBasal, value)
+
     var panelNumber: Boolean
         get() = preferences.get(WebUiBooleanKey.PanelNumber)
         set(value) = preferences.put(WebUiBooleanKey.PanelNumber, value)

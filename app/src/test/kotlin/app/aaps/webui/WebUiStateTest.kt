@@ -10,7 +10,9 @@ import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.model.IDs
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.SourceSensor
+import app.aaps.core.data.model.TB
 import app.aaps.core.data.model.TE
+import app.aaps.core.data.model.TT
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.data.model.data.Block
 import app.aaps.core.data.model.data.TargetBlock
@@ -29,6 +31,8 @@ import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.profile.ProfileRepository
 import app.aaps.core.interfaces.profile.SingleProfile
 import app.aaps.core.interfaces.pump.BolusProgressData
+import app.aaps.core.interfaces.pump.BolusProgressState
+import app.aaps.core.interfaces.pump.PumpInsulin
 import app.aaps.core.interfaces.pump.PumpWithConcentration
 import app.aaps.core.interfaces.ui.AppIcon
 import app.aaps.core.interfaces.ui.AppIconSwitcher
@@ -39,6 +43,7 @@ import app.aaps.core.keys.IntKey
 import app.aaps.core.keys.StringKey
 import app.aaps.core.keys.UnitDoubleKey
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -49,6 +54,7 @@ import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.eq
@@ -114,7 +120,8 @@ class WebUiStateTest : TestBase() {
         val config: Config = mock()
         whenever(config.VERSION_NAME).thenReturn("test")
         val progress: BolusProgressData = mock()
-        whenever(progress.state).thenReturn(MutableStateFlow(null))
+        val dose = MutableStateFlow<BolusProgressState?>(null)
+        whenever(progress.state).thenReturn(dose)
         val messages: NotificationManager = mock()
         whenever(messages.notifications).thenReturn(MutableStateFlow(emptyList()))
         val insulins: InsulinManager = mock()
@@ -167,5 +174,21 @@ class WebUiStateTest : TestBase() {
         assertThat(ratios.map { it.jsonArray[0].jsonPrimitive.int }).containsExactly(0, 360).inOrder()
         assertThat(state.getValue("pod").jsonObject.getValue("res")).isEqualTo(JsonNull)
         assertThat(state.getValue("pct").jsonPrimitive.int).isEqualTo(100)
+        listOf("bolus", "tt", "tb").forEach { assertThat(state.getValue(it)).isEqualTo(JsonNull) }
+
+        // What runs now has to reach the page. In v6 it did not: a null was written over each of these
+        dose.value = BolusProgressState(
+            insulin = 3.0, isSMB = false, isPriming = false, percent = 40, status = TextRef.Literal(""), wearStatus = TextRef.Literal(""), delivered = PumpInsulin(1.25), stopPressed = false,
+            stopDeliveryEnabled = true
+        )
+        whenever(persistence.getTemporaryTargetActiveAt(any())).thenReturn(TT(timestamp = now, reason = TT.Reason.ACTIVITY, highTarget = 144.0, lowTarget = 144.0, duration = hour))
+        whenever(persistence.getTemporaryBasalActiveAt(any())).thenReturn(TB(timestamp = now, type = TB.Type.NORMAL, isAbsolute = true, rate = 0.0, duration = hour))
+        whenever(pod.info()).thenReturn(PodInfo(true, now - 38 * hour, null, now - minute, null, false, PodStep.COMPLETE, UncertainDose(2.0, now), true, true, false))
+        val running = sut.build(null)
+        assertThat(running.getValue("bolus").jsonObject.getValue("g").jsonPrimitive.double).isEqualTo(1.25)
+        assertThat(running.getValue("bolus").jsonObject.getValue("a").jsonPrimitive.double).isEqualTo(3.0)
+        assertThat(running.getValue("tt").jsonObject.getValue("v").jsonPrimitive.double).isEqualTo(8.0)
+        assertThat(running.getValue("tb").jsonObject.getValue("u").jsonPrimitive.long).isEqualTo(now + hour)
+        assertThat(running.getValue("pod").jsonObject.getValue("unsure").jsonObject.getValue("u").jsonPrimitive.double).isEqualTo(2.0)
     }
 }

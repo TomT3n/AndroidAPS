@@ -5,7 +5,6 @@ import app.aaps.core.data.model.BS
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.TE
-import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.aps.Loop
 import app.aaps.core.interfaces.configuration.Config
@@ -115,7 +114,7 @@ class WebUiState(
                 put("t", newest.timestamp)
                 val status = glucoseStatusProvider.getGlucoseStatusData()
                 put("d", status?.let { JsonPrimitive(it.delta * Constants.MGDL_TO_MMOLL) } ?: JsonNull)
-                put("a", degrees(trendCalculator.getTrendArrow(iobCobCalculator.ads))?.let { JsonPrimitive(it) } ?: JsonNull)
+                put("a", WebUiRules.degrees(trendCalculator.getTrendArrow(iobCobCalculator.ads))?.let { JsonPrimitive(it) } ?: JsonNull)
             }
             putJsonArray("pts") { slots.forEach { add(it?.let { reading -> JsonPrimitive(mmol(reading.value)) } ?: JsonNull) } }
             putJsonArray("ins") {
@@ -136,23 +135,22 @@ class WebUiState(
             put("smb", preferences.get(BooleanKey.ApsUseSmb))
             putProfile(profile, now)
             putLimits()
-            persistenceLayer.getTemporaryTargetActiveAt(now)?.let { target ->
-                putJsonObject("tt") {
-                    put("n", TARGET_NAMES[target.reason.name] ?: "Eget mål")
-                    put("v", mmol(target.lowTarget))
-                    put("u", target.end)
-                }
-            } ?: put("tt", JsonNull)
+            putOrNull("tt", persistenceLayer.getTemporaryTargetActiveAt(now)) { target ->
+                put("n", TARGET_NAMES[target.reason.name] ?: "Eget mål")
+                put("v", mmol(target.lowTarget))
+                put("u", target.end)
+            }
+            putOrNull("tb", persistenceLayer.getTemporaryBasalActiveAt(now)) { basal -> put("u", basal.end) }
             putJsonObject("ttp") { TARGETS.forEach { (reason, value) -> putJsonArray(reason) { add(value.first); add(value.second) } } }
             putPod(job)
             putSensor()
-            bolusProgressData.state.value?.takeIf { !it.isPriming }?.let { progress ->
-                putJsonObject("bolus") {
-                    put("a", progress.insulin)
-                    put("g", progress.delivered.cU.coerceAtMost(progress.insulin))
-                    put("stop", progress.stopPressed)
-                }
-            } ?: put("bolus", JsonNull)
+            putOrNull("bolus", bolusProgressData.state.value?.takeIf { !it.isPriming }) { progress ->
+                val done = progress.percent >= 100
+                put("a", progress.insulin)
+                put("g", if (done && !progress.stopPressed) progress.insulin else progress.delivered.cU.coerceAtMost(progress.insulin))
+                put("stop", progress.stopPressed)
+                put("ferdig", done)
+            }
             putJsonArray("msgs") {
                 notificationManager.notifications.value.sortedBy { it.level.priority }.forEach { message ->
                     addJsonObject {
@@ -166,7 +164,9 @@ class WebUiState(
             }
             putSuggestion(mode.mode, now)
             put("snd", alertSettings.quickChoice(now))
-            put("altstille", alertSettings.everythingSilentUntil(now))
+            put("altstille", alertSettings.phoneSilentUntil(now))
+            put("podstille", alertSettings.podSilentUntil(now))
+            putJsonObject("pip") { pod?.takeIf { it.inUse() }?.beeps()?.forEach { (beep, on) -> put(beep.name, on) } }
             put("rev", homePrefs.reverseCorrection)
             putJsonArray("al") { alertSettings.rows().forEach { row -> addJsonObject { row.write(this) } } }
             putJsonArray("ev") { addEvents(boluses, from, givingNow = bolusProgressData.state.value != null) }
@@ -187,7 +187,10 @@ class WebUiState(
             put("laas", homePrefs.doseLock.label)
             put("tema", preferences.get(StringKey.GeneralDarkMode).takeIf { it in THEMES } ?: "system")
             put("ikon", iconSwitcher.current().name)
-            putJsonObject("pan") { put("graf", homePrefs.panelGraph); put("tall", homePrefs.panelNumber); put("laas", homePrefs.panelOnLockScreen) }
+            putJsonObject("pan") {
+                put("enkel", homePrefs.panelSimple); put("graf", homePrefs.panelGraph); put("endring", homePrefs.panelChange); put("aktivt", homePrefs.panelActive)
+                put("basal", homePrefs.panelBasal); put("tall", homePrefs.panelNumber); put("laas", homePrefs.panelOnLockScreen)
+            }
             putJsonObject("kopi") { put("mp", importExportPrefs.isMasterPasswordSet()) }
             putJsonArray("sys") {
                 val missing = pluginPermissions.collectMissingPermissions().map { it.permissions.toSet() }.toSet()
@@ -195,6 +198,14 @@ class WebUiState(
             }
             putJsonArray("obj") { repeat(objectives.size) { addJsonObject { put("d", objectives.isAccomplished(it)); put("s", objectives.isStarted(it)) } } }
         }
+    }
+
+    /**
+     * [value] as an object, or null in the text. Not `value?.let { putJsonObject(..) } ?: put(key, JsonNull)`: a put returns
+     * what was there before, which is nothing, so the null came after it each time and the page never saw a running dose.
+     */
+    private fun <T : Any> JsonObjectBuilder.putOrNull(key: String, value: T?, write: JsonObjectBuilder.(T) -> Unit) {
+        if (value == null) put(key, JsonNull) else putJsonObject(key) { write(value) }
     }
 
     /** The insulin the pump gave as basal in the 5 minutes up to [end]. */
@@ -269,7 +280,7 @@ class WebUiState(
             put("alarm", info?.alarm?.let { JsonPrimitive(it) } ?: JsonNull)
             put("susp", info?.suspended == true)
             put("half", when (info?.step) { PodStep.PRIMING -> 1; PodStep.PRIMED -> 2; else -> 0 })
-            info?.uncertainDose?.let { dose -> putJsonObject("unsure") { put("u", dose.units); put("t", dose.at) } } ?: put("unsure", JsonNull)
+            putOrNull("unsure", info?.uncertainDose) { dose -> put("u", dose.units); put("t", dose.at) }
             put("cert", info?.hasCertificate != false)
             put("stoppbar", info?.canBeStopped == true)
             put("alerts", info?.hasActiveAlerts == true)
@@ -329,16 +340,6 @@ class WebUiState(
     }
 
     private fun mmol(mgdl: Double): Double = inMmol(mgdl)
-
-    /** 0 points right, 90 points down. Null without a trend: the page shows no arrow then. */
-    private fun degrees(arrow: TrendArrow?): Int? = when (arrow) {
-        TrendArrow.DOUBLE_UP, TrendArrow.SINGLE_UP     -> -90
-        TrendArrow.FORTY_FIVE_UP                       -> -45
-        TrendArrow.FLAT                                -> 0
-        TrendArrow.FORTY_FIVE_DOWN                     -> 45
-        TrendArrow.SINGLE_DOWN, TrendArrow.DOUBLE_DOWN -> 90
-        else                                           -> null
-    }
 
     companion object {
 

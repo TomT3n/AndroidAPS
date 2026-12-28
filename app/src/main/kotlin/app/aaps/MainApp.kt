@@ -132,13 +132,11 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
     private val fileListProvider get() = metroGraphs.fileListProvider
     private val cryptoUtil get() = metroGraphs.cryptoUtil
     private val exportPasswordDataStore get() = metroGraphs.exportPasswordDataStore
-    private val widgetUpdater get() = metroGraphs.widgetUpdater
     private val appStartSequence get() = metroGraphs.appStartSequence
     private val appScope get() = metroGraphs.applicationScope
     private val uiRestart get() = metroGraphs.uiRestart
 
     private var handler = Handler(HandlerThread(this::class.simpleName + "Handler").also { it.start() }.looper)
-    private lateinit var refreshWidget: Runnable
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
     override fun onCreate() {
@@ -225,12 +223,6 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
         override suspend fun beforeReady() {
             postFolderNotifications()
 
-            //  schedule widget update
-            refreshWidget = Runnable {
-                handler.postDelayed(refreshWidget, 60000)
-                widgetUpdater.update("ScheduleEveryMin")
-            }
-            handler.postDelayed(refreshWidget, 5000)
             setUserStats()
             passwordResetCheck()
             exportPasswordResetCheck()
@@ -307,7 +299,6 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
         appLocales = newConfig.locales
         aapsLogger.debug(LTag.CORE, "App language changed to ${newConfig.locales.toLanguageTags()}")
         uiRestart.request()
-        widgetUpdater.update("LanguageChanged")
     }
 
     /** The build this is, in short form - "github:owner/repo". Shared with iOS, which sends the same key. */

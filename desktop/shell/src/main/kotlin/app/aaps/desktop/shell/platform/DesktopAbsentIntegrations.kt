@@ -6,7 +6,6 @@ import app.aaps.core.interfaces.rx.weardata.EventData
 import app.aaps.core.interfaces.smsCommunicator.Sms
 import app.aaps.core.interfaces.smsCommunicator.SmsCommunicator
 import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
-import app.aaps.core.interfaces.widget.WidgetUpdater
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
@@ -86,23 +85,5 @@ class DesktopFabricPrivacy(
 
     override fun logWearException(wearException: EventData.WearException) {
         aapsLogger.error(LTag.CORE, "Wear exception (not reported to analytics): $wearException")
-    }
-}
-
-/**
- * There is no home screen widget to update.
- *
- * A widget is an Android launcher feature. Nothing is lost by doing nothing here, which is why this
- * logs at debug rather than error - unlike the ones above, no user-facing behaviour goes missing.
- */
-@ContributesBinding(AppScope::class)
-@SingleIn(AppScope::class)
-@Inject
-class DesktopWidgetUpdater(
-    private val aapsLogger: AAPSLogger
-) : WidgetUpdater {
-
-    override fun update(from: String) {
-        aapsLogger.debug(LTag.CORE, "No desktop widget to update (from $from)")
     }
 }

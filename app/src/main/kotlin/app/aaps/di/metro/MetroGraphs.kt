@@ -50,7 +50,6 @@ import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.interfaces.utils.HardLimits
 import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
 import app.aaps.core.interfaces.versionChecker.VersionCheckerUtils
-import app.aaps.core.interfaces.widget.WidgetUpdater
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.objects.crypto.CryptoUtil
 import app.aaps.core.objects.workflow.MetroWorkerCreator
@@ -267,7 +266,6 @@ class MetroGraphs(
     val l: L get() = root.l
     val keyValueStore: KeyValueStore get() = root.keyValueStore
     val iconsProvider: IconsProvider get() = root.iconsProvider
-    val widgetUpdater: WidgetUpdater get() = root.widgetUpdater
     val commandQueue: CommandQueue get() = root.commandQueue
     val persistenceLayer: PersistenceLayer get() = root.persistenceLayer
     val appRepository: AppRepository get() = root.appRepository

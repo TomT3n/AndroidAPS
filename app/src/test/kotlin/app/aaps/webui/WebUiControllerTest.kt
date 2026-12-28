@@ -7,8 +7,11 @@ import app.aaps.core.data.model.IDs
 import app.aaps.core.interfaces.bolus.BatchAction
 import app.aaps.core.interfaces.bolus.MasterActionExecutor
 import app.aaps.core.interfaces.db.PersistenceLayer
+import app.aaps.core.interfaces.profile.EffectiveProfile
 import app.aaps.core.interfaces.profile.ProfileFunction
 import app.aaps.core.interfaces.pump.BolusProgressData
+import app.aaps.core.interfaces.pump.BolusProgressState
+import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
@@ -44,6 +47,7 @@ class WebUiControllerTest : TestBase() {
     private val dateUtil: DateUtil = mock()
     private val progress: BolusProgressData = mock()
     private val host: WebUiController.Host = mock()
+    private val queue: CommandQueue = mock()
     private val insulin = ICfg("Test", 75, 5.0, 1.0)
     private lateinit var sut: WebUiController
 
@@ -58,8 +62,8 @@ class WebUiControllerTest : TestBase() {
     }
 
     private fun controller(pods: Set<PodControl>) = WebUiController(
-        state = mock(), executor = executor, bolusWizard = { mock() }, persistenceLayer = persistence, profileFunction = profiles, profileRepository = mock(), profileUtil = mock(),
-        loop = mock(), commandQueue = mock(), bolusProgressData = progress, activePlugin = mock(), notificationManager = mock(), alerts = mock(), alertSettings = mock(),
+        state = mock(), executor = executor, bolusWizard = { mock() }, persistenceLayer = persistence, iobCobCalculator = mock(), profileFunction = profiles, profileRepository = mock(), profileUtil = mock(),
+        loop = mock(), commandQueue = queue, bolusProgressData = progress, activePlugin = mock(), notificationManager = mock(), alerts = mock(), alertSettings = mock(),
         sources = mock(), foodTable = mock(), insulinManager = mock(), importExportPrefs = mock(), iconSwitcher = mock(), homePrefs = prefs, tddCalculator = mock(), uel = mock(),
         panel = mock(), preferences = mock(), rxBus = mock(), dateUtil = dateUtil, aapsLogger = aapsLogger, appScope = CoroutineScope(Dispatchers.Default), podControls = pods
     )
@@ -174,6 +178,36 @@ class WebUiControllerTest : TestBase() {
         whenever(prefs.lowestForDose).thenReturn(2.8)
 
         assertThat(call("calc", """{"g":50,"bg":2.7,"pst":100,"basalIob":true,"way":"pod"}""").isOk()).isFalse()
+        Unit
+    }
+
+    @Test
+    fun `the basal can be stopped for some time, but not while a dose runs`() = runBlocking {
+        val profile: EffectiveProfile = mock()
+        whenever(profile.getBasal()).thenReturn(0.8)
+        whenever(profiles.getProfile()).thenReturn(profile)
+        prepared(0.0)
+        val dose: BolusProgressState = mock()
+        whenever(progress.state).thenReturn(MutableStateFlow(dose))
+        assertThat(call("basal", """{"r":0,"t":60}""").isOk()).isFalse()
+        verify(executor, never()).prepareBatch(any(), anyOrNull())
+
+        whenever(progress.state).thenReturn(MutableStateFlow(null))
+        assertThat(call("basal", """{"r":0,"t":60}""").isOk()).isTrue()
+        verify(executor).prepareBatch(eq(listOf(BatchAction.TempBasal(0.0, false, 60))), anyOrNull())
+        Unit
+    }
+
+    @Test
+    fun `pull to refresh does not wait for a dose that runs`() = runBlocking {
+        val pod: PodControl = mock()
+        whenever(pod.info()).thenReturn(PodInfo(true, NOW, null, NOW, null, false, PodStep.COMPLETE, null, true, true, false))
+        val dose: BolusProgressState = mock()
+        whenever(progress.state).thenReturn(MutableStateFlow(dose))
+        sut = controller(setOf(pod))
+
+        assertThat(call("oppdater", "{}").isOk()).isTrue()
+        verify(queue, never()).readStatus(any())
         Unit
     }
 

@@ -24,8 +24,5 @@
     <color name="aaps_theme_dark_surface">#0F0F0F</color>
 
     <!-- Widget runtime has no dark mode; these are always read from the default colors.xml. -->
-    <color name="widget_inrange">#00FF00</color>
-    <color name="widget_low">#FF0000</color>
-    <color name="widget_high">#FFFF00</color>
 
 </resources>

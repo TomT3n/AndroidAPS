@@ -23,6 +23,12 @@ enum class WebUiStringKey(override val key: String, override val defaultValue: S
 enum class WebUiBooleanKey(override val key: String, override val defaultValue: Boolean = true, override val exportable: Boolean = true) : BooleanNonPreferenceKey {
 
     PanelGraph("home_panel_graph"),
+
+    /** Only the glucose and its arrow. */
+    PanelSimple("home_panel_simple", false),
+    PanelChange("home_panel_change"),
+    PanelActive("home_panel_active"),
+    PanelBasal("home_panel_basal"),
     PanelNumber("home_panel_number"),
     PanelOnLockScreen("home_panel_lock_screen"),
 

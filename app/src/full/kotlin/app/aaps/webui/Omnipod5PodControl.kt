@@ -12,6 +12,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodConstants
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.isFault
+import app.aaps.pump.omnipod.common.keys.OmnipodBooleanPreferenceKey
 import app.aaps.pump.omnipod.common.keys.OmnipodIntPreferenceKey
 import app.aaps.pump.omnipod.common.keys.OmnipodLongNonPreferenceKey
 import app.aaps.pump.omnipod.common.queue.command.CommandDeactivatePod
@@ -103,6 +104,20 @@ class Omnipod5PodControl(
     override fun setLowReservoirUnits(units: Int) = preferences.put(OmnipodIntPreferenceKey.LowReservoirAlertUnits, units.coerceIn(OmnipodIntPreferenceKey.LowReservoirAlertUnits.min, OmnipodIntPreferenceKey.LowReservoirAlertUnits.max))
 
     override fun setSilentUntil(until: Long) = preferences.put(OmnipodLongNonPreferenceKey.PodSilentUntil, until)
+    override val silentUntil: Long get() = preferences.get(OmnipodLongNonPreferenceKey.PodSilentUntil)
+
+    override fun beeps(): Map<PodBeep, Boolean> = PodBeep.entries.associateWith { preferences.get(key(it)) }
+    override fun setBeep(beep: PodBeep, on: Boolean) = preferences.put(key(beep), on)
+
+    private fun key(beep: PodBeep): OmnipodBooleanPreferenceKey = when (beep) {
+        PodBeep.BOLUS           -> OmnipodBooleanPreferenceKey.BolusBeepsEnabled
+        PodBeep.SMB             -> OmnipodBooleanPreferenceKey.SmbBeepsEnabled
+        PodBeep.BASAL           -> OmnipodBooleanPreferenceKey.BasalBeepsEnabled
+        PodBeep.TEMP_BASAL      -> OmnipodBooleanPreferenceKey.TbrBeepsEnabled
+        PodBeep.EXPIRY_REMINDER -> OmnipodBooleanPreferenceKey.ExpirationReminder
+        PodBeep.EXPIRY          -> OmnipodBooleanPreferenceKey.ExpirationAlarm
+        PodBeep.LOW_RESERVOIR   -> OmnipodBooleanPreferenceKey.LowReservoirAlert
+    }
 
     private companion object {
 

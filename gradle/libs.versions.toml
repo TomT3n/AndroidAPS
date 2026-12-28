@@ -215,7 +215,6 @@ com-patrykandpatrick-vico-compose = { group = "com.patrykandpatrick.vico", name 
 # Compose UI test libraries, so that ui is always there.
 androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
 sh-calvin-reorderable = { group = "sh.calvin.reorderable", name = "reorderable", version = "3.1.0" }
-androidx-glance-appwidget = { group = "androidx.glance", name = "glance-appwidget", version = "1.2.0" }
 
 # Compose Multiplatform. Explicit coordinates rather than the `compose.xxx` DSL accessors, which
 # are deprecated since 1.11.1.

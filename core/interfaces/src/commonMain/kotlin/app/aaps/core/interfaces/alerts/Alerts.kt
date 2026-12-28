@@ -143,12 +143,15 @@ enum class AlertChoice {
 
 /**
  * What the user chose for alerts of [kind], by the stored [choices] ([Alerts.choices]): its own (an exception, or the choice
- * of a kind with no group), else its group's, else its default (Ring). A protected kind always
- * rings.
+ * of a kind with no group), else its group's, else its default (Ring). A protected kind rings, unless the user chose
+ * something else for that one kind ([Alerts.setOwnChoice]).
  */
 fun chosenFor(kind: AlertKind, choices: Map<String, AlertChoice>): AlertChoice =
-    if (kind.isProtected) AlertChoice.RING
+    if (kind.isProtected) choices[ownChoiceKey(kind)] ?: AlertChoice.RING
     else choices[kind.id] ?: kind.group?.let { choices[it.id] } ?: kind.defaultChoice
+
+/** Where [Alerts.choices] holds the user's own choice for a protected kind. Not its id: a choice stored under the id does not count. */
+fun ownChoiceKey(kind: AlertKind): String = "own.${kind.id}"
 
 /** The key in [Alerts.pauses] for [Alerts.silenceEverything]. No kind has this id. */
 const val ALL_KINDS = "*"
@@ -328,10 +331,16 @@ interface Alerts {
      * Takes the sound, the vibration and the alarm screen from every kind until [until], the protected ones too. The cards
      * are still shown, and what is still active rings when the time is over. 0 or a time that is over ends it now.
      *
-     * It is not a [pause]: only a clear choice of the user for all sounds may call it, and never without an end. The end is
-     * in [pauses] under [ALL_KINDS].
+     * It is not a [pause]: only a clear choice of the user for all sounds may call it. The end is in [pauses] under
+     * [ALL_KINDS]. With [NO_END] it lasts until the user turns the sounds on again.
      */
     fun silenceEverything(until: Long) {}
+
+    /**
+     * As [setChoice], but it counts for a protected kind too. Only for a choice the user made for that one kind, on a
+     * screen that says what it means.
+     */
+    fun setOwnChoice(kind: AlertKind, choice: AlertChoice) {}
 
     /**
      * The sound the user chose on this phone (`_docs/ALARMS.md`, step 2e), by [AlertSetting.id]: a kind of a group
@@ -487,6 +496,10 @@ interface Alerts {
     fun unschedule(source: String, key: String)
 
     companion object {
+
+        /** The end of [silenceEverything] when it has none: the year 2100. */
+        const val NO_END = 4_102_444_800_000L
+
 
         private val NONE_ACTING: StateFlow<Set<Pair<String, String>>> = MutableStateFlow(emptySet())
         private val NO_SCREEN: StateFlow<Pair<String, String>?> = MutableStateFlow(null)

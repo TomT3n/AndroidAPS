@@ -1904,6 +1904,30 @@ class AlertsImplTest : TestBase() {
         assertThat(cards().single().sound).isNotNull()
     }
 
+    @Test
+    fun `everything silent without an end books no ring`() {
+        sut.silenceEverything(Alerts.NO_END)
+        sut.raise(alert())
+
+        assertThat(alertPlatform.screens).isEmpty()
+        assertThat(alertPlatform.snoozes).isEmpty()
+        assertThat(cards().single().sound).isNull()
+    }
+
+    @Test
+    fun `the user's own choice counts for a protected kind, and Ring ends it`() {
+        val stopped = TestKind("pump", AlertOrigin.PUMP, "occlusion", isProtected = true)
+        sut.setOwnChoice(stopped, AlertChoice.SILENT)
+        sut.raise(alert(kind = stopped))
+
+        assertThat(alertPlatform.screens).isEmpty()
+        assertThat(card().sound).isNull()
+
+        sut.setOwnChoice(stopped, AlertChoice.RING)
+        assertThat(card().sound).isEqualTo(AlarmSound.ALARM)
+        assertThat(sut.choices.value).isEmpty()
+    }
+
     // ---- pauses (step 2d) ---------------------------------------------------------------------------
 
     @Test

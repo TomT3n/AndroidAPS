@@ -62,7 +62,7 @@ kotlin {
             }
         }
 
-        // Still Android: the widgets are RemoteViews, and Glance, WorkManager, OkHttp and the
+        // Still Android: WorkManager, OkHttp and the
         // activity/lifecycle integrations have no iOS side. Screens move to commonMain from here.
         getByName("commonTest") {
             dependencies {
@@ -87,7 +87,6 @@ kotlin {
                 api(libs.jetbrains.compose.ui.tooling.preview)
                 // Was debugImplementation; the multiplatform library target has no build types.
                 implementation(libs.jetbrains.compose.ui.tooling)
-                implementation(libs.androidx.glance.appwidget)
                 implementation(libs.androidx.work.runtime)
                 implementation(libs.androidx.core)
 

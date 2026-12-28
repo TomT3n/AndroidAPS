@@ -107,7 +107,6 @@ import app.aaps.core.interfaces.utils.Translator
 import app.aaps.core.interfaces.utils.TrendCalculator
 import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
 import app.aaps.core.interfaces.versionChecker.VersionCheckerUtils
-import app.aaps.core.interfaces.widget.WidgetUpdater
 import app.aaps.core.interfaces.workflow.CalculationSignals
 import app.aaps.core.interfaces.workflow.CalculationSignalsEmitter
 import app.aaps.core.interfaces.workflow.CalculationWorkflow
@@ -328,7 +327,6 @@ interface AppRootGraph : MetroViewModelMultibindings {
     val l: L
     val aapsSchedulers: AapsSchedulers
     val keyValueStore: KeyValueStore
-    val widgetUpdater: WidgetUpdater
     val sceneIconResolver: SceneIconResolver
     val processedDeviceStatusData: ProcessedDeviceStatusData
     val lastLocationDataContainer: LastLocationDataContainer

@@ -17,6 +17,7 @@ import app.aaps.core.interfaces.bolus.MasterActionExecutor
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.di.ApplicationScope
 import app.aaps.core.interfaces.insulin.InsulinManager
+import app.aaps.core.interfaces.iob.IobCobCalculator
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.logging.UserEntryLogger
@@ -74,6 +75,7 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -97,6 +99,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
@@ -113,6 +116,7 @@ class WebUiController(
     private val executor: MasterActionExecutor,
     private val bolusWizard: () -> BolusWizard,
     private val persistenceLayer: PersistenceLayer,
+    private val iobCobCalculator: IobCobCalculator,
     private val profileFunction: ProfileFunction,
     private val profileRepository: ProfileRepository,
     private val profileUtil: ProfileUtil,
@@ -204,6 +208,8 @@ class WebUiController(
         "modus"    -> mode(a)
         "behov"    -> apply(BatchAction.ProfileSwitch(percentage = a.int("p"), timeShiftHours = 0, durationMinutes = a.int("t")), Sources.ProfileSwitchDialog)
         "maal"     -> target(a)
+        "basal"    -> temporaryBasal(a, host)
+        "aktivt"   -> active()
         "smb"      -> { useOwnSettings(); preferences.put(BooleanKey.ApsUseSmb, a.getValue("v").jsonPrimitive.boolean); ok() }
         "godta"    -> acceptSuggestion(host)
         "profil"   -> saveProfile(a, host)
@@ -222,8 +228,9 @@ class WebUiController(
         "stats"    -> stats()
         "kilde"    -> chooseSource(a.text("v"))
         "share"    -> share(a)
-        "lyd"      -> { alertSettings.setQuickChoice(a.text("v"), a.intOr("t", 1), dateUtil.now()); ok() }
-        "altstille" -> silenceEverything(a.int("t"))
+        "lyd"      -> { alertSettings.setQuickChoice(a.text("v")); ok() }
+        "altstille" -> silenceEverything(a.int("t"), a.text("d"))
+        "pip"      -> PodBeep.entries.firstOrNull { it.name == a.text("k") }?.let { pod?.setBeep(it, a.getValue("v").jsonPrimitive.boolean); ok() } ?: no("Ukjent lyd.")
         "revers"   -> { homePrefs.reverseCorrection = a.getValue("v").jsonPrimitive.boolean; ok() }
         "varsel"   -> saveAlert(a)
         "melding"  -> message(a.text("i"), a.int("j"), host)
@@ -377,7 +384,9 @@ class WebUiController(
     private suspend fun readPump(): JsonObject {
         rxBus.send(EventRefreshOverview("home page", now = true))
         if (pod?.info()?.active != true) return buildJsonObject { put("ok", true); put("msg", "Ingen aktiv pod") }
-        val result = commandQueue.readStatus("home page")
+        // The status waits in the queue behind the dose, which can take 20 minutes. The dose tells the page how far it is
+        if (bolusProgressData.state.value != null) return buildJsonObject { put("ok", true); put("msg", "Podden gir en dose. Den oppdateres etterpå.") }
+        val result = withTimeoutOrNull(READ_LIMIT_MS.milliseconds) { commandQueue.readStatus("home page") } ?: return no("Podden har ikke svart ennå. Appen prøver videre.")
         return buildJsonObject { put("ok", result.success); put("msg", if (result.success) "Alt er oppdatert" else "Fikk ikke kontakt med podden") }
     }
 
@@ -392,6 +401,45 @@ class WebUiController(
         val mgdl = a.getValue("v").jsonPrimitive.double * Constants.MMOLL_TO_MGDL
         val reason = TT.Reason.entries.firstOrNull { it.name == a.text("r") } ?: TT.Reason.CUSTOM
         return apply(BatchAction.TempTarget(reason.text, mgdl, mgdl, a.int("t"), 0), Sources.TTDialog)
+    }
+
+    /** Another basal for some time, also none at all. The pod goes back to the program by itself. */
+    private suspend fun temporaryBasal(a: JsonObject, host: Host): JsonObject {
+        if (bolusProgressData.state.value != null) return no("Vent til dosen er gitt.")
+        if (a.containsKey("av")) return apply(BatchAction.CancelTempBasal, Sources.TempBasalDialog)
+        val rate = a.getValue("r").jsonPrimitive.double
+        if (rate < 0.0) return no("Ukjent basal.")
+        val normal = profileFunction.getProfile()?.getBasal() ?: return no("Ingen aktiv dosering. Velg en profil først.")
+        if (rate > normal && homePrefs.doseLock != DoseLock.OFF && !host.confirmIdentity()) return no("Endringen ble ikke bekreftet.")
+        return apply(BatchAction.TempBasal(WebUiRules.round2(rate), isPercent = false, durationMinutes = a.int("t").coerceIn(TEMP_BASAL_MINUTES)), Sources.TempBasalDialog)
+    }
+
+    /**
+     * What is active now and when it is gone, if nothing more is given. The insulin follows the curve that the calculation
+     * uses. The basal is the difference from the usual one, so it can be under zero.
+     */
+    private suspend fun active(): JsonObject {
+        val profile = profileFunction.getProfile() ?: return no("Ingen aktiv dosering. Velg en profil først.")
+        val now = dateUtil.now()
+        val ahead = (0..(profile.iCfg.dia * 60 / ACTIVE_STEP_MINUTES).toInt() + 1).map { iobCobCalculator.calculateFromTreatmentsAndTemps(now + it * ACTIVE_STEP_MINUTES * 60_000L, profile) }
+        fun JsonObjectBuilder.curve(key: String, values: List<Double>) = putJsonObject(key) {
+            val gone = WebUiRules.stepsUntilGone(values, SHOWN_AS_ZERO)
+            put("v", values.first())
+            put("slutt", when (gone) { null -> now + values.size * ACTIVE_STEP_MINUTES * 60_000L; 0 -> 0L; else -> now + gone * ACTIVE_STEP_MINUTES * 60_000L })
+            putJsonArray("p") { values.take((gone ?: values.size) + 1).forEach { add(WebUiRules.round2(it)) } }
+        }
+        val carbs = iobCobCalculator.getCobInfo("home page").displayCob
+        val sensitivity = activePlugin.activeSensitivity
+        val impact = preferences.get(if (sensitivity.isOref1) DoubleKey.ApsSmbMin5MinCarbsImpact else DoubleKey.ApsAmaMin5MinCarbsImpact)
+        val slowest = impact * profile.getIc() / profile.getIsfMgdl("home page")
+        return buildJsonObject {
+            put("ok", true)
+            put("t", now)
+            curve("bolus", ahead.map { it.iob - it.basaliob })
+            curve("basal", ahead.map { it.basaliob })
+            // The slowest the calculation lets carbs go, so they are gone at the latest then
+            put("karboSlutt", if (carbs == null || carbs < 0.5 || slowest <= 0.0) 0L else now + minOf(carbs / slowest * 5 * 60_000, sensitivity.maxAbsorptionHours() * 3_600_000).toLong())
+        }
     }
 
     private suspend fun acceptSuggestion(host: Host): JsonObject {
@@ -702,10 +750,11 @@ class WebUiController(
         return if (plugin.signIn(a.text("u"), a.text("p"), ShareRegion.fromName(a.text("r")))) ok() else no("Telefonen kunne ikke lagre passordet kryptert.")
     }
 
-    private fun silenceEverything(hours: Int): JsonObject {
-        alertSettings.silenceEverything(hours, dateUtil.now())
+    private fun silenceEverything(hours: Int, what: String): JsonObject {
+        val ofPod = what != "tlf"
+        alertSettings.silenceEverything(hours, dateUtil.now(), phone = what != POD, ofPod = ofPod)
         // A pod that beeps now goes on until it is told to stop
-        val beeping = pod?.takeIf { hours > 0 && it.inUse() }?.takeIf { it.info().let { info -> info.active && info.hasActiveAlerts } }
+        val beeping = pod?.takeIf { ofPod && hours != 0 && it.inUse() }?.takeIf { it.info().let { info -> info.active && info.hasActiveAlerts } }
         if (beeping != null) appScope.launch { beeping.silenceAlerts() }
         return ok()
     }
@@ -741,6 +790,10 @@ class WebUiController(
 
     private fun togglePanel(key: String): JsonObject {
         when (key) {
+            "enkel" -> homePrefs.panelSimple = !homePrefs.panelSimple
+            "endring" -> homePrefs.panelChange = !homePrefs.panelChange
+            "aktivt" -> homePrefs.panelActive = !homePrefs.panelActive
+            "basal" -> homePrefs.panelBasal = !homePrefs.panelBasal
             "graf" -> homePrefs.panelGraph = !homePrefs.panelGraph
             "tall" -> homePrefs.panelNumber = !homePrefs.panelNumber
             "laas" -> homePrefs.panelOnLockScreen = !homePrefs.panelOnLockScreen
@@ -771,7 +824,6 @@ class WebUiController(
 
     private fun JsonObject.text(key: String): String = get(key)?.let { it: JsonElement -> it.jsonPrimitive.contentOrNull }.orEmpty()
     private fun JsonObject.int(key: String): Int = getValue(key).jsonPrimitive.double.roundToInt()
-    private fun JsonObject.intOr(key: String, other: Int): Int = get(key)?.jsonPrimitive?.doubleOrNull?.roundToInt() ?: other
 
     private companion object {
 
@@ -779,6 +831,16 @@ class WebUiController(
         const val RUNNING = "run"
         const val TICK_MS = 30_000L
         const val PACE_MS = 200L
+
+        /** The wheel of "pull to refresh" ends then. The status is still read. */
+        const val READ_LIMIT_MS = 25_000L
+
+        /** What the pod can do. */
+        val TEMP_BASAL_MINUTES = 30..720
+        const val ACTIVE_STEP_MINUTES = 10
+
+        /** Insulin that is shown as 0,00 is gone. */
+        const val SHOWN_AS_ZERO = 0.005
         const val ROUNDING = 1e-6
         const val CONTROLLER_MAX_BOLUS = 30.0
         const val CONTROLLER_MAX_BASAL = 10.0

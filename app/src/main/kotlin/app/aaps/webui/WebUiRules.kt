@@ -1,5 +1,6 @@
 package app.aaps.webui
 
+import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.data.model.data.Block
 import app.aaps.core.data.model.data.TargetBlock
 import kotlin.math.abs
@@ -54,6 +55,19 @@ object WebUiRules {
 
     /** A time of the day in minutes, and the value from then on. */
     data class Segment(val fromMinute: Int, val value: Double)
+
+    /** How many steps it takes until [values] stay under [limit]. 0 when they are under it all the time, null when they never are. */
+    fun stepsUntilGone(values: List<Double>, limit: Double): Int? = (values.indexOfLast { abs(it) >= limit } + 1).takeIf { it < values.size || values.isEmpty() }
+
+    /** 0 points right, 90 points down. Null without a trend: no arrow is shown then. */
+    fun degrees(arrow: TrendArrow?): Int? = when (arrow) {
+        TrendArrow.DOUBLE_UP, TrendArrow.SINGLE_UP     -> -90
+        TrendArrow.FORTY_FIVE_UP                       -> -45
+        TrendArrow.FLAT                                -> 0
+        TrendArrow.FORTY_FIVE_DOWN                     -> 45
+        TrendArrow.SINGLE_DOWN, TrendArrow.DOUBLE_DOWN -> 90
+        else                                           -> null
+    }
 
     fun round1(value: Double): Double = round(value * 10) / 10
     fun round2(value: Double): Double = round(value * 100) / 100

@@ -39,6 +39,9 @@ enum class PodStep {
 
 data class PodResult(val success: Boolean, val message: String)
 
+/** The beeps of the pod that can be turned off one by one. The last three are also shown on the phone. */
+enum class PodBeep { BOLUS, SMB, BASAL, TEMP_BASAL, EXPIRY_REMINDER, EXPIRY, LOW_RESERVOIR }
+
 /**
  * The pod steps the home page can start. Each one is a command of the pump driver, sent through the command queue. The
  * driver keeps the rules: it does not repeat a command the pod already took.
@@ -66,4 +69,9 @@ interface PodControl {
 
     /** The reminders and beeps of the pod make no sound until [until] (epoch ms). 0 gives the sound back. The pod gets it at the next contact. */
     fun setSilentUntil(until: Long)
+    val silentUntil: Long
+
+    /** Which beeps of the pod are on. */
+    fun beeps(): Map<PodBeep, Boolean>
+    fun setBeep(beep: PodBeep, on: Boolean)
 }

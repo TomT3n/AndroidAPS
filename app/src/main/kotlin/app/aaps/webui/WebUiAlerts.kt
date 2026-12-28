@@ -6,6 +6,7 @@ import app.aaps.core.interfaces.alerts.AlertChoice
 import app.aaps.core.interfaces.alerts.AlertKind
 import app.aaps.core.interfaces.alerts.AlertKindCatalogue
 import app.aaps.core.interfaces.alerts.AlertOrigin
+import app.aaps.core.interfaces.alerts.AlertSection
 import app.aaps.core.interfaces.alerts.AlertSeverity
 import app.aaps.core.interfaces.alerts.Alerts
 import app.aaps.core.interfaces.alerts.BgAlarmRule
@@ -29,8 +30,8 @@ import kotlinx.serialization.json.putJsonArray
 import kotlin.math.roundToInt
 
 /**
- * The alerts as the home page shows them: one row for each kind. The rules stay those of AAPS, so a protected kind
- * always rings, whatever is chosen here.
+ * The alerts as the home page shows them: one row for each kind. The user decides over every kind here, also over the
+ * ones that AAPS protects.
  */
 @SingleIn(AppScope::class)
 @Inject
@@ -47,12 +48,12 @@ class WebUiAlerts(
     private val pod = podControls.firstOrNull()
 
     /** [value] is the limit in mmol/L or units, or null for a kind without one. */
-    class Row(val kind: AlertKind, val name: String, val ofPod: Boolean, val choice: AlertChoice, val choices: List<AlertChoice>, val value: Double?) {
+    class Row(val kind: AlertKind, val name: String, val part: String, val choice: AlertChoice, val choices: List<AlertChoice>, val value: Double?) {
 
         fun write(json: JsonObjectBuilder) = with(json) {
             put("id", kind.id)
             put("n", name)
-            put("s", if (ofPod) "pod" else "bg")
+            put("s", part)
             put("c", choice.name)
             put("p", kind.isProtected)
             put("v", value)
@@ -61,7 +62,15 @@ class WebUiAlerts(
     }
 
     private fun kinds(): List<AlertKind> =
-        BG_ORDER + catalogues().filter { it.inUse() }.flatMap { it.kindsInUse() }.filter { it.origin == AlertOrigin.PUMP } + CORE
+        (BG_ORDER + catalogues().flatMap { it.kindsInUse() }.sortedBy { it.origin == AlertOrigin.APP }).distinctBy { it.id }
+            .filter { it.origin != AlertOrigin.NIGHTSCOUT && it != CoreAlert.PUMP_DRIVER_ALARM && (it !is BgAlert || it in BG_ORDER) }
+
+    private fun part(kind: AlertKind): String = when {
+        kind is BgAlert || kind == CoreAlert.CARBS_REQUIRED -> "bg"
+        kind.section == AlertSection.PUMP                   -> "pod"
+        kind.section == AlertSection.CGM                    -> "cgm"
+        else                                                -> "app"
+    }
 
     fun rows(): List<Row> = kinds().map { kind ->
         val chosen = chosenFor(kind, alerts.choices.value)
@@ -70,7 +79,7 @@ class WebUiAlerts(
         Row(
             kind = kind,
             name = rh.gs(kind.title),
-            ofPod = kind !is BgAlert && kind != CoreAlert.CARBS_REQUIRED,
+            part = part(kind),
             choice = if (silentRule) AlertChoice.OFF else chosen,
             choices = kind.group?.choices ?: AlertChoice.entries,
             value = value(kind)
@@ -96,8 +105,8 @@ class WebUiAlerts(
             kind.id.endsWith(LOW_RESERVOIR) -> pod?.setLowReservoirUnits(value.toInt())
         }
         if (kind is BgAlert) RULES[kind]?.let { template -> saveRule(template, value, on = choice != AlertChoice.OFF) }
-        if (choice != null && !kind.isProtected && choice != chosenFor(kind, alerts.choices.value)) {
-            alerts.setChoice(kind, choice)
+        if (choice != null && choice != chosenFor(kind, alerts.choices.value)) {
+            alerts.setOwnChoice(kind, choice)
             homePrefs.vibrating -= kind.id
         }
         return true
@@ -115,40 +124,51 @@ class WebUiAlerts(
         rules.save(if (before == null) rules.rules.value + after else rules.rules.value.map { if (it.id == before.id) after else it })
     }
 
-    /** The end of the time without any sound, or 0. */
-    fun everythingSilentUntil(now: Long): Long = (alerts.pauses.value[ALL_KINDS] ?: 0L).takeIf { it > now } ?: 0L
+    /** The end of the time without any sound of the phone, or 0. */
+    fun phoneSilentUntil(now: Long): Long = (alerts.pauses.value[ALL_KINDS] ?: 0L).takeIf { it > now } ?: 0L
 
-    /** Every sound of the phone and every sound of the pod that can be left out, for [hours]. 0 turns all on again. */
-    fun silenceEverything(hours: Int, now: Long) {
-        val until = if (hours <= 0) 0L else now + hours.coerceAtMost(MAX_ALL_SILENT_HOURS) * 3_600_000L
-        alerts.silenceEverything(until)
-        pod?.setSilentUntil(until)
+    /** The end of the time without the sounds of the pod that can be left out, or 0. */
+    fun podSilentUntil(now: Long): Long = pod?.silentUntil?.takeIf { it > now } ?: 0L
+
+    /** Every sound of the [phone], of the [ofPod], or of both, for [hours]. 0 turns them on again, less than 0 is until the user does. */
+    fun silenceEverything(hours: Int, now: Long, phone: Boolean, ofPod: Boolean) {
+        val until = when {
+            hours < 0  -> Alerts.NO_END
+            hours == 0 -> 0L
+            else       -> now + hours * 3_600_000L
+        }
+        if (phone) alerts.silenceEverything(until)
+        if (ofPod) pod?.setSilentUntil(until)
     }
 
     /** What the button on the home page shows. */
     fun quickChoice(now: Long): String {
-        val pausable = kinds().filterNot { it.isProtected }
-        if (pausable.isNotEmpty() && pausable.all { (alerts.pauses.value[it.id] ?: 0L) > now }) return SILENT
-        val ringing = pausable.map { chosenFor(it, alerts.choices.value) }.filter { it.rings }
-        return if (ringing.isNotEmpty() && ringing.all { it == AlertChoice.VIBRATE }) VIBRATE else SOUND
+        if (phoneSilentUntil(now) > 0) return SILENT
+        val ringing = kinds().filter { it.makesSound }.map { chosenFor(it, alerts.choices.value) }.filter { it.rings }
+        return when {
+            ringing.isEmpty()                         -> SILENT
+            ringing.all { it == AlertChoice.VIBRATE } -> VIBRATE
+            ringing.none { it == AlertChoice.VIBRATE } -> SOUND
+            else                                      -> MIXED
+        }
     }
 
-    fun setQuickChoice(choice: String, hours: Int, now: Long) {
-        val pausable = kinds().filterNot { it.isProtected }
-        if (choice == SILENT) {
-            alerts.pause(pausable, now + hours.coerceIn(1, MAX_SILENT_HOURS) * 3_600_000L)
-            return
-        }
-        alerts.resume(pausable)
-        val chosen = pausable.associateWith { chosenFor(it, alerts.choices.value) }
+    private val AlertKind.makesSound: Boolean get() = group?.makesSound != false
+
+    /** Sound or vibration for every kind that is not silent or off. */
+    fun setQuickChoice(choice: String) {
+        val all = kinds().filter { it.makesSound }
+        alerts.silenceEverything(0L)
+        alerts.resume(all)
+        val chosen = all.associateWith { chosenFor(it, alerts.choices.value) }
         if (choice == VIBRATE) {
-            val changed = chosen.filter { (kind, now) -> now == AlertChoice.RING && AlertChoice.VIBRATE in (kind.group?.choices ?: AlertChoice.entries) }.keys
-            changed.forEach { alerts.setChoice(it, AlertChoice.VIBRATE) }
+            val changed = chosen.filterValues { it == AlertChoice.RING }.keys
+            changed.forEach { alerts.setOwnChoice(it, AlertChoice.VIBRATE) }
             homePrefs.vibrating += changed.map { it.id }
         } else {
             val back = homePrefs.vibrating
             // Without a list, for example after a new installation, "sound" means sound for all that vibrate
-            chosen.filter { (kind, now) -> now == AlertChoice.VIBRATE && (back.isEmpty() || kind.id in back) }.keys.forEach { alerts.setChoice(it, AlertChoice.RING) }
+            chosen.filter { (kind, now) -> now == AlertChoice.VIBRATE && (back.isEmpty() || kind.id in back) }.keys.forEach { alerts.setOwnChoice(it, AlertChoice.RING) }
             homePrefs.vibrating = emptySet()
         }
     }
@@ -160,9 +180,8 @@ class WebUiAlerts(
         const val SOUND = "Lyd"
         const val VIBRATE = "Vibrer"
         const val SILENT = "Stille"
-        const val MAX_SILENT_HOURS = 6
+        const val MIXED = "Tilpasset"
         const val MAX_STALE_MINUTES = 120
-        const val MAX_ALL_SILENT_HOURS = 24
         const val LOW_RESERVOIR = "low_reservoir"
 
         /** The rule holds mg/dL a minute. The page shows the change in 5 minutes, as the arrow and the graph do. */
@@ -172,7 +191,6 @@ class WebUiAlerts(
             BgAlert.URGENT_LOW, BgAlert.LOW, BgAlert.PREDICTED_LOW, BgAlert.FALLING_FAST, BgAlert.HIGH, BgAlert.PERSISTENT_HIGH, BgAlert.RISING_FAST,
             BgAlert.STALE, CoreAlert.CARBS_REQUIRED
         )
-        val CORE: List<AlertKind> = listOf(CoreAlert.PUMP_UNREACHABLE, CoreAlert.BOLUS_FAILED, CoreAlert.BOLUS_CANCELLED, CoreAlert.COMMAND_FAILED)
 
         /** The rule that each kind has when the user turns it on for the first time. */
         val RULES: Map<BgAlert, BgAlarmRule> = mapOf(

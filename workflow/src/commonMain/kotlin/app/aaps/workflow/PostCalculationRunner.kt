@@ -16,7 +16,6 @@ import app.aaps.core.interfaces.overview.graph.BgRange
 import app.aaps.core.interfaces.overview.graph.BgType
 import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.scenes.SceneExpiryCheck
-import app.aaps.core.interfaces.widget.WidgetUpdater
 import app.aaps.core.interfaces.workflow.CalculationWorkflow
 import app.aaps.core.keys.UnitDoubleKey
 import app.aaps.core.keys.interfaces.Preferences
@@ -41,7 +40,6 @@ class PostCalculationRunner(
     private val workflowChainData: WorkflowChainData,
     private val iobCobCalculator: IobCobCalculator,
     private val loop: Loop,
-    private val widgetUpdater: WidgetUpdater,
     private val config: Config,
     private val processedDeviceStatusData: ProcessedDeviceStatusData,
     private val profileUtil: ProfileUtil,
@@ -56,8 +54,6 @@ class PostCalculationRunner(
         if (data.runLoopAndWidgetPhase) {
             endOverdueScene()
             invokeLoop()
-            if (isStopped()) return WorkOutcome.Stopped
-            widgetUpdater.update("WorkFlow")
             if (isStopped()) return WorkOutcome.Stopped
         }
 

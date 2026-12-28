@@ -109,4 +109,12 @@ class WebUiRulesTest {
         assertThat(WebUiRules.readAsked("")).isEmpty()
         assertThat(WebUiRules.readAsked("x,y;5")).isEmpty()
     }
+
+    @Test
+    fun `the time until insulin is gone`() {
+        assertThat(WebUiRules.stepsUntilGone(listOf(1.0, 0.2, 0.004, 0.0), 0.005)).isEqualTo(2)
+        assertThat(WebUiRules.stepsUntilGone(listOf(-0.3, -0.1, 0.0), 0.005)).isEqualTo(2)
+        assertThat(WebUiRules.stepsUntilGone(listOf(0.0, 0.0), 0.005)).isEqualTo(0)
+        assertThat(WebUiRules.stepsUntilGone(listOf(1.0, 0.5), 0.005)).isNull()
+    }
 }

@@ -7,7 +7,6 @@ import app.aaps.core.interfaces.nsclient.ProcessedDeviceStatusData
 import app.aaps.core.interfaces.overview.OverviewData
 import app.aaps.core.interfaces.overview.graph.OverviewDataCache
 import app.aaps.core.interfaces.scenes.SceneExpiryCheck
-import app.aaps.core.interfaces.widget.WidgetUpdater
 import app.aaps.core.interfaces.workflow.CalculationSignalsEmitter
 import app.aaps.core.objects.workflow.WorkOutcome
 import app.aaps.shared.tests.TestBaseWithProfile
@@ -33,14 +32,13 @@ class PostCalculationRunnerTest : TestBaseWithProfile() {
 
     @Mock lateinit var workflowChainData: WorkflowChainData
     @Mock lateinit var loop: Loop
-    @Mock lateinit var widgetUpdater: WidgetUpdater
     @Mock lateinit var processedDeviceStatusData: ProcessedDeviceStatusData
     @Mock lateinit var sceneExpiryCheck: SceneExpiryCheck
 
     private fun runner() =
         PostCalculationRunner(
             aapsLogger, workflowChainData, iobCobCalculator, loop,
-            widgetUpdater, config, processedDeviceStatusData, profileUtil, preferences, sceneExpiryCheck
+            config, processedDeviceStatusData, profileUtil, preferences, sceneExpiryCheck
         )
 
     // Nothing in these tests stops a run part way.
@@ -78,11 +76,10 @@ class PostCalculationRunnerTest : TestBaseWithProfile() {
 
         Assertions.assertEquals(WorkOutcome.Success, result)
         verify(loop, never()).invoke(any(), any(), any())
-        verify(widgetUpdater, never()).update(any())
     }
 
     @Test
-    fun `full phase invokes loop on new bg and updates widget`() = runTest {
+    fun `full phase invokes loop on new bg`() = runTest {
         val ads = mock<AutosensDataStore>()
         val bg = mock<InMemoryGlucoseValue>()
         whenever(bg.timestamp).thenReturn(5000L)
@@ -96,7 +93,6 @@ class PostCalculationRunnerTest : TestBaseWithProfile() {
 
         Assertions.assertEquals(WorkOutcome.Success, result)
         verify(loop).invoke(any(), any(), any())
-        verify(widgetUpdater).update("WorkFlow")
     }
 
     // The chain that reaches this runner does not have to be the chain the new BG started - a BG chain
@@ -135,7 +131,6 @@ class PostCalculationRunnerTest : TestBaseWithProfile() {
 
         Assertions.assertEquals(WorkOutcome.Success, result)
         verify(loop, never()).invoke(any(), any(), any())
-        verify(widgetUpdater).update("WorkFlow")
     }
 
     /**
@@ -259,6 +254,5 @@ class PostCalculationRunnerTest : TestBaseWithProfile() {
 
         Assertions.assertEquals(WorkOutcome.Success, result)
         verify(loop, never()).invoke(any(), any(), any())
-        verify(widgetUpdater).update("WorkFlow")
     }
 }

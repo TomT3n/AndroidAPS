@@ -21,6 +21,7 @@ import app.aaps.core.interfaces.alerts.SharedSilence
 import app.aaps.core.interfaces.alerts.SharedSilenceLink
 import app.aaps.core.interfaces.alerts.AlertStage
 import app.aaps.core.interfaces.alerts.chosenFor
+import app.aaps.core.interfaces.alerts.ownChoiceKey
 import app.aaps.core.interfaces.alerts.Alerts
 import app.aaps.core.interfaces.concurrent.AapsLock
 import app.aaps.core.interfaces.concurrent.withLock
@@ -541,6 +542,13 @@ class AlertsImpl(
         val exception = setting is AlertKind && setting.group != null
         changeChoices("Alert setting ${setting.id} is now $choice on this phone${if (exception) ", an exception" else ""}") { map ->
             if (choice == setting.defaultChoice && !exception) map.remove(setting.id) else map[setting.id] = choice
+        }
+    }
+
+    override fun setOwnChoice(kind: AlertKind, choice: AlertChoice) {
+        if (!kind.isProtected) return setChoice(kind, choice)
+        changeChoices("PROTECTED alert kind ${kind.id} is now $choice on this phone, chosen by the user") { map ->
+            if (choice == AlertChoice.RING) map.remove(ownChoiceKey(kind)) else map[ownChoiceKey(kind)] = choice
         }
     }
 
@@ -1089,7 +1097,8 @@ class AlertsImpl(
         when {
             alert.severity == AlertSeverity.INFO     -> Unit
             // The end of the pause rings it, booked so it does also when the app does not run then
-            paused                                   -> platform.snoozed(alert, maxOf(pauseEndOf(alert.kind.id), entry.silencedUntil))
+            // Nothing to book when the user turns the sounds on again by hand
+            paused                                   -> maxOf(pauseEndOf(alert.kind.id), entry.silencedUntil).let { if (it < Alerts.NO_END) platform.snoozed(alert, it) }
             quiet || silenced || !ring               -> Unit
             alert.severity == AlertSeverity.CRITICAL -> showScreen(alert, vibrate = !vibrate)
             else                                     -> platform.chime(alert, soundFor(alert), ringtoneFor(alert), vibrateOnly = vibrate)
