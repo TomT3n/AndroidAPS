@@ -96,7 +96,7 @@ open class BaseTestApp : Application(), MetroMemberInjector, MetroViewModelFacto
         GeneratedStringOwners.registerAll()
         // Instrumented tests run under the production applicationId with Firebase auto-initialized (via
         // FirebaseInitProvider, before onCreate), so a crash on a CI emulator — e.g. an activity launched
-        // outside a test scope whose graph access then fails (RequestDexcomPermissionActivity /
+        // outside a test scope whose graph access then fails (
         // "The component was not created") — would be reported to the PRODUCTION Crashlytics dashboard.
         // FabricPrivacyImpl normally gates collection, but it only runs once injected, which is too late
         // for (and unrelated to) test crashes. Disable collection here so test noise never reaches the dashboard.

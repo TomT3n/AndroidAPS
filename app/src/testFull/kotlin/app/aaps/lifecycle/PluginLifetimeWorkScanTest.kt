@@ -43,10 +43,6 @@ class PluginLifetimeWorkScanTest {
      * Each one was read before it was written down, not assumed from the pattern.
      */
     private val reviewedSafe: Map<String, String> = mapOf(
-        "GlunovoPlugin#contentUri" to "the refreshLoop it posts is removed in onStop (removeCallbacksAndMessages, looper quit, handler nulled)",
-        "GlunovoPlugin#onStart" to "same handler, torn down in onStop",
-        "IntelligoPlugin#contentUri" to "the refreshLoop it posts is removed in onStop",
-        "IntelligoPlugin#onStart" to "same handler, torn down in onStop",
         "RandomBgPlugin#onStart" to "the refresh loop is one job on appScope; onStop cancels it and releases the wake lock (stopLoop), and a second onStart stops the first loop before it starts another",
         "SignatureVerifierPlugin#onStart" to "onStop removes the callbacks, quits the looper and nulls the handler",
         "LoopPlugin#scheduleBuildAndStoreDeviceStatus" to "the job is held in deviceStatusJob and onStop cancels it",

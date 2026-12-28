@@ -28,7 +28,7 @@ import java.io.File
  *
  * **BGSOURCE is the one to watch.** Its default is split across two plugins and two mechanisms:
  * `NSClientSourcePlugin` declares `.setDefault(config.AAPSCLIENT)` in its description, and
- * `DexcomPlugin` does `init { if (!config.AAPSCLIENT) pluginDescription.setDefault() }`. Exactly one of
+ * `NotificationReaderPlugin` does `init { if (!config.AAPSCLIENT) pluginDescription.setDefault() }`. Exactly one of
  * them is the default in any given flavour, and neither reads as "the BGSOURCE default" at a glance.
  *
  * Scanned from source rather than from instances on purpose: building the real graph here would need
@@ -84,7 +84,7 @@ class DefaultPluginPresentTest {
         assertThat(byCategory[PluginType.CALIBRATION]).contains("NoCalibrationPlugin")
         assertThat(byCategory[PluginType.PUMP]).contains("VirtualPumpPlugin")
         // Both halves of the flavour split - losing either one breaks a flavour, not the build.
-        assertThat(byCategory[PluginType.BGSOURCE]).containsAtLeast("NSClientSourcePlugin", "DexcomPlugin")
+        assertThat(byCategory[PluginType.BGSOURCE]).containsAtLeast("NSClientSourcePlugin", "NotificationReaderPlugin")
     }
 
     /** Plugin simple names that declare a default, keyed by the category they declare a main type for. */

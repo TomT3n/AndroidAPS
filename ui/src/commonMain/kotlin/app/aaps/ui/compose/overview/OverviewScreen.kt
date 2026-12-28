@@ -41,10 +41,7 @@ import app.aaps.ui.compose.notificationsSheet.NotificationBottomSheet
 import app.aaps.ui.compose.notificationsSheet.NotificationFab
 import app.aaps.ui.compose.overview.chips.ChipsViewModel
 import app.aaps.ui.compose.overview.graphs.GraphViewModel
-import app.aaps.ui.compose.overview.home.HomePump
-import app.aaps.ui.compose.overview.home.HomeScreen
 import app.aaps.ui.compose.overview.statusLights.StatusViewModel
-import app.aaps.ui.compose.scenes.ActiveSceneBanner
 import kotlinx.coroutines.delay
 
 private val SPLIT_LAYOUT_MIN_WIDTH: Dp = (2 * PHONE_COLUMN_MIN_WIDTH_DP).dp
@@ -118,10 +115,6 @@ fun OverviewScreen(
      * profile pill. Null while the bar shows.
      */
     compactTopBar: CompactTopBar? = null,
-    /** Shows the calm home screen in the place of the one-column layout. */
-    useHome: Boolean = false,
-    homePump: HomePump? = null,
-    onSearch: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var showNotificationSheet by remember { mutableStateOf(false) }
@@ -251,47 +244,6 @@ fun OverviewScreen(
                     calcProgress = calcProgress,
                     compactTopBar = compactTopBar
                 )
-            } else if (useHome) {
-                HomeScreen(
-                    runningMode = runningMode,
-                    runningModeText = runningModeText,
-                    runningModeRemaining = runningModeRemaining,
-                    profileName = profileName,
-                    isProfileModified = isProfileModified,
-                    sceneRunning = sceneRunning,
-                    tempTargetText = tempTargetText,
-                    tempTargetState = tempTargetState,
-                    tempTargetProgress = tempTargetProgress,
-                    tempTargetReason = tempTargetReason,
-                    insulinNow = insulinNow,
-                    isSimpleMode = isSimpleMode,
-                    pump = homePump,
-                    notifications = notifications,
-                    graphViewModel = graphViewModel,
-                    chipsViewModel = chipsViewModel,
-                    statusViewModel = statusViewModel,
-                    statusLightsDef = statusLightsDef,
-                    commandsAllowed = commandsAllowed,
-                    onNavigate = onNavigate,
-                    onOpenScenes = onOpenScenes,
-                    onOpenNotifications = { showNotificationSheet = true },
-                    onSearch = onSearch,
-                    onTbrClick = onTbrChipClick,
-                    onIobClick = onIobChipClick,
-                    paddingValues = paddingValues
-                ) {
-                    ActiveSceneBanner(
-                        activeState = activeSceneState,
-                        expired = sceneExpired,
-                        chainTargetName = activeSceneChainTargetName,
-                        onEndClick = onEndScene,
-                        onClick = onOpenScenes,
-                        onDismiss = onDismissScene,
-                        endEnabled = endSceneEnabled,
-                        formatDuration = formatDuration
-                    )
-                    eatReminderBanner()
-                }
             } else {
                 OverviewScreenStacked(
                     profileName = profileName,
@@ -345,8 +297,7 @@ fun OverviewScreen(
                 .padding(end = 16.dp, bottom = 128.dp + fabBottomOffset)
         )
 
-        // The home screen has the bell in its top row
-        if (!useHome) NotificationFab(
+        NotificationFab(
             notifications = notifications,
             onClick = { showNotificationSheet = true },
             modifier = Modifier

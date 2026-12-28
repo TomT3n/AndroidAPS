@@ -1,0 +1,110 @@
+package app.aaps.webui
+
+import app.aaps.core.data.model.data.Block
+import app.aaps.core.data.model.data.TargetBlock
+import kotlin.math.abs
+import kotlin.math.round
+import kotlin.math.roundToInt
+
+/** The rules of the home page that need no Android class, so they are tested on their own. */
+object WebUiRules {
+
+    const val SLOT_MS = 5 * 60_000L
+    private const val DAY_MINUTES = 24 * 60
+    private const val MINUTE_MS = 60_000L
+    private const val SAME_DOSE_MS = 2 * MINUTE_MS
+    private const val POD_STEP = 0.05
+    private const val MAX_ASKED = 60
+
+    /** A sensor sends every 5 minutes. After this time one reading is missing: the value is shown with its age, without an arrow. */
+    const val LATE_MS = 7 * MINUTE_MS
+
+    /** After this time two readings are missing: the value is not shown as the glucose of now, and no dose is worked out from it. */
+    const val OLD_MS = 12 * MINUTE_MS
+
+    /** The one rule for the age of a reading, for the home page, the panel, the number in the status bar and the dose. */
+    enum class Age { FRESH, LATE, OLD }
+
+    fun age(reading: Long, now: Long): Age = when {
+        now - reading >= OLD_MS  -> Age.OLD
+        now - reading >= LATE_MS -> Age.LATE
+        else                     -> Age.FRESH
+    }
+
+    /** When [age] changes next, or null when it does not change any more. */
+    fun nextAgeChange(reading: Long, now: Long): Long? = when (age(reading, now)) {
+        Age.FRESH -> reading + LATE_MS
+        Age.LATE  -> reading + OLD_MS
+        Age.OLD   -> null
+    }
+
+    /** A dose the user asked the pod for. */
+    data class Asked(val at: Long, val units: Double, val stopped: Boolean = false)
+
+    /** What the user asked for, when the pod gave clearly less. Null when it gave all, or when the dose is not from this page. */
+    fun askedFor(given: Double, at: Long, asked: List<Asked>): Asked? =
+        asked.filter { abs(it.at - at) <= SAME_DOSE_MS }.minByOrNull { abs(it.at - at) }?.takeIf { given < it.units - POD_STEP / 2 }
+
+    fun writeAsked(list: List<Asked>): String = list.takeLast(MAX_ASKED).joinToString(";") { "${it.at},${it.units},${if (it.stopped) 1 else 0}" }
+
+    fun readAsked(text: String): List<Asked> = text.split(';').mapNotNull { entry ->
+        val parts = entry.split(',')
+        Asked(parts.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null, parts.getOrNull(1)?.toDoubleOrNull() ?: return@mapNotNull null, parts.getOrNull(2) == "1")
+    }
+
+    /** A time of the day in minutes, and the value from then on. */
+    data class Segment(val fromMinute: Int, val value: Double)
+
+    fun round1(value: Double): Double = round(value * 10) / 10
+    fun round2(value: Double): Double = round(value * 100) / 100
+
+    /**
+     * Puts each reading in the 5 minute slot nearest to it, slot 0 at [newest]. A slot with no reading is null. With two
+     * readings in a slot, the one nearest to the middle of the slot counts.
+     */
+    fun <T> slots(items: List<T>, newest: Long, count: Int, time: (T) -> Long): List<T?> {
+        val slots = MutableList<T?>(count) { null }
+        items.forEach { item ->
+            val index = slotOf(time(item), newest)
+            if (index !in 0 until count) return@forEach
+            val before = slots[index]
+            val middle = newest - index * SLOT_MS
+            if (before == null || abs(time(item) - middle) < abs(time(before) - middle)) slots[index] = item
+        }
+        return slots
+    }
+
+    fun slotOf(time: Long, newest: Long): Int = ((newest - time) / SLOT_MS.toDouble()).roundToInt()
+
+    fun segments(blocks: List<Block>): List<Segment> {
+        var minute = 0
+        return merge(blocks.map { block -> Segment(minute, block.amount).also { minute += (block.duration / MINUTE_MS).toInt() } })
+    }
+
+    /** The low target counts. A profile with a range keeps it until the user changes the target here. */
+    fun targetSegments(blocks: List<TargetBlock>): List<Segment> {
+        var minute = 0
+        return merge(blocks.map { block -> Segment(minute, block.lowTarget).also { minute += (block.duration / MINUTE_MS).toInt() } })
+    }
+
+    /** Two following segments with the same value are one. */
+    private fun merge(segments: List<Segment>): List<Segment> =
+        segments.filterIndexed { index, segment -> index == 0 || segments[index - 1].value != segment.value }
+
+    /** Null when the segments do not cover one whole day in the right order. */
+    fun blocks(segments: List<Segment>): List<Block>? {
+        if (!areValid(segments)) return null
+        return segments.mapIndexed { index, segment -> Block((nextStart(segments, index) - segment.fromMinute) * MINUTE_MS, segment.value) }
+    }
+
+    fun targetBlocks(segments: List<Segment>): List<TargetBlock>? = blocks(segments)?.map { TargetBlock(it.duration, it.amount, it.amount) }
+
+    private fun nextStart(segments: List<Segment>, index: Int): Int = segments.getOrNull(index + 1)?.fromMinute ?: DAY_MINUTES
+
+    private fun areValid(segments: List<Segment>): Boolean =
+        segments.isNotEmpty() && segments.first().fromMinute == 0 && segments.last().fromMinute < DAY_MINUTES &&
+            segments.zipWithNext().all { (a, b) -> a.fromMinute < b.fromMinute } && segments.all { it.value.isFinite() && it.value > 0.0 }
+
+    /** The dose for a syringe or a pen goes down to a whole step. A dose is never rounded up. */
+    fun downToStep(units: Double, step: Double): Double = if (step <= 0.0 || units <= 0.0) 0.0 else round2(kotlin.math.floor(units / step + 1e-6) * step)
+}

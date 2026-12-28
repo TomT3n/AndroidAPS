@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import app.aaps.appshell.navigation.AppRoute
 import app.aaps.core.interfaces.clientcontrol.ActionProgress
@@ -134,6 +135,8 @@ fun AapsAppRoot(
      * here, which is why this is a parameter rather than a check.
      */
     suppressSetupWizard: Boolean = false,
+    /** The home page shows a running bolus with its Stop button, so no dialog is laid over it. */
+    homeShowsBolus: Boolean = false,
     content: @Composable (NavHostController) -> Unit
 ) {
     val navController = rememberNavController().also(onNavControllerReady)
@@ -222,8 +225,10 @@ fun AapsAppRoot(
                         content(navController)
                     }
 
+                    // The home page shows the dose and its Stop button itself
+                    val route = navController.currentBackStackEntryAsState().value?.destination?.route
                     BolusProgressOverlay(
-                        bolusState = bolusState,
+                        bolusState = bolusState.takeUnless { homeShowsBolus && route == AppRoute.Main.route },
                         pumpStatus = pumpStatusBanner?.text ?: "",
                         queueStatus = pumpQueueStatus,
                         onStop = {

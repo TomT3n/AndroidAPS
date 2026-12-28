@@ -57,7 +57,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
@@ -264,12 +263,12 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
      * on many configuration updates, often without calling [onConfigurationChanged], so a Czech AAPS on an English
      * phone showed "4.5" instead of "4,5" after its alarm screen had been shown.
      *
-     * Android 12 has no app languages: there AAPS follows the phone's language, and the setting is hidden. Simple
-     * mode follows the phone too. Nothing is sent when Android has this language already.
+     * Android 12 has no app languages: there AAPS follows the phone's language, and the setting is hidden.
+     * Nothing is sent when Android has this language already.
      */
     private fun applyAppLanguage() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-        val tag = appLanguageTag(preferences.get(StringKey.GeneralLanguage), preferences.get(BooleanKey.GeneralSimpleMode))
+        val tag = appLanguageTag(preferences.get(StringKey.GeneralLanguage))
         val wanted = tag?.let { LocaleList.forLanguageTags(it) } ?: LocaleList.getEmptyLocaleList()
         val localeManager = getSystemService(LocaleManager::class.java)
         if (localeManager.applicationLocales == wanted) return
@@ -277,12 +276,12 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
         localeManager.applicationLocales = wanted
     }
 
-    /** A change of the AAPS language or of Simple mode goes to Android. What follows is in [onConfigurationChanged]. */
+    /** A change of the AAPS language goes to Android. What follows is in [onConfigurationChanged]. */
     private fun followLanguage() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         appScope.launch {
-            merge(preferences.observe(StringKey.GeneralLanguage), preferences.observe(BooleanKey.GeneralSimpleMode))
-                .map { appLanguageTag(preferences.get(StringKey.GeneralLanguage), preferences.get(BooleanKey.GeneralSimpleMode)) }
+            preferences.observe(StringKey.GeneralLanguage)
+                .map { appLanguageTag(preferences.get(StringKey.GeneralLanguage)) }
                 .distinctUntilChanged()
                 .drop(1)
                 .collect { applyAppLanguage() }

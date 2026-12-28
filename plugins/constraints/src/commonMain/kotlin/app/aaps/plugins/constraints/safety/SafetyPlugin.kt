@@ -12,8 +12,6 @@ import app.aaps.core.interfaces.constraints.PluginConstraints
 import app.aaps.core.interfaces.constraints.Safety
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
-import app.aaps.core.interfaces.notifications.NotificationId
-import app.aaps.core.interfaces.notifications.NotificationLevel
 import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.plugin.EnforcedState
@@ -78,9 +76,7 @@ class SafetyPlugin(
 
     override suspend fun isClosedLoopAllowed(value: Constraint<Boolean>): Constraint<Boolean> {
         if (!config.isEngineeringModeOrRelease()) {
-            if (value.value()) {
-                notificationManager.post(NotificationId.TOAST_ALARM, ConstraintsStrings.closed_loop_disabled_on_dev_branch, level = NotificationLevel.NORMAL)
-            }
+            // The home page shows this lock where the user chooses the mode, so there is no notification for it
             value.set(false, rh.gs(ConstraintsStrings.closed_loop_disabled_on_dev_branch), this)
         }
         val pump = activePlugin.activePump

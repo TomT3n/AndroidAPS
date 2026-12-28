@@ -143,7 +143,7 @@ enum class AlertChoice {
 
 /**
  * What the user chose for alerts of [kind], by the stored [choices] ([Alerts.choices]): its own (an exception, or the choice
- * of a kind with no group), else its group's, else its default (Ring; Off for missed BG readings). A protected kind always
+ * of a kind with no group), else its group's, else its default (Ring). A protected kind always
  * rings.
  */
 fun chosenFor(kind: AlertKind, choices: Map<String, AlertChoice>): AlertChoice =

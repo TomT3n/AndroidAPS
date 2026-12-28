@@ -17,17 +17,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsTopHeight
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.GppMaybe
-import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material3.DrawerValue
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -63,14 +56,10 @@ import app.aaps.core.interfaces.notifications.AapsNotification
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.pump.BolusProgressState
 import app.aaps.core.ui.CoreUiStrings
-import app.aaps.core.ui.compose.LocalClientRole
-import app.aaps.core.ui.compose.LocalConfig
 import app.aaps.core.ui.compose.LocalDateUtil
 import app.aaps.core.ui.compose.LocalSnackbarHostState
-import app.aaps.core.ui.compose.TABLET_MIN_SW_DP
 import app.aaps.core.ui.compose.dialogs.OkCancelDialog
 import app.aaps.core.ui.compose.dialogs.ThreeButtonDialog
-import app.aaps.core.ui.compose.icons.Pump
 import app.aaps.core.ui.compose.navigation.NavigationRequest
 import app.aaps.core.ui.compose.preference.PreferenceSubScreenDef
 import app.aaps.core.ui.compose.stringResource
@@ -88,10 +77,6 @@ import app.aaps.ui.compose.overview.EatReminderBanner
 import app.aaps.ui.compose.overview.OverviewScreen
 import app.aaps.ui.compose.overview.chips.ChipsViewModel
 import app.aaps.ui.compose.overview.graphs.GraphViewModel
-import app.aaps.ui.compose.overview.home.HomeBottomBar
-import app.aaps.ui.compose.overview.home.HomeMenuSheet
-import app.aaps.ui.compose.overview.home.HomePump
-import app.aaps.ui.compose.overview.home.HomeTask
 import app.aaps.ui.compose.overview.statusLights.StatusViewModel
 import app.aaps.ui.compose.quickLaunch.QuickLaunchAction
 import app.aaps.ui.compose.quickLaunch.QuickLaunchToolbar
@@ -105,9 +90,7 @@ import app.aaps.ui.search.SearchResults
 import app.aaps.ui.search.SearchUiState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen(
     mainViewModel: MainViewModel,
@@ -186,10 +169,6 @@ fun MainScreen(
     queueStatusText: AnnotatedString? = null,
     isPumpCommunicating: Boolean = false,
     onStopBolus: () -> Unit = {},
-    /** The pump on the home screen. Null when the app has no pump of its own. */
-    homePump: HomePump? = null,
-    /** Reads the pump, after a pull down on the home screen. It returns false when the pump did not answer. */
-    onRefreshPump: suspend () -> Boolean = { true },
     modifier: Modifier = Modifier
 ) {
     LocalDateUtil.current
@@ -198,8 +177,6 @@ fun MainScreen(
     var showTreatmentSheet by remember { mutableStateOf(false) }
     var showAutomationSheet by remember { mutableStateOf(false) }
     var showLoopActionSheet by remember { mutableStateOf(false) }
-    var showHomeMenu by remember { mutableStateOf(false) }
-    val config = LocalConfig.current
     val automationState by scenesViewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = LocalSnackbarHostState.current
 
@@ -246,8 +223,6 @@ fun MainScreen(
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val density = LocalDensity.current
             val previewMode = maxHeight < PREVIEW_MODE_MIN_HEIGHT
-            // The calm home screen: a phone in portrait that drives the pump. All other windows keep the old overview
-            val useHome = !config.AAPSCLIENT && !previewMode && maxWidth < maxHeight && maxWidth < TABLET_MIN_SW_DP.dp
             var chromeVisible by remember { mutableStateOf(false) }
             val showChrome = !previewMode || chromeVisible
             val accessibilityManager = LocalAccessibilityManager.current
@@ -299,9 +274,7 @@ fun MainScreen(
                 }
             }
             // In preview mode the top bar comes and goes with the other bars
-            // The home screen has its own menu and search button, so there the bar is only shown for a search
             val topBarShown = if (previewMode) showChrome
-            else if (useHome) searchUiState.isSearchActive
             else showChrome && !(topBarHidden && !searchUiState.isSearchActive)
 
             // Auto-hide chrome after timeout, reset when leaving preview mode. Not while the menu or a search
@@ -368,10 +341,7 @@ fun MainScreen(
                         }
                 ) {
                     // Main content
-                    val overview: @Composable () -> Unit = { OverviewScreen(
-                        useHome = useHome,
-                        homePump = homePump,
-                        onSearch = { onSearchActiveChange(true) },
+                    OverviewScreen(
                         profileName = uiState.profileName,
                         isProfileModified = uiState.isProfileModified,
                         profileProgress = uiState.profileProgress,
@@ -456,35 +426,7 @@ fun MainScreen(
                                 onSettingsClick = { onNavigate(NavigationRequest.Element(ElementType.SETTINGS)) }
                             )
                         } else null
-                    ) }
-                    if (useHome && homePump != null) {
-                        val refreshFailed = stringResource(UiStrings.home_refresh_failed)
-                        var refreshing by remember { mutableStateOf(false) }
-                        val pullState = rememberPullToRefreshState()
-                        PullToRefreshBox(
-                            isRefreshing = refreshing,
-                            state = pullState,
-                            onRefresh = {
-                                scope.launch {
-                                    refreshing = true
-                                    try {
-                                        // A pod that is out of reach takes long to give up. The read goes on without the
-                                        // sign, and the pump row shows how it goes
-                                        if (withTimeoutOrNull(REFRESH_SIGN_MAX_MS) { onRefreshPump() } == false) snackbarHostState.showSnackbar(refreshFailed)
-                                    } finally {
-                                        refreshing = false
-                                    }
-                                }
-                            },
-                            indicator = {
-                                PullToRefreshDefaults.Indicator(
-                                    state = pullState,
-                                    isRefreshing = refreshing,
-                                    modifier = Modifier.align(Alignment.TopCenter).padding(top = contentPadding.calculateTopPadding())
-                                )
-                            }
-                        ) { overview() }
-                    } else overview()
+                    )
 
                     // Search results overlay
                     if (searchUiState.isSearchActive) {
@@ -604,26 +546,7 @@ fun MainScreen(
                             .padding(bottom = scaffoldPadding.calculateBottomPadding())
                     ) {
                         val loopActionState = loopActionViewModel.uiState.collectAsStateWithLifecycle().value
-                        if (useHome) HomeBottomBar(
-                            doseAllowed = masterOrPairedClient && LocalClientRole.current.allows(ElementType.TREATMENT.role),
-                            tasks = homeTasks(
-                                pumpSetupPlugin = pumpSetupPlugin,
-                                bgSetupPlugin = bgSetupPlugin,
-                                bgDescription = bgQualityBadgeDescription,
-                                loopActionAvailable = loopActionState.actionAvailable,
-                                permissionsMissing = permissionsMissing,
-                                onNavigate = onNavigate,
-                                onLoopActionClick = { showLoopActionSheet = true },
-                                onPermissionsClick = onPermissionsClick
-                            ),
-                            onLog = { onNavigate(NavigationRequest.Element(ElementType.TREATMENTS)) },
-                            onDose = { onNavigate(NavigationRequest.Element(ElementType.BOLUS_WIZARD)) },
-                            onFood = { onNavigate(NavigationRequest.Element(ElementType.FOOD_MANAGEMENT)) },
-                            onMenu = { showHomeMenu = true },
-                            modifier = Modifier.onSizeChanged {
-                                if (it.height > 0 && it.height != bottomBarHeightPx) bottomBarHeightPx = it.height
-                            }
-                        ) else MainNavigationBar(
+                        MainNavigationBar(
                             onManageClick = { manageSheetState.show() },
                             onTreatmentClick = {
                                 treatmentViewModel.refreshState()
@@ -677,27 +600,6 @@ fun MainScreen(
                 }
             }
         }
-    }
-
-    if (showHomeMenu) {
-        HomeMenuSheet(
-            versionName = mainViewModel.versionName,
-            isTreatmentsEnabled = uiState.isProfileLoaded,
-            objectives = objectivesSetupPlugin,
-            objectivesProgress = objectivesProgressText,
-            onNavigate = onNavigate,
-            onMoreActions = { manageSheetState.show() },
-            onTreatments = {
-                treatmentViewModel.refreshState()
-                showTreatmentSheet = true
-            },
-            // As on the old bar: only when there is a scene or an automation item to start
-            onScenes = if (automationState.items.isEmpty() && automationState.sceneItems.isEmpty() && automationState.sceneCard == null) null else ({
-                scenesViewModel.refreshState()
-                showAutomationSheet = true
-            }),
-            onDismiss = { showHomeMenu = false }
-        )
     }
 
     // Treatment bottom sheet
@@ -799,38 +701,7 @@ fun MainScreen(
     }
 }
 
-/** What the old bottom bar showed as extra buttons, for the home screen. */
-@Composable
-private fun homeTasks(
-    pumpSetupPlugin: PluginBase?,
-    bgSetupPlugin: PluginBase?,
-    bgDescription: String?,
-    loopActionAvailable: Boolean,
-    permissionsMissing: Boolean,
-    onNavigate: (NavigationRequest) -> Unit,
-    onLoopActionClick: () -> Unit,
-    onPermissionsClick: () -> Unit
-): List<HomeTask> = buildList {
-    if (loopActionAvailable) add(HomeTask(stringResource(UiStrings.loop_accept_nav_label), Icons.Default.PlayCircle, null, onLoopActionClick))
-    pumpSetupPlugin?.let { plugin ->
-        add(HomeTask(plugin.label(), plugin.pluginDescription.icon ?: Pump, null) { onNavigate(NavigationRequest.Plugin(plugin::class.simpleName.orEmpty())) })
-    }
-    bgSetupPlugin?.let { plugin ->
-        plugin.pluginDescription.icon?.let { icon ->
-            // The words, not only the name: the chip has no badge that shows what is wrong
-            add(HomeTask(bgDescription ?: plugin.label(), icon, bgDescription) { onNavigate(NavigationRequest.Plugin(plugin::class.simpleName.orEmpty())) })
-        }
-    }
-    if (permissionsMissing) add(HomeTask(stringResource(UiStrings.permission_nav_label), Icons.Default.GppMaybe, null, onPermissionsClick))
-}
-
-@Composable
-private fun PluginBase.label(): String = pluginDescription.pluginName?.let { stringResource(it) } ?: name
-
 private val PREVIEW_MODE_MIN_HEIGHT: Dp = 500.dp
-
-/** The longest time the sign of a pull down turns. */
-private const val REFRESH_SIGN_MAX_MS = 60_000L
 private const val AUTO_HIDE_DELAY_MS = 3000L
 
 /** How long the top bar shows at the start of the app before it hides, see topBarHidden. */

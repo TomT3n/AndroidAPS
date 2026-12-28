@@ -145,8 +145,14 @@ half_basal_exercise_target|IntKey|true
 high_mark|UnitDoubleKey|true
 high_temptarget_raises_sensitivity|BooleanKey|true
 higher_ISFrange_weight|DoubleKey|true
-instara_device_meta_json|InstaraStringKey|false
-instara_history_request_setting|InstaraBooleanKey|true
+home_asked_doses|WebUiStringKey|false
+home_dose_lock|WebUiStringKey|true
+home_panel_graph|WebUiBooleanKey|true
+home_panel_lock_screen|WebUiBooleanKey|true
+home_panel_number|WebUiBooleanKey|true
+home_pen_step|WebUiDoubleKey|true
+home_pod_site|WebUiStringKey|false
+home_vibrating_alerts|WebUiStringKey|false
 insulin_button_increment_1|DoubleKey|true
 insulin_button_increment_2|DoubleKey|true
 insulin_button_increment_3|DoubleKey|true
@@ -162,8 +168,6 @@ language|StringKey|true
 last_cleanup_cutoff|LongNonKey|true
 last_cleanup_run|LongNonKey|true
 last_expired_version_checker_warning|VersionCheckerLongKey|true
-last_processed_glunovo_timestamp|GlunovoLongKey|false
-last_processed_intelligo_timestamp|IntelligoLongKey|false
 last_revoked_certs_check|SignatureVerifierLongKey|true
 last_successful_version_check_timestamp|VersionCheckerLongKey|true
 last_vacuum_run|LongNonKey|true

@@ -1,0 +1,34 @@
+package app.aaps.webui
+
+import app.aaps.core.keys.interfaces.BooleanNonPreferenceKey
+import app.aaps.core.keys.interfaces.DoubleNonPreferenceKey
+import app.aaps.core.keys.interfaces.StringNonPreferenceKey
+
+/** The choices of the home page. They go with a backup, so a new phone looks the same. */
+enum class WebUiStringKey(override val key: String, override val defaultValue: String = "", override val exportable: Boolean = true) : StringNonPreferenceKey {
+
+    /** The name of a [DoseLock]. */
+    DoseLock("home_dose_lock", app.aaps.webui.DoseLock.OFF.name),
+
+    /** Where the pod of the change that is going on will sit: a name of `TE.Location`. */
+    PodSite("home_pod_site", exportable = false),
+
+    /** The ids of the alerts that the quick choice "vibrate" changed, with a comma between them. */
+    Vibrating("home_vibrating_alerts", exportable = false),
+
+    /** The last doses the user asked the pod for: see [WebUiRules.writeAsked]. */
+    AskedDoses("home_asked_doses", exportable = false)
+}
+
+enum class WebUiBooleanKey(override val key: String, override val defaultValue: Boolean = true, override val exportable: Boolean = true) : BooleanNonPreferenceKey {
+
+    PanelGraph("home_panel_graph"),
+    PanelNumber("home_panel_number"),
+    PanelOnLockScreen("home_panel_lock_screen")
+}
+
+enum class WebUiDoubleKey(override val key: String, override val defaultValue: Double, override val exportable: Boolean = true) : DoubleNonPreferenceKey {
+
+    /** The smallest step of the user's syringe or pen, in units. */
+    PenStep("home_pen_step", 0.5)
+}

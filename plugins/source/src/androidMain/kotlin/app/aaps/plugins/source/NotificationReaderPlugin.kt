@@ -55,6 +55,11 @@ class NotificationReaderPlugin(
     aapsLogger, rh, preferences, config, notificationManager
 ), BgSource {
 
+    // The Dexcom app runs on this phone from the start, so its notification is the source that needs the least
+    init {
+        if (!config.AAPSCLIENT) pluginDescription.setDefault()
+    }
+
     @Volatile private var cachedConfig: Pair<CgmApps, PackageConfig>? = null
 
     /** The apps of the CGM app catalog that post readings in notifications. Built again when the catalog changes. */

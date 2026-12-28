@@ -1,0 +1,112 @@
+package app.aaps.webui
+
+import app.aaps.core.data.model.data.Block
+import app.aaps.webui.WebUiRules.Segment
+import com.google.common.truth.Truth.assertThat
+import org.junit.jupiter.api.Test
+
+class WebUiRulesTest {
+
+    private val hour = 3_600_000L
+
+    @Test
+    fun `a missing reading leaves its slot empty`() {
+        val newest = 100 * WebUiRules.SLOT_MS
+        val times = listOf(newest, newest - 5 * 60_000L, newest - 15 * 60_000L)
+
+        assertThat(WebUiRules.slots(times, newest, 5) { it }).containsExactly(newest, newest - 5 * 60_000L, null, newest - 15 * 60_000L, null).inOrder()
+    }
+
+    @Test
+    fun `the reading nearest to the middle of the slot counts`() {
+        val newest = 100 * WebUiRules.SLOT_MS
+        val near = newest - WebUiRules.SLOT_MS + 10_000L
+        val far = newest - WebUiRules.SLOT_MS - 60_000L
+
+        assertThat(WebUiRules.slots(listOf(far, near), newest, 2) { it }[1]).isEqualTo(near)
+    }
+
+    @Test
+    fun `blocks and segments are the same day both ways`() {
+        val blocks = listOf(Block(6 * hour, 12.0), Block(5 * hour, 8.0), Block(13 * hour, 10.0))
+        val segments = WebUiRules.segments(blocks)
+
+        assertThat(segments).containsExactly(Segment(0, 12.0), Segment(360, 8.0), Segment(660, 10.0)).inOrder()
+        assertThat(WebUiRules.blocks(segments)).isEqualTo(blocks)
+    }
+
+    @Test
+    fun `equal neighbours are one segment`() {
+        assertThat(WebUiRules.segments(listOf(Block(6 * hour, 1.0), Block(18 * hour, 1.0)))).containsExactly(Segment(0, 1.0))
+    }
+
+    @Test
+    fun `segments that do not make a day are refused`() {
+        assertThat(WebUiRules.blocks(emptyList())).isNull()
+        assertThat(WebUiRules.blocks(listOf(Segment(60, 1.0)))).isNull()
+        assertThat(WebUiRules.blocks(listOf(Segment(0, 1.0), Segment(0, 2.0)))).isNull()
+        assertThat(WebUiRules.blocks(listOf(Segment(0, 1.0), Segment(1440, 2.0)))).isNull()
+        assertThat(WebUiRules.blocks(listOf(Segment(0, 0.0)))).isNull()
+        assertThat(WebUiRules.blocks(listOf(Segment(0, Double.NaN)))).isNull()
+    }
+
+    @Test
+    fun `a syringe dose is never rounded up`() {
+        assertThat(WebUiRules.downToStep(3.99, 0.5)).isEqualTo(3.5)
+        assertThat(WebUiRules.downToStep(4.0, 0.5)).isEqualTo(4.0)
+        assertThat(WebUiRules.downToStep(0.9, 1.0)).isEqualTo(0.0)
+        assertThat(WebUiRules.downToStep(-2.0, 0.5)).isEqualTo(0.0)
+    }
+
+    @Test
+    fun `the lock counts from the amount`() {
+        assertThat(DoseLock.LARGE.applies(5.0)).isFalse()
+        assertThat(DoseLock.LARGE.applies(5.05)).isTrue()
+        assertThat(DoseLock.ALWAYS.applies(0.05)).isTrue()
+        assertThat(DoseLock.OFF.applies(20.0)).isFalse()
+    }
+
+    @Test
+    fun `a food without carbs is left out and not shown as zero`() {
+        val foods = """{"foods":[
+            {"foodId":"1","foodName":"Grovbrød","foodGroupId":"5.1","searchKeywords":["loff"],"portions":[{"portionName":"skive","portionUnit":"stk","quantity":40.0,"unit":"g"}],
+             "constituents":[{"nutrientId":"Karbo","quantity":42.0,"unit":"g"}]},
+            {"foodId":"2","foodName":"Ukjent","foodGroupId":"5","constituents":[{"nutrientId":"Karbo","sourceId":"50"}]}]}"""
+        val groups = """{"foodGroups":[{"foodGroupId":"5","name":"Korn- og bakevarer"},{"foodGroupId":"5.1","name":"Brød","parentId":"5"},{"foodGroupId":"9","name":"Drikke"}]}"""
+
+        val table = FoodTable.parse(foods, groups)
+
+        assertThat(table.foods.map { it.name }).containsExactly("Grovbrød")
+        assertThat(table.foods.single().group).isEqualTo("5")
+        assertThat(table.foods.single().portions).containsExactly(FoodTable.Portion("Skive", 40.0))
+        assertThat(table.groups).containsExactly("5" to "Korn- og bakevarer")
+    }
+
+    @Test
+    fun `text for the page cannot end its own string`() {
+        assertThat(asText("""{"a":"b\"c"}""" + "\u2028")).isEqualTo("\"{\\\"a\\\":\\\"b\\\\\\\"c\\\"}\\u2028\"")
+    }
+
+    @Test
+    fun `a reading is late after one missing reading and old after two`() {
+        val minute = 60_000L
+        assertThat(WebUiRules.age(0L, 6 * minute)).isEqualTo(WebUiRules.Age.FRESH)
+        assertThat(WebUiRules.age(0L, 7 * minute)).isEqualTo(WebUiRules.Age.LATE)
+        assertThat(WebUiRules.age(0L, 12 * minute)).isEqualTo(WebUiRules.Age.OLD)
+        assertThat(WebUiRules.nextAgeChange(0L, 2 * minute)).isEqualTo(7 * minute)
+        assertThat(WebUiRules.nextAgeChange(0L, 7 * minute)).isEqualTo(12 * minute)
+        assertThat(WebUiRules.nextAgeChange(0L, 12 * minute)).isNull()
+    }
+
+    @Test
+    fun `the log knows what was asked for when the pod gave less`() {
+        val asked = WebUiRules.readAsked(WebUiRules.writeAsked(listOf(WebUiRules.Asked(1_000_000L, 3.0, stopped = true), WebUiRules.Asked(9_000_000L, 1.0))))
+
+        assertThat(WebUiRules.askedFor(0.55, 1_005_000L, asked)).isEqualTo(WebUiRules.Asked(1_000_000L, 3.0, stopped = true))
+        assertThat(WebUiRules.askedFor(3.0, 1_005_000L, asked)).isNull()
+        // Another dose, for example from the controller
+        assertThat(WebUiRules.askedFor(0.55, 5_000_000L, asked)).isNull()
+        assertThat(WebUiRules.readAsked("")).isEmpty()
+        assertThat(WebUiRules.readAsked("x,y;5")).isEmpty()
+    }
+}

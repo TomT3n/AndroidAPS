@@ -27,40 +27,40 @@ class InboxProcessingTest : TestBase() {
 
     @Test
     fun `a disabled source drains the inbox and processes nothing`() = runTest {
-        whenever(dataInbox.drain(eq(SyaiInbox))).thenReturn(listOf(first))
+        whenever(dataInbox.drain(eq(XdripInbox))).thenReturn(listOf(first))
 
-        val result = dataInbox.processAll(SyaiInbox, false, aapsLogger) { seen.add(it); Result.success() }
+        val result = dataInbox.processAll(XdripInbox, false, aapsLogger) { seen.add(it); Result.success() }
 
         assertThat(result).isEqualTo(Result.success(workDataOf("Result" to "Plugin not enabled")))
-        verify(dataInbox).drain(SyaiInbox)
+        verify(dataInbox).drain(XdripInbox)
         assertThat(seen).isEmpty()
     }
 
     @Test
     fun `one failed value does not stop the others and is reported`() = runTest {
-        whenever(dataInbox.drain(eq(SyaiInbox))).thenReturn(listOf(first, second, third))
+        whenever(dataInbox.drain(eq(XdripInbox))).thenReturn(listOf(first, second, third))
 
-        val result = dataInbox.processAll(SyaiInbox, true, aapsLogger) {
+        val result = dataInbox.processAll(XdripInbox, true, aapsLogger) {
             seen.add(it)
             if (it === first) throw IllegalStateException("bad") else Result.success()
         }
 
         assertThat(result).isInstanceOf(Result.Failure::class.java)
         assertThat(seen).containsExactly(first, second, third).inOrder()
-        verify(dataInbox, never()).requeue(eq(SyaiInbox), any())
+        verify(dataInbox, never()).requeue(eq(XdripInbox), any())
     }
 
     @Test
     fun `a stopped worker puts back the value in progress and the rest`() = runTest {
-        whenever(dataInbox.drain(eq(SyaiInbox))).thenReturn(listOf(first, second, third))
+        whenever(dataInbox.drain(eq(XdripInbox))).thenReturn(listOf(first, second, third))
 
         val thrown = runCatching {
-            dataInbox.processAll(SyaiInbox, true, aapsLogger) {
+            dataInbox.processAll(XdripInbox, true, aapsLogger) {
                 if (it === second) throw CancellationException("stopped") else Result.success()
             }
         }.exceptionOrNull()
 
         assertThat(thrown).isInstanceOf(CancellationException::class.java)
-        verify(dataInbox).requeue(eq(SyaiInbox), eq(listOf(second, third)))
+        verify(dataInbox).requeue(eq(XdripInbox), eq(listOf(second, third)))
     }
 }

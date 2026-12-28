@@ -39,7 +39,6 @@ import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.scenes.Scenes
 import app.aaps.core.interfaces.sharedPreferences.KeyValueStore
-import app.aaps.core.interfaces.source.DexcomBoyda
 import app.aaps.core.interfaces.source.XDripSource
 import app.aaps.core.interfaces.storage.Storage
 import app.aaps.core.interfaces.ui.IconsProvider
@@ -234,7 +233,6 @@ class MetroGraphs(
      * wrong otherwise.
      */
     val xDripSource: XDripSource get() = root.xdripSourcePlugin
-    val dexcomBoyda: DexcomBoyda get() = root.dexcomPlugin
     val bgQualityCheck: BgQualityCheck get() = root.bgQualityCheckPlugin
     val objectives: Objectives get() = root.objectivesPlugin
 

@@ -1,0 +1,756 @@
+package app.aaps.webui
+
+import app.aaps.core.data.configuration.Constants
+import app.aaps.core.data.model.GlucoseUnit
+import app.aaps.core.data.model.HasIDs
+import app.aaps.core.data.model.RM
+import app.aaps.core.data.model.TE
+import app.aaps.core.data.model.TT
+import app.aaps.core.data.time.T
+import app.aaps.core.data.ue.Action
+import app.aaps.core.data.ue.Sources
+import app.aaps.core.interfaces.alerts.AlertChoice
+import app.aaps.core.interfaces.alerts.Alerts
+import app.aaps.core.interfaces.aps.Loop
+import app.aaps.core.interfaces.bolus.BatchAction
+import app.aaps.core.interfaces.bolus.MasterActionExecutor
+import app.aaps.core.interfaces.db.PersistenceLayer
+import app.aaps.core.interfaces.di.ApplicationScope
+import app.aaps.core.interfaces.insulin.InsulinManager
+import app.aaps.core.interfaces.logging.AAPSLogger
+import app.aaps.core.interfaces.logging.LTag
+import app.aaps.core.interfaces.logging.UserEntryLogger
+import app.aaps.core.interfaces.maintenance.ImportExportPrefs
+import app.aaps.core.interfaces.notifications.NotificationHandle
+import app.aaps.core.interfaces.notifications.NotificationId
+import app.aaps.core.interfaces.notifications.NotificationManager
+import app.aaps.core.interfaces.plugin.ActivePlugin
+import app.aaps.core.interfaces.profile.ProfileFunction
+import app.aaps.core.interfaces.profile.ProfileRepository
+import app.aaps.core.interfaces.profile.ProfileUtil
+import app.aaps.core.interfaces.pump.BolusProgressData
+import app.aaps.core.interfaces.queue.CommandQueue
+import app.aaps.core.interfaces.rx.bus.RxBus
+import app.aaps.core.interfaces.rx.events.EventAutosensCalculationFinished
+import app.aaps.core.interfaces.rx.events.EventLoopUpdateGui
+import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
+import app.aaps.core.interfaces.rx.events.EventQueueChanged
+import app.aaps.core.interfaces.rx.events.EventRefreshOverview
+import app.aaps.core.interfaces.stats.TddCalculator
+import app.aaps.core.interfaces.ui.AppIcon
+import app.aaps.core.interfaces.ui.AppIconSwitcher
+import app.aaps.core.interfaces.utils.DateUtil
+import app.aaps.core.keys.BooleanKey
+import app.aaps.core.keys.DoubleKey
+import app.aaps.core.keys.IntKey
+import app.aaps.core.keys.StringKey
+import app.aaps.core.keys.UnitDoubleKey
+import app.aaps.core.keys.interfaces.BooleanPreferenceKey
+import app.aaps.core.keys.interfaces.DoublePreferenceKey
+import app.aaps.core.keys.interfaces.IntPreferenceKey
+import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.keys.interfaces.StringPreferenceKey
+import app.aaps.core.keys.interfaces.UnitDoublePreferenceKey
+import app.aaps.core.objects.wizard.BolusWizard
+import app.aaps.persistentNotification.PersistentNotificationPlugin
+import app.aaps.plugins.source.DexcomSharePlugin
+import app.aaps.plugins.source.dexcomshare.ShareRegion
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.sample
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.addJsonArray
+import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
+
+/**
+ * What the home page asks the app to do. Each dose, target, pause and profile change goes through
+ * [MasterActionExecutor]: it limits the amount, checks the mode and the pump, and gives an entry only once. This class adds
+ * no way around it.
+ */
+@SingleIn(AppScope::class)
+@Inject
+class WebUiController(
+    private val state: WebUiState,
+    private val executor: MasterActionExecutor,
+    private val bolusWizard: () -> BolusWizard,
+    private val persistenceLayer: PersistenceLayer,
+    private val profileFunction: ProfileFunction,
+    private val profileRepository: ProfileRepository,
+    private val profileUtil: ProfileUtil,
+    private val loop: Loop,
+    private val commandQueue: CommandQueue,
+    private val bolusProgressData: BolusProgressData,
+    private val activePlugin: ActivePlugin,
+    private val notificationManager: NotificationManager,
+    private val alerts: Alerts,
+    private val alertSettings: WebUiAlerts,
+    private val sources: WebUiSources,
+    private val foodTable: FoodTable,
+    private val insulinManager: InsulinManager,
+    private val importExportPrefs: ImportExportPrefs,
+    private val iconSwitcher: AppIconSwitcher,
+    private val homePrefs: WebUiPrefs,
+    private val tddCalculator: TddCalculator,
+    private val uel: UserEntryLogger,
+    private val panel: PersistentNotificationPlugin,
+    private val preferences: Preferences,
+    private val rxBus: RxBus,
+    private val dateUtil: DateUtil,
+    private val aapsLogger: AAPSLogger,
+    @ApplicationScope private val appScope: CoroutineScope,
+    podControls: Set<PodControl>
+) {
+
+    /** What only the screen can do. */
+    interface Host {
+
+        /** Asks for the finger or the password. False when the user did not confirm. */
+        suspend fun confirmIdentity(): Boolean
+        fun open(screen: String)
+        fun requestPermission(index: Int)
+        fun requestNotificationAccess()
+        fun setTheme()
+
+        /** The button of a message whose answer is another screen. */
+        fun followMessage(id: NotificationId)
+    }
+
+    private val pod = podControls.firstOrNull()
+    private val job = MutableStateFlow<PodJob?>(null)
+    private val refresh = MutableStateFlow(0)
+
+    /** A dose that waits for the user. The dose that is given is this one, never a number from the page. */
+    private class Prepared(val id: Long, val insulin: Double, val byPod: Boolean)
+
+    @Volatile private var prepared: Prepared? = null
+
+    /** The page as text, now and after each change. */
+    @OptIn(FlowPreview::class)
+    fun states(): Flow<String> = merge(
+        flow { while (true) { emit(Unit); delay(TICK_MS) } },
+        persistenceLayer.observeAnyChange().map { },
+        rxBus.toFlow(EventAutosensCalculationFinished::class).map { },
+        rxBus.toFlow(EventRefreshOverview::class).map { },
+        rxBus.toFlow(EventPumpStatusChanged::class).map { },
+        rxBus.toFlow(EventQueueChanged::class).map { },
+        rxBus.toFlow(EventLoopUpdateGui::class).map { },
+        bolusProgressData.state.map { }, notificationManager.notifications.map { }, alerts.choices.map { }, alerts.pauses.map { },
+        profileRepository.revision.map { }, job.map { }, refresh.map { }
+    ).sample(PACE_MS.milliseconds).conflate().map { state.build(job.value).toString() }
+
+    private fun changed() { refresh.value++ }
+
+    suspend fun call(method: String, arguments: String, host: Host): String = withContext(Dispatchers.Default) {
+        try {
+            val a = Json.parseToJsonElement(arguments).jsonObject
+            aapsLogger.debug(LTag.UI, "Home page: $method")
+            run(method, a, host).toString()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            aapsLogger.error(LTag.UI, "Home page: $method failed", e)
+            no("Noe gikk galt i appen. Prøv igjen.").toString()
+        } finally {
+            changed()
+        }
+    }
+
+    private suspend fun run(method: String, a: JsonObject, host: Host): JsonObject = when (method) {
+        "calc"     -> calculate(a)
+        "prepare"  -> prepare(a)
+        "commit"   -> commit(a.getValue("id").jsonPrimitive.long, host)
+        "discard"  -> { executor.discard(a.getValue("id").jsonPrimitive.long); prepared = null; ok() }
+        "stopp"    -> stopDose()
+        "oppdater" -> readPump()
+        "modus"    -> mode(a)
+        "behov"    -> apply(BatchAction.ProfileSwitch(percentage = a.int("p"), timeShiftHours = 0, durationMinutes = a.int("t")), Sources.ProfileSwitchDialog)
+        "maal"     -> target(a)
+        "smb"      -> { useOwnSettings(); preferences.put(BooleanKey.ApsUseSmb, a.getValue("v").jsonPrimitive.boolean); ok() }
+        "godta"    -> acceptSuggestion(host)
+        "profil"   -> saveProfile(a, host)
+        "grense"   -> saveLimit(a, host)
+        "insulin"  -> insulin(a.text("n"), host)
+        "add"      -> add(a)
+        "edit"     -> edit(a)
+        "del"      -> delete(a.text("i"))
+        "slettdata" -> forgetTestData()
+        "sensor"   -> apply(BatchAction.TherapyEvent(TE.Type.SENSOR_CHANGE, dateUtil.now() - T.mins(a.int("m").toLong()).msecs(), source = Sources.SensorInsert), Sources.SensorInsert)
+        "pod"      -> pod(a)
+        "foods"    -> foods(a)
+        "mattlag"  -> apply(
+            BatchAction.FoodSave(food = null, name = a.text("n"), category = null, subCategory = null, portion = 1.0, unit = a.text("u"), carbs = a.int("per"), fat = null, protein = null, energy = null), Sources.Food
+        )
+        "stats"    -> stats()
+        "kilde"    -> chooseSource(a.text("v"))
+        "share"    -> share(a)
+        "lyd"      -> { alertSettings.setQuickChoice(a.text("v"), a.intOr("t", 1), dateUtil.now()); ok() }
+        "varsel"   -> saveAlert(a)
+        "melding"  -> message(a.text("i"), a.int("j"), host)
+        "tema"     -> { useOwnSettings(); preferences.put(StringKey.GeneralDarkMode, a.text("v")); host.setTheme(); ok() }
+        "ikon"     -> AppIcon.entries.firstOrNull { it.name == a.text("v") }?.let { iconSwitcher.choose(it); ok() } ?: no("Ukjent ikon.")
+        "panel"    -> togglePanel(a.text("k"))
+        "laas"     -> lock(a.text("v"), host)
+        "kopi"     -> backup(a.text("p"))
+        "apne"     -> { withContext(Dispatchers.Main) { host.open(a.text("v")) }; ok() }
+        "tillat"   -> { withContext(Dispatchers.Main) { a["v"]?.jsonPrimitive?.intOrNull?.let { host.requestPermission(it) } ?: host.requestNotificationAccess() }; ok() }
+        else       -> no("Ukjent valg: $method")
+    }
+
+    // region dose
+
+    private suspend fun calculate(a: JsonObject): JsonObject {
+        val profile = profileFunction.getProfile() ?: return no("Ingen aktiv dosering. Velg en profil først.")
+        val now = dateUtil.now()
+        if (usesOldReading(a, now)) return no(OLD_READING)
+        val bg = a["bg"]?.jsonPrimitive?.doubleOrNull
+        val bySyringe = a.text("way") != POD
+        val target = persistenceLayer.getTemporaryTargetActiveAt(now)
+        val wizard = bolusWizard().doCalc(
+            profile = profile, profileName = profileFunction.getProfileName(), tempTarget = target, carbs = a.int("g"), cob = 0.0,
+            bg = bg?.let { if (profileUtil.units == GlucoseUnit.MGDL) it * Constants.MMOLL_TO_MGDL else it } ?: 0.0,
+            correction = 0.0, percentageCorrection = a.int("pst"), useBg = bg != null, useCob = false, includeBolusIOB = true,
+            includeBasalIOB = a.getValue("basalIob").jsonPrimitive.boolean, useSuperBolus = false,
+            // A higher target for exercise makes the dose smaller. A lower one never makes it bigger here.
+            useTT = target != null && target.lowTarget > profile.getTargetLowMgdl(), useTrend = false, useAlarm = false
+        )
+        val dose = if (bySyringe) WebUiRules.downToStep(wizard.calculatedTotalInsulin, homePrefs.penStep) else wizard.insulinAfterConstraints
+        return buildJsonObject {
+            put("ok", true)
+            put("sum", WebUiRules.round2(dose))
+            // The dose without the limits, so the page can say that a limit made it smaller
+            put("before", WebUiRules.round2(wizard.calculatedTotalInsulin))
+            putJsonArray("lines") {
+                fun line(text: String, units: Double) = addJsonArray { add(text); add(WebUiRules.round2(units)) }
+                line("Karbo, ${a.int("g")} g", wizard.insulinFromCarbs)
+                if (bg != null) line("Blodsukker, ${WebUiText.number(bg, 1)}", wizard.insulinFromBG)
+                line("Aktivt fra doser", -wizard.insulinFromBolusIOB)
+                if (abs(wizard.insulinFromBasalIOB) >= 0.005) line(if (wizard.insulinFromBasalIOB < 0) "Manglende basal" else "Aktivt fra basal", -wizard.insulinFromBasalIOB)
+            }
+        }
+    }
+
+    private suspend fun prepare(a: JsonObject): JsonObject {
+        val byPod = a.text("way") == POD
+        val insulin = WebUiRules.round2(a.getValue("e").jsonPrimitive.double)
+        val now = dateUtil.now()
+        if (usesOldReading(a, now)) return no(OLD_READING)
+        val eatIn = a.int("spis")
+        val carbs = a.int("g")
+        val later = a.int("sen")
+        val recordOnly = !byPod && insulin > 0.0
+        val action = BatchAction.Bolus(
+            insulin = insulin, carbs = carbs, carbsTimeOffsetMinutes = eatIn, carbsDurationHours = 0, recordOnly = recordOnly, notes = a.text("note"),
+            timestamp = now - T.mins(if (recordOnly) a.int("tid").toLong() else 0L).msecs(),
+            iCfg = if (recordOnly) profileFunction.getRunningOrRequestedICfg() ?: return no("Insulintypen er ukjent. Velg insulin under Mer.") else null,
+            eCarbsGrams = later, eCarbsDelayMinutes = if (later > 0) eatIn else 0, eCarbsDurationHours = if (later > 0) a.int("ov") else 0,
+            alarm = eatIn > 0 && carbs > 0
+        )
+        return when (val result = executor.prepareBatch(listOf(action))) {
+            is MasterActionExecutor.PrepareResult.Preview -> {
+                // A record is stored as the user gave it. A dose for the pod is what is left after all limits.
+                val units = if (recordOnly) insulin else result.insulin
+                // Never more than the user saw
+                if (units > insulin + ROUNDING) {
+                    executor.discard(result.bolusId)
+                    return no("Dosen kunne ikke kontrolleres. Prøv igjen.")
+                }
+                prepared = Prepared(result.bolusId, units, byPod)
+                buildJsonObject { put("ok", true); put("id", result.bolusId); put("e", WebUiRules.round2(units)) }
+            }
+
+            is MasterActionExecutor.PrepareResult.Error   -> no(result.message)
+            MasterActionExecutor.PrepareResult.NoAction   -> no("Det er ingenting å gi eller logge.")
+        }
+    }
+
+    /** The page checks the age too. This is the check that counts. */
+    private suspend fun usesOldReading(a: JsonObject, now: Long): Boolean {
+        if (a["sensor"]?.jsonPrimitive?.booleanOrNull != true) return false
+        val newest = persistenceLayer.getLastGlucoseValue() ?: return true
+        return WebUiRules.age(newest.timestamp, now) == WebUiRules.Age.OLD
+    }
+
+    private fun stopDose(): JsonObject {
+        commandQueue.cancelAllBoluses(null)
+        val asked = homePrefs.askedDoses
+        asked.lastOrNull()?.takeIf { dateUtil.now() - it.at < STOP_BELONGS_MS }?.let { homePrefs.askedDoses = asked.dropLast(1) + it.copy(stopped = true) }
+        return ok()
+    }
+
+    private suspend fun commit(id: Long, host: Host): JsonObject {
+        val dose = prepared?.takeIf { it.id == id } ?: return gone()
+        if (dose.byPod && dose.insulin > 0.0 && homePrefs.doseLock.applies(dose.insulin) && !host.confirmIdentity())
+            return buildJsonObject { put("ok", false); put("retry", true); put("msg", "Dosen ble ikke bekreftet.") }
+        prepared = null
+        if (dose.byPod && dose.insulin > 0.0) homePrefs.askedDoses += WebUiRules.Asked(dateUtil.now(), dose.insulin)
+        // Its own scope: a page that closes must not cut the dose in two
+        return onAppScope {
+            var failure: String? = null
+            when (executor.confirm(id, Sources.WizardDialog, onError = { failure = it.comment })) {
+                MasterActionExecutor.ConfirmResult.NoPending  -> gone()
+                MasterActionExecutor.ConfirmResult.Delivered  -> failure?.let { no(it) } ?: ok()
+                MasterActionExecutor.ConfirmResult.NotAllowed -> no("Dosen er ikke tillatt nå.")
+                MasterActionExecutor.ConfirmResult.Cancelled  -> no(failure ?: "Dosen ble avbrutt. Ingenting er gitt.")
+            }
+        }
+    }
+
+    private fun gone() = buildJsonObject { put("ok", false); put("gone", true); put("msg", "Dosen er for gammel. Se over den på nytt.") }
+
+    /** Prepares and confirms [actions] in one step, for everything that is not a dose. */
+    private suspend fun apply(action: BatchAction, source: Sources, more: List<BatchAction> = emptyList()): JsonObject =
+        when (val result = executor.prepareBatch(listOf(action) + more)) {
+            is MasterActionExecutor.PrepareResult.Error   -> no(result.message)
+            MasterActionExecutor.PrepareResult.NoAction   -> no("Det var ingenting å endre.")
+            is MasterActionExecutor.PrepareResult.Preview -> onAppScope {
+                var failure: String? = null
+                when (executor.confirm(result.bolusId, source, onError = { failure = it.comment })) {
+                    MasterActionExecutor.ConfirmResult.Delivered -> failure?.let { no(it) } ?: ok()
+                    else                                         -> no(failure ?: "Det gikk ikke. Prøv igjen.")
+                }
+            }
+        }
+
+    private suspend fun onAppScope(block: suspend () -> JsonObject): JsonObject {
+        val done = CompletableDeferred<JsonObject>()
+        appScope.launch {
+            try {
+                done.complete(block())
+            } catch (e: Exception) {
+                done.completeExceptionally(e)
+            }
+        }
+        return done.await()
+    }
+
+    // endregion
+
+    // region control of the insulin
+
+    private suspend fun readPump(): JsonObject {
+        rxBus.send(EventRefreshOverview("home page", now = true))
+        if (pod?.info()?.active != true) return buildJsonObject { put("ok", true); put("msg", "Ingen aktiv pod") }
+        val result = commandQueue.readStatus("home page")
+        return buildJsonObject { put("ok", result.success); put("msg", if (result.success) "Alt er oppdatert" else "Fikk ikke kontakt med podden") }
+    }
+
+    private suspend fun mode(a: JsonObject): JsonObject {
+        val mode = RM.Mode.entries.firstOrNull { it.name == a.text("m") } ?: return no("Ukjent valg.")
+        if (mode == RM.Mode.DISCONNECTED_PUMP && bolusProgressData.state.value != null) return no("Vent til dosen er gitt.")
+        return apply(BatchAction.RunningMode(mode, a.int("t")), Sources.LoopDialog)
+    }
+
+    private suspend fun target(a: JsonObject): JsonObject {
+        if (a.containsKey("av")) return apply(BatchAction.TempTarget("Custom", 0.0, 0.0, 0, 0), Sources.TTDialog)
+        val mgdl = a.getValue("v").jsonPrimitive.double * Constants.MMOLL_TO_MGDL
+        val reason = TT.Reason.entries.firstOrNull { it.name == a.text("r") } ?: TT.Reason.CUSTOM
+        return apply(BatchAction.TempTarget(reason.text, mgdl, mgdl, a.int("t"), 0), Sources.TTDialog)
+    }
+
+    private suspend fun acceptSuggestion(host: Host): JsonObject {
+        val shown = loop.lastRun?.lastAPSRun ?: return no("Forslaget er borte.")
+        if (loop.lastRun?.constraintsProcessed?.isChangeRequested() != true) return no("Forslaget er borte.")
+        if (homePrefs.doseLock == DoseLock.ALWAYS && !host.confirmIdentity()) return no("Forslaget ble ikke bekreftet.")
+        // A new calculation came while the user confirmed: the user has not seen that one
+        if (loop.lastRun?.lastAPSRun != shown) return no("Det kom et nytt forslag. Se over det først.")
+        uel.log(Action.ACCEPTS_TEMP_BASAL, Sources.Overview)
+        return onAppScope { loop.acceptChangeRequest()?.let { no(it) } ?: ok() }
+    }
+
+    private suspend fun saveProfile(a: JsonObject, host: Host): JsonObject {
+        val stored = state.storedProfile() ?: return no("Fant ikke profilen som er i bruk.")
+        val segments = a.getValue("s").jsonArray.map { WebUiRules.Segment(it.jsonArray[0].jsonPrimitive.int, it.jsonArray[1].jsonPrimitive.double) }
+        val toProfile = if (stored.mgdl) Constants.MMOLL_TO_MGDL else 1.0
+        val glucose = segments.map { it.copy(value = it.value * toProfile) }
+        val after = when (a.text("k")) {
+            "karbo" -> WebUiRules.blocks(segments)?.let { stored.copy(ic = it) }
+            "korr"  -> WebUiRules.blocks(glucose)?.let { stored.copy(isf = it) }
+            "mal"   -> WebUiRules.targetBlocks(glucose)?.let { stored.copy(target = it) }
+            "basal" -> WebUiRules.blocks(segments)?.let { stored.copy(basal = it) }
+            else    -> null
+        } ?: return no("Verdiene er ikke gyldige.")
+        if (profileRepository.validateStructured(after).isNotEmpty() || profileRepository.validatePumpCompatibility(after).isNotEmpty())
+            return no("Verdien er utenfor det appen eller podden tillater.")
+        if (homePrefs.doseLock != DoseLock.OFF && !host.confirmIdentity()) return no("Endringen ble ikke bekreftet.")
+        val index = profileRepository.profiles.value.indexOfFirst { it.name == stored.name }
+        profileRepository.replace(index, after).exceptionOrNull()?.let { return no(it.message ?: "Profilen ble ikke lagret.") }
+        // The change of the insulin need that runs now goes on
+        val now = dateUtil.now()
+        val running = persistenceLayer.getProfileSwitchActiveAt(now)
+        val left = running?.takeIf { it.duration > 0 }?.let { ((it.timestamp + it.duration - now) / 60_000L).toInt().coerceAtLeast(1) } ?: 0
+        val result = apply(BatchAction.ProfileSwitch(running?.percentage ?: 100, 0, left, profileName = stored.name), Sources.ProfileSwitchDialog)
+        return if (result.getValue("ok").jsonPrimitive.boolean) result else no("Lagret, men ikke tatt i bruk: ${result["msg"]?.jsonPrimitive?.contentOrNull}")
+    }
+
+    private suspend fun saveLimit(a: JsonObject, host: Host): JsonObject {
+        val value = a.getValue("v").jsonPrimitive.double
+        if (homePrefs.doseLock != DoseLock.OFF && !host.confirmIdentity()) return no("Endringen ble ikke bekreftet.")
+        useOwnSettings()
+        when (a.text("k")) {
+            "maxbolus" -> preferences.put(DoubleKey.SafetyMaxBolus, value.coerceIn(DoubleKey.SafetyMaxBolus.min, DoubleKey.SafetyMaxBolus.max))
+            "maxiob"   -> preferences.put(DoubleKey.ApsSmbMaxIob, value.coerceIn(DoubleKey.ApsSmbMaxIob.min, DoubleKey.ApsSmbMaxIob.max))
+            "maxbasal" -> preferences.put(DoubleKey.ApsMaxBasal, value.coerceIn(DoubleKey.ApsMaxBasal.min, DoubleKey.ApsMaxBasal.max))
+            "maxkarbo" -> preferences.put(IntKey.SafetyMaxCarbs, value.roundToInt().coerceIn(IntKey.SafetyMaxCarbs.min, IntKey.SafetyMaxCarbs.max))
+            "stopp"    -> preferences.put(UnitDoubleKey.ApsLgsThreshold, (value * Constants.MMOLL_TO_MGDL).coerceIn(UnitDoubleKey.ApsLgsThreshold.minMgdl.toDouble(), UnitDoubleKey.ApsLgsThreshold.maxMgdl.toDouble()))
+            "penn"     -> homePrefs.penStep = if (value >= 1.0) 1.0 else 0.5
+            else       -> return no("Ukjent grense.")
+        }
+        return ok()
+    }
+
+    /**
+     * In simple mode AAPS works out some settings itself and does not look at the stored ones. A value the user sets here
+     * would then do nothing. So simple mode ends, and each setting keeps the value that was in force.
+     */
+    private fun useOwnSettings() {
+        if (!preferences.simpleMode) return
+        val inForce = preferences.getAllPreferenceKeys().filter { it.defaultedBySM }.mapNotNull { key ->
+            when (key) {
+                is BooleanPreferenceKey    -> preferences.get(key).let { value -> { preferences.put(key, value) } }
+                is DoublePreferenceKey     -> preferences.get(key).let { value -> { preferences.put(key, value) } }
+                is IntPreferenceKey        -> preferences.get(key).let { value -> { preferences.put(key, value) } }
+                is UnitDoublePreferenceKey -> preferences.getRaw(key).let { value -> { preferences.put(key, value) } }
+                is StringPreferenceKey     -> preferences.get(key).let { value -> { preferences.put(key, value) } }
+                else                       -> null
+            }
+        }
+        preferences.put(BooleanKey.GeneralSimpleMode, false)
+        inForce.forEach { it() }
+        aapsLogger.info(LTag.UI, "Simple mode is off. ${inForce.size} settings keep the value they had")
+    }
+
+    private suspend fun insulin(name: String, host: Host): JsonObject {
+        val insulin = insulinManager.insulins.firstOrNull { it.insulinLabel == name } ?: return no("Insulinet finnes ikke lenger.")
+        if (homePrefs.doseLock != DoseLock.OFF && !host.confirmIdentity()) return no("Endringen ble ikke bekreftet.")
+        return apply(BatchAction.InsulinActivate(insulin.deepClone()), Sources.Insulin)
+    }
+
+    // endregion
+
+    // region log
+
+    private suspend fun add(a: JsonObject): JsonObject {
+        val minutes = a.int("m")
+        val time = dateUtil.now() - T.mins(minutes.toLong()).msecs()
+        val amount = a.getValue("a").jsonPrimitive.double
+        val note = a.text("x")
+        return when (a.text("k")) {
+            "sprøyte" -> {
+                if (amount <= 0.0 || amount > MAX_RECORD_UNITS) return no("Skriv en dose mellom 0 og ${MAX_RECORD_UNITS.toInt()} E.")
+                val insulin = profileFunction.getRunningOrRequestedICfg() ?: return no("Insulintypen er ukjent. Velg insulin under Mer.")
+                apply(BatchAction.Bolus(WebUiRules.round2(amount), 0, 0, 0, recordOnly = true, notes = note, timestamp = time, iCfg = insulin), Sources.InsulinDialog)
+            }
+
+            "mat"     -> apply(BatchAction.Bolus(0.0, amount.roundToInt(), -minutes, 0, recordOnly = false, notes = note, timestamp = dateUtil.now(), iCfg = null), Sources.CarbDialog)
+            "måling"  -> {
+                if (amount !in 1.0..33.3) return no("Skriv en måling mellom 1 og 33 mmol/L.")
+                val mgdl = amount * Constants.MMOLL_TO_MGDL
+                val calibration = if (a["kal"]?.jsonPrimitive?.booleanOrNull == true) listOf(BatchAction.Calibration(mgdl)) else emptyList()
+                apply(BatchAction.TherapyEvent(TE.Type.FINGER_STICK_BG_VALUE, time, glucoseMgdl = mgdl, glucoseType = TE.MeterType.FINGER, source = Sources.BgCheck), Sources.BgCheck, calibration)
+            }
+
+            "trening" -> apply(BatchAction.TherapyEvent(TE.Type.EXERCISE, time, durationMinutes = amount.roundToInt(), note = note.ifEmpty { null }, source = Sources.Exercise), Sources.Exercise)
+            "notat"   -> apply(BatchAction.TherapyEvent(TE.Type.NOTE, time, note = note, source = Sources.Note), Sources.Note)
+            else      -> no("Ukjent type.")
+        }
+    }
+
+    private suspend fun edit(a: JsonObject): JsonObject {
+        val (type, id) = a.text("i").let { it.take(2) to (it.drop(2).toLongOrNull() ?: return no("Ukjent post.")) }
+        val time = dateUtil.now() - T.mins(a.int("m").toLong()).msecs()
+        val amount = a.getValue("a").jsonPrimitive.double
+        when (type) {
+            "bs" -> {
+                val bolus = persistenceLayer.getBolusById(id) ?: return no("Posten finnes ikke lenger.")
+                if (bolus.ids.pumpSerial != null) return no("En dose fra podden kan ikke endres.")
+                if (amount <= 0.0 || amount > MAX_RECORD_UNITS) return no("Skriv en dose mellom 0 og ${MAX_RECORD_UNITS.toInt()} E.")
+                persistenceLayer.insertOrUpdateBolus(bolus.copy(amount = WebUiRules.round2(amount), timestamp = sameMinute(bolus.timestamp, time)), Action.BOLUS, Sources.Treatments)
+            }
+
+            "ca" -> {
+                val carbs = persistenceLayer.getCarbsById(id) ?: return no("Posten finnes ikke lenger.")
+                if (amount !in 1.0..400.0) return no("Skriv mellom 1 og 400 g.")
+                persistenceLayer.insertOrUpdateCarbs(carbs.copy(amount = amount.roundToInt().toDouble(), timestamp = sameMinute(carbs.timestamp, time)), Action.CARBS, Sources.Treatments)
+            }
+
+            "te" -> {
+                val event = persistenceLayer.getTherapyEventById(id) ?: return no("Posten finnes ikke lenger.")
+                val moved = event.copy(timestamp = sameMinute(event.timestamp, time))
+                persistenceLayer.insertOrUpdateTherapyEvent(
+                    when (event.type) {
+                        TE.Type.FINGER_STICK_BG_VALUE -> {
+                            if (amount !in 1.0..33.3) return no("Skriv en måling mellom 1 og 33 mmol/L.")
+                            moved.copy(glucose = if (event.glucoseUnit == GlucoseUnit.MGDL) amount * Constants.MMOLL_TO_MGDL else amount)
+                        }
+
+                        TE.Type.EXERCISE              -> moved.copy(duration = T.mins(amount.roundToInt().toLong()).msecs())
+                        else                          -> moved
+                    }
+                )
+            }
+
+            else -> return no("Ukjent post.")
+        }
+        return ok()
+    }
+
+    /** The page knows whole minutes only. An unchanged time keeps its seconds. */
+    private fun sameMinute(before: Long, after: Long): Long = if (abs(before - after) < 60_000L) before else after
+
+    private suspend fun delete(id: String): JsonObject {
+        val key = id.drop(2).toLongOrNull() ?: return no("Ukjent post.")
+        val (kind, record) = when (id.take(2)) {
+            "bs" -> BatchAction.Remove.Kind.BOLUS to persistenceLayer.getBolusById(key)?.also { if (it.ids.pumpSerial != null) return no("En dose fra podden kan ikke slettes.") }
+            "ca" -> BatchAction.Remove.Kind.CARBS to persistenceLayer.getCarbsById(key)
+            "te" -> BatchAction.Remove.Kind.THERAPY_EVENT to persistenceLayer.getTherapyEventById(key)
+            "fd" -> BatchAction.Remove.Kind.FOOD to persistenceLayer.getFoods().firstOrNull { it.id == key }
+            else -> return no("Ukjent post.")
+        }
+        val removal = BatchAction.Remove.of(kind, listOfNotNull<HasIDs>(record)) ?: return no("Posten finnes ikke lenger.")
+        return apply(removal, Sources.Treatments)
+    }
+
+    // endregion
+
+    /**
+     * Takes the doses, carbs and temporary basals of a test out of the calculation. They stay in the database, marked as not
+     * valid. Not while a pod is active: that pod may have given real insulin, and its driver still writes records.
+     */
+    private suspend fun forgetTestData(): JsonObject {
+        if (pod?.info()?.let { it.active || it.step == PodStep.PRIMING || it.step == PodStep.PRIMED } == true) return no("Stopp podden først.")
+        if (bolusProgressData.state.value != null || commandQueue.performing() != null) return no("Vent til podden er ferdig.")
+        return onAppScope {
+            val source = Sources.Treatments
+            persistenceLayer.getBolusesFromTime(0, ascending = true).filter { it.isValid }.forEach { persistenceLayer.invalidateBolus(it.id, Action.BOLUS_REMOVED, source, listValues = emptyList()) }
+            persistenceLayer.getCarbsFromTimeNotExpanded(0, ascending = true).filter { it.isValid }.forEach { persistenceLayer.invalidateCarbs(it.id, Action.CARBS_REMOVED, source, listValues = emptyList()) }
+            persistenceLayer.getTemporaryBasalsStartingFromTime(0, ascending = true).filter { it.isValid }.forEach { persistenceLayer.invalidateTemporaryBasal(it.id, Action.TEMP_BASAL_REMOVED, source, listValues = emptyList()) }
+            persistenceLayer.getExtendedBolusesStartingFromTime(0, ascending = true).filter { it.isValid }.forEach { persistenceLayer.invalidateExtendedBolus(it.id, Action.EXTENDED_BOLUS_REMOVED, source, listValues = emptyList()) }
+            homePrefs.askedDoses = emptyList()
+            state.forgetOldBasal()
+            ok()
+        }
+    }
+
+    // region pod
+
+    private suspend fun pod(a: JsonObject): JsonObject {
+        val control = pod?.takeIf { it.inUse() } ?: return no("Omnipod 5 er ikke valgt som pumpe.")
+        a["site"]?.jsonPrimitive?.contentOrNull?.let { homePrefs.podSite = it }
+        when (a.text("do")) {
+            "sted"       -> Unit
+            "sett"       -> if (job.value?.state != RUNNING) job.value = null
+            "discard"    -> {
+                if (job.value?.state == RUNNING) return no("Vent til podden har svart.")
+                control.discard()
+                job.value = null
+            }
+
+            "init"       -> {
+                if (!control.info().hasCertificate) return no("Pod-sertifikatet mangler. Legg det inn under Pod.")
+                homePrefs.podSite = null
+                return start("init") { control.prepare() }
+            }
+
+            "cannula"    -> return start("cannula") {
+                control.insertCannula().also { result ->
+                    if (result.success) TE.Location.entries.firstOrNull { it.name == homePrefs.podSite }?.let { control.saveSite(it) }
+                }
+            }
+
+            "deactivate" -> return start("deactivate") { control.deactivate() }
+            "beep", "silence", "resume" -> return podAnswer(a.text("do"), control)
+            else         -> return no("Ukjent valg.")
+        }
+        return ok()
+    }
+
+    private suspend fun podAnswer(what: String, control: PodControl): JsonObject = onAppScope {
+        val result = when (what) {
+            "beep"    -> control.beep()
+            "silence" -> control.silenceAlerts()
+            else      -> control.resume()
+        }
+        if (result.success) ok() else no("Fikk ikke kontakt med podden.")
+    }
+
+    /** One step at a time, in the scope of the app: the screen can close while the pod works. */
+    @Synchronized
+    private fun start(kind: String, step: suspend () -> PodResult): JsonObject {
+        if (job.value?.state == RUNNING) return no("Podden jobber fortsatt med forrige steg.")
+        val started = dateUtil.now()
+        job.value = PodJob(kind, RUNNING, started)
+        appScope.launch {
+            job.value = try {
+                val result = step()
+                PodJob(kind, if (result.success) "ok" else "err", started, result.message)
+            } catch (e: Exception) {
+                aapsLogger.error(LTag.PUMP, "Pod step $kind failed", e)
+                PodJob(kind, "err", started, e.message.orEmpty())
+            }
+        }
+        return ok()
+    }
+
+    // endregion
+
+    // region food and numbers
+
+    private fun foods(a: JsonObject): JsonObject {
+        val table = foodTable.table
+        if (table == null && !foodTable.failed || a["igjen"] != null) appScope.launch { foodTable.load(); changed() }
+        val text = a.text("q")
+        return buildJsonObject {
+            put("ok", true)
+            put("q", text)
+            put("loading", table == null && !foodTable.failed)
+            put("err", table == null && foodTable.failed)
+            putJsonArray("groups") { table?.groups.orEmpty().forEach { (id, name) -> addJsonArray { add(id); add(name) } } }
+            putJsonArray("list") {
+                foodTable.find(text, a.text("cat"), FOODS_SHOWN).forEach { food ->
+                    addJsonObject {
+                        put("id", food.id)
+                        put("n", food.name)
+                        put("k", food.carbsPer100)
+                        putJsonArray("p") { food.portions.forEach { portion -> addJsonArray { add(portion.name); add(portion.grams) } } }
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun stats(): JsonObject {
+        val now = dateUtil.now()
+        val readings = persistenceLayer.getBgReadingsDataFromTimeToTime(now - T.days(14).msecs(), now, ascending = true).filter { it.isValid && it.value > 38 }
+        val days = tddCalculator.calculate(7, allowMissingDays = true)
+        return buildJsonObject {
+            put("ok", true)
+            put("days", readings.map { it.timestamp / T.days(1).msecs() }.distinct().size)
+            put("avg", if (readings.isEmpty()) JsonNull else JsonPrimitive(readings.map { it.value }.average() * Constants.MGDL_TO_MMOLL))
+            putJsonArray("tdd") {
+                if (days != null) for (i in 0 until days.size()) addJsonObject {
+                    val day = days.valueAt(i)
+                    put("t", day.timestamp)
+                    put("a", day.bolusAmount)
+                    put("b", day.basalAmount)
+                }
+            }
+        }
+    }
+
+    // endregion
+
+    // region app
+
+    private suspend fun chooseSource(key: String): JsonObject {
+        val source = WebUiSource.entries.firstOrNull { it.key == key } ?: return no("Ukjent kilde.")
+        return if (withContext(Dispatchers.Main) { sources.choose(source) }) ok() else no("Kilden er ikke med i denne utgaven.")
+    }
+
+    private fun share(a: JsonObject): JsonObject {
+        val plugin = sources.plugin(WebUiSource.ACCOUNT) as? DexcomSharePlugin ?: return no("Kilden er ikke med i denne utgaven.")
+        return if (plugin.signIn(a.text("u"), a.text("p"), ShareRegion.fromName(a.text("r")))) ok() else no("Telefonen kunne ikke lagre passordet kryptert.")
+    }
+
+    private fun saveAlert(a: JsonObject): JsonObject {
+        useOwnSettings()
+        val choice = AlertChoice.entries.firstOrNull { it.name == a.text("c") }
+        return if (alertSettings.save(a.text("id"), choice, a["v"]?.jsonPrimitive?.doubleOrNull)) ok() else no("Varselet finnes ikke lenger.")
+    }
+
+    private suspend fun message(id: String, button: Int, host: Host): JsonObject {
+        val (name, key) = id.split('/').let { it[0] to it.getOrNull(1)?.toIntOrNull() }
+        val message = notificationManager.notifications.value.firstOrNull { it.id.name == name && it.instanceKey == key } ?: return ok()
+        if (button >= 0) withContext(Dispatchers.Main) {
+            message.actions.getOrNull(button)?.takeIf { it.enabled }?.let { it.action.invoke(); host.followMessage(message.id) }
+        }
+        else message.alertCard?.let { alerts.dismiss(it.source, it.key) } ?: notificationManager.dismiss(NotificationHandle(message.instanceKey))
+        return ok()
+    }
+
+    private fun togglePanel(key: String): JsonObject {
+        when (key) {
+            "graf" -> homePrefs.panelGraph = !homePrefs.panelGraph
+            "tall" -> homePrefs.panelNumber = !homePrefs.panelNumber
+            "laas" -> homePrefs.panelOnLockScreen = !homePrefs.panelOnLockScreen
+        }
+        panel.updateSoon()
+        return ok()
+    }
+
+    private suspend fun lock(label: String, host: Host): JsonObject {
+        val choice = DoseLock.of(label) ?: return no("Ukjent valg.")
+        // Also when the lock goes on: that shows that the finger works on this phone
+        if (!host.confirmIdentity()) return no("Låsen ble ikke endret. Telefonen må ha fingeravtrykk eller appen et hovedpassord.")
+        homePrefs.doseLock = choice
+        return ok()
+    }
+
+    private suspend fun backup(password: String): JsonObject {
+        if (!importExportPrefs.isMasterPasswordCorrect(password)) return no("Passordet er feil.")
+        importExportPrefs.prepareExport() ?: return no("Velg mappe for kopier under Systemsjekk først.")
+        val result = importExportPrefs.executeExport(password)
+        return if (result.localSuccess == true || result.cloudSuccess == true) ok() else no("Kopien ble ikke lagret.")
+    }
+
+    // endregion
+
+    private fun ok(more: JsonObjectBuilder.() -> Unit = {}) = buildJsonObject { put("ok", true); more() }
+    private fun no(message: String) = buildJsonObject { put("ok", false); put("msg", message) }
+
+    private fun JsonObject.text(key: String): String = get(key)?.let { it: JsonElement -> it.jsonPrimitive.contentOrNull }.orEmpty()
+    private fun JsonObject.int(key: String): Int = getValue(key).jsonPrimitive.double.roundToInt()
+    private fun JsonObject.intOr(key: String, other: Int): Int = get(key)?.jsonPrimitive?.doubleOrNull?.roundToInt() ?: other
+
+    private companion object {
+
+        const val POD = "pod"
+        const val RUNNING = "run"
+        const val TICK_MS = 30_000L
+        const val PACE_MS = 200L
+        const val ROUNDING = 1e-6
+        const val FOODS_SHOWN = 60
+        const val MAX_RECORD_UNITS = 40.0
+
+        /** "Stop" belongs to a dose that was asked for this short time ago. The largest dose takes less. */
+        const val STOP_BELONGS_MS = 30 * 60_000L
+        const val OLD_READING = "Sensorverdien er for gammel. Ta et fingerstikk, eller regn ut dosen uten blodsukker."
+    }
+}

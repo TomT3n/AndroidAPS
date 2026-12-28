@@ -4,7 +4,7 @@
     <string name="dexcom_g7_alert_sensor_failed">Sensor failed</string>
     <string name="dexcom_g7_alert_failed_error_text">The CGM sensor reports an error. Glucose readings may stop. Check the sensor and replace it if needed.</string>
     <string name="dexcom_g7_alert_failed_early_text">The CGM sensor stopped before the end of its life. Replace the sensor.</string>
-    <string name="dexcom_g7_alert_failed_other_text">The CGM sensor cannot be used. Open the BG source screen to see why.</string>
+    <string name="dexcom_g7_alert_failed_other_text">Cannot connect to the CGM sensor. It may still work. Open the BG source screen to see why.</string>
     <string name="dexcom_g7_alert_sensor_ended">Sensor ended</string>
     <string name="dexcom_g7_alert_ended_text" comment="%1$s = date and time when the usable time of the sensor ended, e.g. 29.10.2026 14:05">The CGM sensor has ended. Replace the sensor. End of its usable time: %1$s.</string>
     <string name="dexcom_g7_alert_ending_soon">Sensor ending soon</string>

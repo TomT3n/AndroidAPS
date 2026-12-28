@@ -24,7 +24,7 @@ import app.aaps.plugins.aps.openAPSSMB.DetermineBasalSMB
 import app.aaps.plugins.aps.openAPSSMB.GlucoseStatusCalculatorSMB
 import app.aaps.plugins.aps.openAPSSMB.OpenAPSSMBPlugin
 import app.aaps.plugins.constraints.ConstraintsStringsValues
-import app.aaps.plugins.source.GlimpPlugin
+import app.aaps.plugins.source.XdripSourcePlugin
 import app.aaps.shared.tests.TestBaseWithProfile
 import app.aaps.shared.tests.generatedTextResolver
 import com.google.common.truth.Truth.assertThat
@@ -42,7 +42,7 @@ class SafetyPluginTest : TestBaseWithProfile() {
 
     @Mock lateinit var constraintChecker: ConstraintsChecker
     @Mock lateinit var pumpWithConcentration: PumpWithConcentration
-    @Mock lateinit var glimpPlugin: GlimpPlugin
+    @Mock lateinit var xdripPlugin: XdripSourcePlugin
     @Mock lateinit var profiler: Profiler
     @Mock lateinit var persistenceLayer: PersistenceLayer
     @Mock lateinit var glucoseStatusProvider: GlucoseStatusProvider

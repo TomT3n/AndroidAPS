@@ -10,7 +10,6 @@ import app.aaps.core.interfaces.pump.ble.EmulatedBleCentral
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.keys.StringKey
 import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.plugins.source.AidexPlugin
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.BeforeEach
@@ -56,15 +55,6 @@ class DexcomG7PluginVisibilityTest : TestBase() {
         whenever(preferences.getIfExists(StringKey.AapsDirectoryUri)).thenReturn(null)
 
         assertThat(plugin.showInList()).isTrue()
-    }
-
-    @Test
-    fun `15 - a sibling BG source plugin behaves the same way`() {
-        val aidex = AidexPlugin(rh, aapsLogger, preferences, config, notificationManager, mock())
-
-        assertThat(plugin.showInList()).isTrue()
-        assertThat(aidex.showInList()).isTrue()
-        assertThat(aidex.enforcedState()).isNotEqualTo(EnforcedState.Disabled)
     }
 
     @Test

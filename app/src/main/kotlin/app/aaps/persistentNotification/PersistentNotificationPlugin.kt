@@ -1,19 +1,20 @@
 package app.aaps.persistentNotification
 
+import app.aaps.webui.WebUiPrefs
+import app.aaps.webui.WebUiRules
+import app.aaps.webui.WebUiText
+import app.aaps.core.data.configuration.Constants
+import app.aaps.core.keys.UnitDoubleKey
+import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.core.objects.extensions.convertedToAbsolute
+import kotlinx.coroutines.launch
 import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
-import android.graphics.drawable.Icon
-import android.os.Build
 import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationCompat.Metric
-import androidx.core.app.NotificationCompat.Metric.FixedFloat
-import androidx.core.app.NotificationCompat.Metric.FixedInt
-import androidx.core.app.NotificationCompat.MetricStyle
 import androidx.core.app.RemoteInput
-import androidx.core.os.bundleOf
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.data.plugin.PluginType
@@ -72,7 +73,6 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
-import kotlin.math.round
 import kotlin.time.Duration.Companion.seconds
 import android.app.NotificationManager as AndroidNotificationManager
 import app.aaps.core.interfaces.R as InterfacesR
@@ -108,6 +108,8 @@ class PersistentNotificationPlugin(
     private val processedDeviceStatusData: ProcessedDeviceStatusData,
     private val dateUtil: DateUtil,
     private val trendCalculator: TrendCalculator,
+    private val preferences: Preferences,
+    homePrefs: WebUiPrefs,
     notificationManager: NotificationManager
 ) : PluginBase(
     PluginDescription()
@@ -119,6 +121,9 @@ class PersistentNotificationPlugin(
     aapsLogger, rh, notificationManager
 ) {
 
+    private val panel = HomePanel(context, homePrefs)
+    private val clock = PanelClock(context, onTime = ::updateSoon)
+
     // For Android Auto
     // Intents are not declared in manifest and not consumed, this is intentionally because actually we can't do anything with
     private val PACKAGE = "info.nightscout"
@@ -127,24 +132,6 @@ class PersistentNotificationPlugin(
     private val CONVERSATION_ID = "conversation_id"
     private val EXTRA_VOICE_REPLY = "extra_voice_reply"
     // End Android auto
-
-    // For Samsung Live Notifications / Now Bar
-    private val SAMSUNG_MANUFACTURER = "samsung"
-
-    // "android.ongoingActivityNoti.style" value for Samsung's "Standard" style (primary/secondary
-    // text, no progress bar). This is the only style this plugin needs; Samsung also defines a
-    // "Progress" style (2) and a "Custom" RemoteViews style, not used here.
-    private val SAMSUNG_LIVE_UPDATE_STANDARD_STYLE = 1
-    private val SAMSUNG_EXTRA_STYLE = "android.ongoingActivityNoti.style"
-    private val SAMSUNG_EXTRA_PRIMARY_INFO = "android.ongoingActivityNoti.primaryInfo"
-    private val SAMSUNG_EXTRA_SECONDARY_INFO = "android.ongoingActivityNoti.secondaryInfo"
-    private val SAMSUNG_EXTRA_CHIP_ICON = "android.ongoingActivityNoti.chipIcon"
-
-    // Keep the status bar chip text separate from the longer drawer and Now Bar texts.
-    private val SAMSUNG_EXTRA_CHIP_EXPANDED_TEXT = "android.ongoingActivityNoti.chipExpandedText"
-    private val SAMSUNG_EXTRA_NOWBAR_PRIMARY_INFO = "android.ongoingActivityNoti.nowbarPrimaryInfo"
-    private val SAMSUNG_EXTRA_NOWBAR_SECONDARY_INFO = "android.ongoingActivityNoti.nowbarSecondaryInfo"
-    // End Samsung Live Notifications / Now Bar
 
     private var scope: CoroutineScope? = null
     private val deferredStart = DeferredForegroundStart()
@@ -159,6 +146,7 @@ class PersistentNotificationPlugin(
         // Rare, and the first state matters: updated at once, without the debounce of the frequent events
         rxBus.toFlow(EventInitializationChanged::class)
             .collectResilient(newScope, aapsLogger, LTag.CORE, start = CoroutineStart.UNDISPATCHED) { triggerNotificationUpdate() }
+        clock.start()
         frequentUpdates(newScope)
             .collectResilient(newScope, aapsLogger, LTag.CORE) { triggerNotificationUpdate() }
         /// Android Auto - debounced to prevent rapid pop-ups
@@ -204,6 +192,7 @@ class PersistentNotificationPlugin(
     }
 
     override suspend fun onStop() {
+        clock.stop()
         scope?.cancel()
         scope = null
         deferredStart.cancel()
@@ -230,6 +219,34 @@ class PersistentNotificationPlugin(
         return requests.receiveAsFlow().debounce(UPDATE_DEBOUNCE)
     }
 
+    /** After a change of what the panel shows. */
+    fun updateSoon() {
+        scope?.launch { triggerNotificationUpdate() }
+    }
+
+    private suspend fun panelContent(now: Long): HomePanel.Content {
+        val readings = persistenceLayer.getBgReadingsDataFromTimeToTime(now - HomePanel.SPAN_MS, now, ascending = true).filter { it.isValid && it.value > MIN_BG }
+        val status = glucoseStatusProvider.glucoseStatusData
+        val temporary = processedTbrEbData.getTempBasalIncludingConvertedExtended(now)
+        val profile = profileFunction.getProfile()
+        val rate = profile?.let { temporary?.convertedToAbsolute(now, it) ?: it.getBasal() }
+        val last = readings.lastOrNull()
+        clock.bookNextChange(last?.timestamp, now)
+        return HomePanel.Content(
+            value = last?.takeIf { WebUiRules.age(it.timestamp, now) != WebUiRules.Age.OLD }?.let { it.value * Constants.MGDL_TO_MMOLL },
+            measuredAt = last?.timestamp,
+            arrow = trendCalculator.getTrendArrow(iobCobCalculator.ads)?.takeIf { it != TrendArrow.NONE && it != TrendArrow.TRIPLE_UP && it != TrendArrow.TRIPLE_DOWN }?.symbol,
+            change = status?.let { it.delta * Constants.MGDL_TO_MMOLL },
+            iob = iobCobCalculator.calculateIobFromBolus().iob + iobCobCalculator.calculateIobFromTempBasalsIncludingConvertedExtended().basaliob,
+            cob = iobCobCalculator.getCobInfo("home panel").displayCob,
+            basal = rate?.let { "Basal ${WebUiText.number(it, 2)} E per time" } ?: "Ingen aktiv dosering",
+            readings = readings,
+            low = preferences.getRaw(UnitDoubleKey.OverviewLowMark) * Constants.MGDL_TO_MMOLL,
+            high = preferences.getRaw(UnitDoubleKey.OverviewHighMark) * Constants.MGDL_TO_MMOLL,
+            now = now
+        )
+    }
+
     // Called from the collectors, which already run in a coroutine: no runBlocking, which held an IO
     // thread for the whole update.
     private suspend fun triggerNotificationUpdate(includeAuto: Boolean = false) {
@@ -241,36 +258,15 @@ class PersistentNotificationPlugin(
         if (!config.appInitialized) return
         val pump = activePlugins.activePump
         var line1: String?
-        var line1WithDelta: String?
         var line2: String? = null
         var line3: String? = null
-        var bgStatusChipText: String? = null
-        var bgMetric: Metric? = null
-        var metricValue: Metric.MetricValue? = null
         var unreadConversationBuilder: NotificationCompat.CarExtender.UnreadConversation.Builder? = null
         if (profileFunction.isProfileValid("Notification")) {
             val lastBG = iobCobCalculator.ads.lastBg()
             val glucoseStatus = glucoseStatusProvider.glucoseStatusData
             val units = profileFunction.getUnits()
             if (lastBG != null) {
-                bgStatusChipText = profileUtil.fromMgdlToStringInUnits(lastBG.recalculated)
-                val fromMgdlToUnits = profileUtil.fromMgdlToUnits(lastBG.recalculated)
-                metricValue = if (units == GlucoseUnit.MMOL) {
-                    // Always one decimal. The default minimum is 0, which showed 9.0 as "9" (#5240).
-                    FixedFloat(
-                        fromMgdlToUnits.round(1).toFloat(),
-                        null, // unit
-                        1, // min fraction digits
-                        1 // max fraction digits
-                    )
-                } else {
-                    // Rounded half-even, as the text of the same notification (bgStatusChipText). toInt() cut
-                    // the decimals off, and 121.8 showed as 121 next to "122" (#5639)
-                    FixedInt(
-                        round(fromMgdlToUnits).toInt(),
-                        null // unit
-                    )
-                }
+                val bgText = profileUtil.fromMgdlToStringInUnits(lastBG.recalculated)
                 // Show an arrow only when there really is one. This used to fall back to FLAT,
                 // which told the user the glucose was stable whenever the trend was simply not
                 // known yet - for example right after a start, with fewer than two readings.
@@ -279,18 +275,15 @@ class PersistentNotificationPlugin(
                 val trendSymbol = trendCalculator.getTrendArrow(iobCobCalculator.ads)
                     ?.takeIf { it != TrendArrow.NONE && it != TrendArrow.TRIPLE_UP && it != TrendArrow.TRIPLE_DOWN }
                     ?.symbol
-                line1 = bgStatusChipText + (trendSymbol?.let { " $it" } ?: "")
-                line1WithDelta = bgStatusChipText + (trendSymbol?.let { " $it" } ?: "")
+                line1 = bgText + (trendSymbol?.let { " $it" } ?: "")
                 if (glucoseStatus != null) {
                     val delta = leftToRightText(profileUtil.fromMgdlToSignedStringInUnits(glucoseStatus.delta))
                     line1 += " $delta"
-                    line1WithDelta += " $delta"
                 } else {
                     line1 += " " + rh.gs(R.string.old_data)
                 }
             } else {
                 line1 = rh.gs(CoreUiR.string.missed_bg_readings)
-                line1WithDelta = rh.gs(CoreUiR.string.missed_bg_readings)
             }
             val activeTemp = processedTbrEbData.getTempBasalIncludingConvertedExtended(System.currentTimeMillis())
             line1 += if (activeTemp != null) {
@@ -306,12 +299,6 @@ class PersistentNotificationPlugin(
             val iobText = rh.gs(CoreUiR.string.value_with_unit, rh.gs(CoreUiR.string.treatments_iob_label_string), rh.gs(R.string.notification_iob_short, bolusIob.iob + basalIob.basaliob))
             val cobText = rh.gs(InterfacesR.string.confirmation_line, rh.gs(CoreUiR.string.cob), cobInfo.generateCOBString(decimalFormatter))
             line2 = "$iobText • $cobText"
-            metricValue?.let {
-                bgMetric = Metric(
-                    it,
-                    line2,
-                )
-            }
             line3 = profileName
             /// For Android Auto
             // Only the Auto pass uses this. The phone pass built it every time and threw it away (#5246).
@@ -371,28 +358,19 @@ class PersistentNotificationPlugin(
             /// End Android Auto
         } else {
             line1 = rh.gs(CoreUiR.string.no_profile_set)
-            line1WithDelta = rh.gs(CoreUiR.string.no_profile_set)
         }
         val content = "$line1|$line2|$line3"
         if (includeAuto && content == lastAutoNotificationContent) return
         if (includeAuto) lastAutoNotificationContent = content
         val builder = NotificationCompat.Builder(context, notificationHolder.channelID)
         builder.setOngoing(true)
-        applyLiveUpdate(
-            builder = builder,
-            bgStatusChipText = bgStatusChipText,
-            line1 = line1,
-            line1WithDelta = line1WithDelta,
-            bgMetric = bgMetric,
-            line2 = line2,
-            line3 = line3
-        )
         builder.setOnlyAlertOnce(true)
         builder.setCategory(NotificationCompat.CATEGORY_STATUS)
         builder.setSmallIcon(iconsProvider.getNotificationIcon())
         builder.setContentTitle(line1)
         if (line2 != null) builder.setContentText(line2)
         if (line3 != null) builder.setSubText(line3)
+        panel.show(builder, panelContent(dateUtil.now()))
         /// Android Auto
         if (includeAuto && unreadConversationBuilder != null) {
             builder.extend(
@@ -409,109 +387,10 @@ class PersistentNotificationPlugin(
         notificationHolder.notification = notification
     }
 
-    private fun applyLiveUpdate(
-        builder: NotificationCompat.Builder,
-        bgStatusChipText: String?,
-        line1: String?,
-        line1WithDelta: String?,
-        bgMetric: Metric?,
-        line2: String?,
-        line3: String?
-    ) {
-        // Samsung's own system UI (One UI 7+) does not render the standard Android promoted
-        // notification below - it shows the lock-screen "Now Bar" and drawer "Live Notifications"
-        // through its own proprietary extras, so that needs to be applied separately and does not
-        // depend on the Android version gating below.
-        applySamsungLiveUpdate(builder, bgStatusChipText, line1, line1WithDelta, line2, line3)
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA) return
-        builder.setRequestPromotedOngoing(true)
-        if (!bgStatusChipText.isNullOrBlank()) {
-            builder.setShortCriticalText(bgStatusChipText)
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN && bgMetric != null) {
-            builder.setStyle(
-                MetricStyle()
-                    .addMetric(bgMetric)
-                    .setCriticalMetric(0)
-            )
-        }
-    }
-
-    // Samsung Live Notifications / Now Bar (One UI 7+) are driven by this notification extras
-    // bundle plus the "com.samsung.android.support.ongoing_activity" manifest meta-data, not by
-    // NotificationCompat#setRequestPromotedOngoing(). Harmless on non-Samsung devices, but
-    // restricted to Samsung so no unused extras are attached elsewhere.
-    //
-    // Once these extras are present One UI draws the notification from them and no longer shows
-    // the title, text and sub text set on the builder. So the drawer fields must carry everything
-    // those three lines carry - see samsungLiveTexts.
-    private fun applySamsungLiveUpdate(
-        builder: NotificationCompat.Builder,
-        bgStatusChipText: String?,
-        line1: String?,
-        line1WithDelta: String?,
-        line2: String?,
-        line3: String?
-    ) {
-        if (!Build.MANUFACTURER.equals(SAMSUNG_MANUFACTURER, ignoreCase = true)) return
-        val texts = samsungLiveTexts(line1, line1WithDelta, line2, line3, bgStatusChipText) ?: return
-        val extras = bundleOf(
-            SAMSUNG_EXTRA_STYLE to SAMSUNG_LIVE_UPDATE_STANDARD_STYLE,
-            SAMSUNG_EXTRA_PRIMARY_INFO to texts.primary,
-            SAMSUNG_EXTRA_NOWBAR_PRIMARY_INFO to texts.nowBarPrimary,
-            SAMSUNG_EXTRA_CHIP_ICON to Icon.createWithResource(context, iconsProvider.getNotificationIcon())
-        )
-        texts.chipText?.let { extras.putString(SAMSUNG_EXTRA_CHIP_EXPANDED_TEXT, it) }
-        texts.secondary?.let { extras.putString(SAMSUNG_EXTRA_SECONDARY_INFO, it) }
-        texts.nowBarSecondary?.let { extras.putString(SAMSUNG_EXTRA_NOWBAR_SECONDARY_INFO, it) }
-        builder.addExtras(extras)
-    }
-
-    private fun Double.round(decimals: Int): Double {
-        var multiplier = 1.0
-        repeat(decimals) { multiplier *= 10 }
-        return round(this * multiplier) / multiplier
-    }
-
-    /** The texts One UI shows in the drawer, Now Bar and status bar chip. */
-    internal data class SamsungLiveTexts(
-        val primary: String,
-        val secondary: String?,
-        val nowBarPrimary: String,
-        val nowBarSecondary: String?,
-        val chipText: String?
-    )
-
     internal companion object {
 
         /** Short, so the notification shows a new BG at once, but long enough for one BG's burst. */
         val UPDATE_DEBOUNCE = 1.seconds
-
-        /**
-         * Splits the notification content between the drawer and the Now Bar on a Samsung phone.
-         *
-         * The drawer has room and replaces the normal notification, so it gets all of it: [line1]
-         * (BG, delta and the basal rate or temp basal) with [line3] (the profile name) on the first
-         * row, and [line2] (IOB and COB) on the second. One UI has no header or sub text field,
-         * which is where the profile name was shown before, so the first row is the closest place.
-         * The Now Bar gets [line1WithDelta] (no basal or profile). The status bar chip gets only
-         * [bgStatusChipText], since the longer Now Bar text may not fit. The parts are joined with
-         * the same bullet the lines themselves use.
-         *
-         * @return null when there is nothing to show
-         */
-        fun samsungLiveTexts(line1: String?, line1WithDelta: String?, line2: String?, line3: String?, bgStatusChipText: String?): SamsungLiveTexts? {
-            val nowBarPrimary = line1WithDelta?.trim().takeUnless { it.isNullOrEmpty() } ?: return null
-            val fullLine1 = line1?.trim().takeUnless { it.isNullOrEmpty() } ?: nowBarPrimary
-            val profile = line3?.trim().takeUnless { it.isNullOrEmpty() }
-            val primary = if (profile != null) "$fullLine1 • $profile" else fullLine1
-            return SamsungLiveTexts(
-                primary = primary,
-                secondary = line2,
-                nowBarPrimary = nowBarPrimary,
-                nowBarSecondary = line2,
-                chipText = bgStatusChipText?.trim()?.takeIf { it.isNotEmpty() }
-            )
-        }
+        private const val MIN_BG = 38.0
     }
 }

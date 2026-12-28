@@ -307,7 +307,7 @@ class BgAlarmsImpl(
      * The stale data alarm (`_docs/ALARMS.md`, step 2b): a booked alert at the last reading plus the threshold, booked
      * again at every reading, so it rings only when no reading came in time - also when the app does not run then
      * (Android wakes it, iOS rings its notification). A new reading ends it. After a start it waits [STALE_GRACE_MS]
-     * for the first reading. Booked also while its kind is Off on this phone, which is its default: the core then puts
+     * for the first reading. Booked also while its kind is Off on this phone: the core then puts
      * nothing on the phone and shows nothing, and turning it on needs no new reading. No reading at all: nothing booked.
      */
     private fun evaluateStale(last: GV?, now: Long) {

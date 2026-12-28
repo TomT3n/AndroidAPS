@@ -50,7 +50,7 @@ class NSClientSourcePlugin(
         // this is one-sided on purpose - no forced-off half.
         .enforce(EnforcedState.Enabled) { config.AAPSCLIENT }
         // TEMPORARY: also the default for the full app on iOS. Nightscout is the only glucose source iOS
-        // has today. On Android the full app's default source is `DexcomPlugin`, which exists only on
+        // has today. On Android the full app's default source is `NotificationReaderPlugin`, which exists only on
         // Android, so without this the iOS full app has no default source at all and its start stops with
         // "Default plugin not found". Drop the iOS half once iOS has a glucose source of its own -
         // `_docs/ios_todo.md` tracks it. Matched on iOS exactly, not on "not Android", so this cannot

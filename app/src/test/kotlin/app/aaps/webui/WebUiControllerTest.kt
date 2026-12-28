@@ -1,0 +1,211 @@
+package app.aaps.webui
+
+import app.aaps.core.data.model.BS
+import app.aaps.core.data.model.GV
+import app.aaps.core.data.model.ICfg
+import app.aaps.core.data.model.IDs
+import app.aaps.core.interfaces.bolus.BatchAction
+import app.aaps.core.interfaces.bolus.MasterActionExecutor
+import app.aaps.core.interfaces.db.PersistenceLayer
+import app.aaps.core.interfaces.profile.ProfileFunction
+import app.aaps.core.interfaces.pump.BolusProgressData
+import app.aaps.core.interfaces.utils.DateUtil
+import app.aaps.shared.tests.TestBase
+import com.google.common.truth.Truth.assertThat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.eq
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.times
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
+
+/** The path of a dose from the page to the executor. */
+class WebUiControllerTest : TestBase() {
+
+    private val executor: MasterActionExecutor = mock()
+    private val persistence: PersistenceLayer = mock()
+    private val prefs: WebUiPrefs = mock()
+    private val profiles: ProfileFunction = mock()
+    private val dateUtil: DateUtil = mock()
+    private val progress: BolusProgressData = mock()
+    private val host: WebUiController.Host = mock()
+    private val insulin = ICfg("Test", 75, 5.0, 1.0)
+    private lateinit var sut: WebUiController
+
+    @BeforeEach
+    fun setUp() = runBlocking {
+        whenever(dateUtil.now()).thenReturn(NOW)
+        whenever(prefs.doseLock).thenReturn(DoseLock.OFF)
+        whenever(prefs.askedDoses).thenReturn(emptyList())
+        whenever(profiles.getRunningOrRequestedICfg()).thenReturn(insulin)
+        whenever(executor.confirm(any(), any(), any(), any(), any(), anyOrNull(), any())).thenReturn(MasterActionExecutor.ConfirmResult.Delivered)
+        sut = controller(emptySet())
+    }
+
+    private fun controller(pods: Set<PodControl>) = WebUiController(
+        state = mock(), executor = executor, bolusWizard = { mock() }, persistenceLayer = persistence, profileFunction = profiles, profileRepository = mock(), profileUtil = mock(),
+        loop = mock(), commandQueue = mock(), bolusProgressData = progress, activePlugin = mock(), notificationManager = mock(), alerts = mock(), alertSettings = mock(),
+        sources = mock(), foodTable = mock(), insulinManager = mock(), importExportPrefs = mock(), iconSwitcher = mock(), homePrefs = prefs, tddCalculator = mock(), uel = mock(),
+        panel = mock(), preferences = mock(), rxBus = mock(), dateUtil = dateUtil, aapsLogger = aapsLogger, appScope = CoroutineScope(Dispatchers.Default), podControls = pods
+    )
+
+    private fun call(method: String, arguments: String): JsonObject = runBlocking { Json.parseToJsonElement(sut.call(method, arguments, host)).jsonObject }
+    private fun JsonObject.isOk() = getValue("ok").jsonPrimitive.boolean
+
+    private suspend fun prepared(insulin: Double) =
+        whenever(executor.prepareBatch(any(), anyOrNull())).thenReturn(MasterActionExecutor.PrepareResult.Preview(insulin = insulin, carbs = 40, bolusId = 7L))
+
+    private suspend fun confirmed(times: Int) = verify(executor, times(times)).confirm(any(), any(), any(), any(), any(), anyOrNull(), any())
+
+    @Test
+    fun `the page shows and gives the dose that is left after the limits`() = runBlocking {
+        prepared(3.0)
+
+        val shown = call("prepare", dose(units = 4.2))
+        assertThat(shown.getValue("e").jsonPrimitive.double).isEqualTo(3.0)
+
+        assertThat(call("commit", """{"id":7}""").isOk()).isTrue()
+        verify(executor).confirm(eq(7L), any(), any(), any(), any(), anyOrNull(), any())
+        Unit
+    }
+
+    @Test
+    fun `a dose is given once`() = runBlocking {
+        prepared(3.0)
+        call("prepare", dose(units = 3.0))
+
+        assertThat(call("commit", """{"id":7}""").isOk()).isTrue()
+        assertThat(call("commit", """{"id":7}""").isOk()).isFalse()
+        confirmed(times = 1)
+        Unit
+    }
+
+    @Test
+    fun `a dose that was never prepared is not given`() = runBlocking {
+        assertThat(call("commit", """{"id":99}""").isOk()).isFalse()
+        confirmed(times = 0)
+        Unit
+    }
+
+    @Test
+    fun `a dose bigger than the user saw is thrown away`() = runBlocking {
+        prepared(5.0)
+
+        assertThat(call("prepare", dose(units = 3.0)).isOk()).isFalse()
+        verify(executor).discard(7L)
+        assertThat(call("commit", """{"id":7}""").isOk()).isFalse()
+        confirmed(times = 0)
+        Unit
+    }
+
+    @Test
+    fun `without the fingerprint nothing is given, and the user can try again`() = runBlocking {
+        whenever(prefs.doseLock).thenReturn(DoseLock.ALWAYS)
+        whenever(host.confirmIdentity()).thenReturn(false, true)
+        prepared(1.0)
+        call("prepare", dose(units = 1.0))
+
+        assertThat(call("commit", """{"id":7}""").isOk()).isFalse()
+        confirmed(times = 0)
+        assertThat(call("commit", """{"id":7}""").isOk()).isTrue()
+        confirmed(times = 1)
+        Unit
+    }
+
+    @Test
+    fun `a syringe dose is only recorded, at the time it was taken`() = runBlocking {
+        prepared(0.0)
+        call("prepare", dose(units = 4.0, way = "sproyte", minutesAgo = 30))
+
+        val actions = argumentCaptor<List<BatchAction>>()
+        verify(executor).prepareBatch(actions.capture(), anyOrNull())
+        val bolus = actions.firstValue.single() as BatchAction.Bolus
+        assertThat(bolus.recordOnly).isTrue()
+        assertThat(bolus.timestamp).isEqualTo(NOW - 30 * 60_000L)
+        assertThat(bolus.iCfg).isEqualTo(insulin)
+    }
+
+    @Test
+    fun `a dose from a reading that is too old is refused, whatever the page thinks`() = runBlocking {
+        prepared(3.0)
+        val reading: GV = mock()
+        whenever(persistence.getLastGlucoseValue()).thenReturn(reading)
+        val withSensor = dose(units = 3.0).replaceFirst("{", """{"sensor":true,""")
+
+        whenever(reading.timestamp).thenReturn(NOW - 12 * 60_000L)
+        assertThat(call("prepare", withSensor).isOk()).isFalse()
+        verify(executor, never()).prepareBatch(any(), anyOrNull())
+
+        whenever(reading.timestamp).thenReturn(NOW - 5 * 60_000L)
+        assertThat(call("prepare", withSensor).isOk()).isTrue()
+    }
+
+    @Test
+    fun `test data is taken out of the calculation when no pod is active`() = runBlocking {
+        whenever(persistence.getBolusesFromTime(any(), any())).thenReturn(listOf(BS(id = 4, timestamp = NOW, amount = 1.0, type = BS.Type.NORMAL, iCfg = insulin)))
+        whenever(persistence.getCarbsFromTimeNotExpanded(any(), any())).thenReturn(emptyList())
+        whenever(persistence.getTemporaryBasalsStartingFromTime(any(), any())).thenReturn(emptyList())
+        whenever(persistence.getExtendedBolusesStartingFromTime(any(), any())).thenReturn(emptyList())
+        whenever(progress.state).thenReturn(MutableStateFlow(null))
+
+        assertThat(call("slettdata", "{}").isOk()).isTrue()
+        verify(persistence).invalidateBolus(eq(4L), any(), any(), anyOrNull(), any())
+        Unit
+    }
+
+    @Test
+    fun `test data stays while a pod is active`() = runBlocking {
+        val pod: PodControl = mock()
+        whenever(pod.info()).thenReturn(PodInfo(true, NOW, null, NOW, null, false, PodStep.COMPLETE, null, true, true, false))
+        sut = controller(setOf(pod))
+
+        assertThat(call("slettdata", "{}").isOk()).isFalse()
+        verify(persistence, never()).invalidateBolus(any(), any(), any(), anyOrNull(), any())
+        Unit
+    }
+
+    @Test
+    fun `a dose for the pod is not a record`() = runBlocking {
+        prepared(4.0)
+        call("prepare", dose(units = 4.0, minutesAgo = 30))
+
+        val actions = argumentCaptor<List<BatchAction>>()
+        verify(executor).prepareBatch(actions.capture(), anyOrNull())
+        val bolus = actions.firstValue.single() as BatchAction.Bolus
+        assertThat(bolus.recordOnly).isFalse()
+        assertThat(bolus.timestamp).isEqualTo(NOW)
+    }
+
+    @Test
+    fun `a dose the pod gave cannot be changed or removed`() = runBlocking {
+        whenever(persistence.getBolusById(5L)).thenReturn(BS(id = 5L, timestamp = NOW, amount = 2.0, type = BS.Type.NORMAL, iCfg = insulin, ids = IDs(pumpSerial = "pod")))
+
+        assertThat(call("edit", """{"i":"bs5","a":1.0,"m":0}""").isOk()).isFalse()
+        assertThat(call("del", """{"i":"bs5"}""").isOk()).isFalse()
+        verify(persistence, never()).insertOrUpdateBolus(any(), any(), any(), anyOrNull())
+        verify(executor, never()).prepareBatch(any(), anyOrNull())
+        Unit
+    }
+
+    private fun dose(units: Double, way: String = "pod", minutesAgo: Int = 0) = """{"e":$units,"g":40,"sen":0,"ov":3,"spis":0,"tid":$minutesAgo,"way":"$way","note":""}"""
+
+    private companion object {
+
+        const val NOW = 1_800_000_000_000L
+    }
+}

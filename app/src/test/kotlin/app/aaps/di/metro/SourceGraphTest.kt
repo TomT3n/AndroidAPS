@@ -1,18 +1,7 @@
 package app.aaps.di.metro
 
-import app.aaps.plugins.source.AidexPlugin
-import app.aaps.plugins.source.DexcomPlugin
-import app.aaps.plugins.source.GlimpPlugin
-import app.aaps.plugins.source.MM640gPlugin
-import app.aaps.plugins.source.PatchedSiAppPlugin
-import app.aaps.plugins.source.PatchedSinoAppPlugin
-import app.aaps.plugins.source.PoctechPlugin
-import app.aaps.plugins.source.SyaiPlugin
-import app.aaps.plugins.source.TomatoPlugin
 import app.aaps.plugins.source.XdripSourcePlugin
 import app.aaps.plugins.source.di.SourceMetroGraph
-import app.aaps.plugins.source.instara.InstaraPlugin
-import app.aaps.plugins.source.instara.InstaraStaleCheckWorker
 import app.aaps.plugins.source.notificationreader.NotificationCollectorService
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
@@ -29,21 +18,8 @@ class SourceGraphTest {
     private fun graph(): SourceMetroGraph = testRoot().sourceGraph
 
     @Test
-    fun `all twelve source workers are registered`() {
-        assertThat(graph().workerCreators.keys).containsExactly(
-            AidexPlugin.AidexWorker::class,
-            DexcomPlugin.DexcomWorker::class,
-            GlimpPlugin.GlimpWorker::class,
-            InstaraPlugin.InstaraWorker::class,
-            InstaraStaleCheckWorker::class,
-            MM640gPlugin.MM640gWorker::class,
-            PatchedSiAppPlugin.PatchedSiAppWorker::class,
-            PatchedSinoAppPlugin.PatchedSinoAppWorker::class,
-            PoctechPlugin.PoctechWorker::class,
-            SyaiPlugin.SyaiWorker::class,
-            TomatoPlugin.TomatoWorker::class,
-            XdripSourcePlugin.XdripSourceWorker::class
-        )
+    fun `the source worker is registered`() {
+        assertThat(graph().workerCreators.keys).containsExactly(XdripSourcePlugin.XdripSourceWorker::class)
     }
 
     @Test

@@ -30,9 +30,9 @@ enum class BgAlert(
 
     /**
      * No reading for longer than the stale data threshold: a booked alert, booked again at every reading (step 2b).
-     * Off until the user turns it on, as its old switch was.
+     * It rings until the user turns it off: a lost sensor must not be silent.
      */
-    STALE("stale", InterfacesStrings.alert_kind_bg_stale, isProtected = false, defaultChoice = AlertChoice.OFF),
+    STALE("stale", InterfacesStrings.alert_kind_bg_stale, isProtected = false, defaultChoice = AlertChoice.RING),
 
     /** The user's persistent high rules ([BgRuleType.PERSISTENT_HIGH], step 2c). */
     PERSISTENT_HIGH("persistent_high", InterfacesStrings.alert_kind_bg_persistent_high, isProtected = false, AlertGroup.BG_HIGHS),

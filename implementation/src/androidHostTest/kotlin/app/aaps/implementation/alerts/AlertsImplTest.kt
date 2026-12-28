@@ -1873,28 +1873,20 @@ class AlertsImplTest : TestBase() {
         assertThat(alertPlatform.bookings).isEmpty()
     }
 
-    // ---- a kind that is off until the user turns it on (missed BG readings, 2026-11-26) ------------
+    // ---- missed BG readings: rings until the user turns it off ------------
 
     private fun stale() = Alert(kind = BgAlert.STALE, key = "stale", severity = AlertSeverity.CRITICAL, title = BgAlert.STALE.title, raisedAt = 500L)
 
+    /** Off is not its default, so it is stored; Ring is, so it is not. */
     @Test
-    fun `missed BG readings is off until the user turns it on`() {
-        sut.raise(stale())
-
-        assertThat(cards()).isEmpty()
-        assertThat(alertPlatform.screens).isEmpty()
-    }
-
-    /** Ring is not its default, so it is stored; Off is, so it is not. */
-    @Test
-    fun `turning missed BG readings on stores Ring, and off removes it`() {
-        sut.setChoice(BgAlert.STALE, AlertChoice.RING)
-        assertThat(sut.choices.value).containsExactly(BgAlert.STALE.id, AlertChoice.RING)
-
+    fun `turning missed BG readings off stores Off, and on removes it`() {
         sut.raise(stale())
         assertThat(alertPlatform.screens).containsExactly("stale")
 
         sut.setChoice(BgAlert.STALE, AlertChoice.OFF)
+        assertThat(sut.choices.value).containsExactly(BgAlert.STALE.id, AlertChoice.OFF)
+
+        sut.setChoice(BgAlert.STALE, AlertChoice.RING)
         assertThat(sut.choices.value).isEmpty()
     }
 

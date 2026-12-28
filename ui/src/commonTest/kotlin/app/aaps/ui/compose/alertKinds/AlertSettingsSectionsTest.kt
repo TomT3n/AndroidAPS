@@ -132,11 +132,11 @@ class AlertSettingsSectionsTest {
         assertEquals(AlertChoice.OFF, sections.of(AlertSection.APP).rows.single { it.setting == CoreAlert.CARBS_REQUIRED }.choice)
     }
 
-    /** Missed BG readings was off until the user turned it on (its old switch): its row shows Off until chosen. */
+    /** Missed BG readings rings until the user turns it off: a lost sensor must not be silent. */
     @Test
-    fun missedReadingsShowsOffUntilChosen() {
-        assertEquals(AlertChoice.OFF, sections().of(AlertSection.BG).row(BgAlert.STALE).choice)
-        assertEquals(AlertChoice.RING, sections(mapOf(BgAlert.STALE.id to AlertChoice.RING)).of(AlertSection.BG).row(BgAlert.STALE).choice)
+    fun missedReadingsRingsUntilTurnedOff() {
+        assertEquals(AlertChoice.RING, sections().of(AlertSection.BG).row(BgAlert.STALE).choice)
+        assertEquals(AlertChoice.OFF, sections(mapOf(BgAlert.STALE.id to AlertChoice.OFF)).of(AlertSection.BG).row(BgAlert.STALE).choice)
     }
 
     /** The entry of each part counts what of it is silent or off, and nothing of the other parts. */

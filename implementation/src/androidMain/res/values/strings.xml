@@ -10,7 +10,6 @@
     <string name="basal_reported_far_from_profile">The pump reports a basal far from the profile. AAPS keeps the profile basal. Check the basal rates in the pump.</string>
 
     <!--       App start -->
-    <string name="identification_not_set">Identification not set in dev mode</string>
     <string name="migrating_preferences">Migrating preferences…</string>
     <string name="optimizing_database">Optimizing database…</string>
     <string name="initializing_plugins">Initializing plugins…</string>

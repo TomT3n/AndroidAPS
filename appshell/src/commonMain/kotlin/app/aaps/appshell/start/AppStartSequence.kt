@@ -525,15 +525,6 @@ class AppStartSequence(
 
     /** The notices about settings the user still has to make. Each one goes away by itself once it is made. */
     private fun postSetupNotifications() {
-        // Identification not set (dev builds only)
-        if (config.isDev() && preferences.get(StringKey.MaintenanceIdentification).isBlank())
-            notificationManager.post(
-                id = NotificationId.IDENTIFICATION_NOT_SET,
-                ImplementationStrings.identification_not_set,
-                level = NotificationLevel.INFO,
-                actions = listOf(NotificationAction(CoreUiStrings.set) {}),
-                validityCheck = { config.isDev() && preferences.get(StringKey.MaintenanceIdentification).isBlank() }
-            )
         if (preferences.get(StringKey.ProtectionMasterPassword) == "")
             notificationManager.post(
                 id = NotificationId.MASTER_PASSWORD_NOT_SET,

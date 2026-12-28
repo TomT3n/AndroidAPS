@@ -15,6 +15,12 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.material3.MaterialTheme
@@ -63,6 +69,7 @@ import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.overview.graph.OverviewDataCache
 import app.aaps.core.interfaces.plugin.ActivePlugin
+import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.plugin.PluginPermissions
 import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.protection.ExportPasswordDataStore
@@ -98,8 +105,12 @@ import app.aaps.implementation.plugin.PluginPermissionsImpl
 import app.aaps.implementation.protection.BiometricCheck
 import app.aaps.plugins.automation.AutomationRuntime
 import app.aaps.plugins.configuration.setupwizard.SWDefinition
+import app.aaps.plugins.constraints.objectives.ObjectivesPlugin
+import app.aaps.plugins.dexcomg7.DexcomG7Plugin
+import app.aaps.plugins.sync.tidepool.TidepoolPlugin
 import app.aaps.settingsstore.AndroidStorage
 import app.aaps.settingsstore.SettingsUnreadableActivity
+import app.aaps.ui.compose.alertKinds.openAlarmOverOtherAppsPage
 import app.aaps.ui.compose.configuration.ConfigurationViewModel
 import app.aaps.ui.compose.insulinManagement.InsulinManagementViewModel
 import app.aaps.ui.compose.loopSheet.LoopActionViewModel
@@ -107,13 +118,13 @@ import app.aaps.ui.compose.main.AppLockGate
 import app.aaps.ui.compose.main.AppLockState
 import app.aaps.ui.compose.main.MainViewModel
 import app.aaps.ui.compose.main.OverviewScreen
+import app.aaps.ui.compose.maintenance.ImportSource
 import app.aaps.ui.compose.maintenance.ImportViewModel
 import app.aaps.ui.compose.maintenance.MaintenanceViewModel
 import app.aaps.ui.compose.manageSheet.ManageViewModel
 import app.aaps.ui.compose.overview.chips.ChipsViewModel
 import app.aaps.ui.compose.overview.graphs.GraphViewModel
 import app.aaps.ui.compose.overview.statusLights.StatusViewModel
-import app.aaps.ui.compose.alertKinds.openAlarmOverOtherAppsPage
 import app.aaps.ui.compose.permissionsSheet.PermissionsSheet
 import app.aaps.ui.compose.permissionsSheet.PermissionsSideEffect
 import app.aaps.ui.compose.permissionsSheet.PermissionsViewModel
@@ -132,11 +143,18 @@ import app.aaps.ui.compose.treatmentsSheet.TreatmentViewModel
 import app.aaps.ui.search.BuiltInSearchables
 import app.aaps.ui.search.SearchIndexEntry
 import app.aaps.ui.search.SearchViewModel
+import app.aaps.webui.WebUi
+import app.aaps.webui.WebUiController
+import app.aaps.webui.WebUiPage
 import com.google.firebase.crashlytics.FirebaseCrashlytics
 import dev.zacsweers.metro.Inject
 import io.reactivex.rxjava3.disposables.CompositeDisposable
+import kotlin.coroutines.resume
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import app.aaps.core.ui.R as CoreUiR
 
 class ComposeMainActivity : MetroAppCompatActivity() {
@@ -178,6 +196,7 @@ class ComposeMainActivity : MetroAppCompatActivity() {
     @Inject lateinit var graphViewModelFactory: GraphViewModel.Factory
     @Inject lateinit var chipsViewModelFactory: ChipsViewModel.Factory
     @Inject lateinit var overviewDataCache: OverviewDataCache
+    @Inject lateinit var webUiController: WebUiController
 
     private var accessTree: ActivityResultLauncher<Uri?>? = null
     private var requestMultiplePermissions: ActivityResultLauncher<Array<String>>? = null
@@ -344,6 +363,7 @@ class ComposeMainActivity : MetroAppCompatActivity() {
             // one of them would open the wizard instead of the screen it means to drive. The check is
             // androidMain only, which is why the shared root takes it as a parameter.
             suppressSetupWizard = isRunningRealPumpTest(),
+            homeShowsBolus = true,
             content = { navController -> AppContent(navController) }
         )
     }
@@ -480,7 +500,12 @@ class ComposeMainActivity : MetroAppCompatActivity() {
         NavHost(
             navController = navController,
             startDestination = AppRoute.Main.route,
-            modifier = Modifier.background(MaterialTheme.colorScheme.background)
+            modifier = Modifier.background(MaterialTheme.colorScheme.background),
+            // One screen lies on top of the other and is pushed in and out, as on the phone itself. A fade would show both at once
+            enterTransition = { slideInHorizontally(tween(SCREEN_MS, easing = FastOutSlowInEasing)) { it } },
+            exitTransition = { ExitTransition.KeepUntilTransitionsFinished },
+            popEnterTransition = { EnterTransition.None },
+            popExitTransition = { slideOutHorizontally(tween(SCREEN_MS, easing = FastOutSlowInEasing)) { it } }
         ) {
             appNavGraph(
                 navController = navController,
@@ -530,72 +555,62 @@ class ComposeMainActivity : MetroAppCompatActivity() {
                 },
                 onRequestPermission = { group -> permissionsViewModel.requestPermission(group) },
                 overview = {
-                    OverviewScreen(
-                        mainViewModel = mainViewModel,
-                        manageViewModel = manageViewModel,
-                        maintenanceViewModel = maintenanceViewModel,
-                        statusViewModel = statusViewModel,
-                        treatmentViewModel = treatmentViewModel,
-                        scenesViewModel = scenesViewModel,
-                        loopActionViewModel = loopActionViewModel,
-                        searchViewModel = searchViewModel,
-                        permissionsViewModel = permissionsViewModel,
-                        graphViewModel = graphViewModel,
-                        chipsViewModel = chipsViewModel,
-                        activePlugin = activePlugin,
-                        config = config,
-                        objectives = objectives,
-                        bgQualityCheck = bgQualityCheck,
-                        notificationManager = notificationManager,
-                        uiInteraction = uiInteraction,
-                        builtInSearchables = builtInSearchables,
-                        bolusProgressData = bolusProgressData,
-                        clientControlActionDispatcher = clientControlActionDispatcher,
-                        commandQueue = commandQueue,
-                        pumpCommunicationStatus = pumpCommunicationStatus,
-                        appName = stringResource(R.string.app_name),
-                        onNavigate = { request -> handleNavigationRequest(request, navController) },
-                        onSearchResultClick = { entry -> handleSearchResultClick(entry, navController) },
-                        onNotificationActionClick = { notification -> handleNotificationAction(notification.id, navController) },
-                        onQuickLaunchActionClick = { action -> handleQuickLaunchAction(action, navController) },
-                        onImportSettingsNavigate = { source -> navController.navigate(AppRoute.ImportSettings.createRoute(source.name)) },
-                        onDirectoryClick = {
-                            try {
-                                accessTree?.launch(null)
-                            } catch (_: Exception) {
-                                maintenanceViewModel.emitError("Unable to launch activity. This is an Android issue")
-                            }
-                        },
-                        onLaunchBrowser = { url ->
-                            try {
-                                val customTabsIntent = CustomTabsIntent.Builder()
-                                    .setShowTitle(true)
-                                    .build()
-                                customTabsIntent.launchUrl(this@ComposeMainActivity, url.toUri())
-                            } catch (_: Exception) {
-                                maintenanceViewModel.emitError("Unable to open browser")
-                            }
-                        },
-                        onBringToForeground = {
-                            val intent = Intent(this@ComposeMainActivity, ComposeMainActivity::class.java)
-                                .addFlags(
-                                    Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
-                                        or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                                        or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                                        or Intent.FLAG_ACTIVITY_NO_ANIMATION
-                                )
-                            startActivity(intent)
-                        },
-                        onRecreateActivity = { recreate() },
-                        autoShowNotificationSheet = _autoShowNotifications.value && appLock.value == AppLockState.OPEN,
-                        onAutoShowConsumed = { _autoShowNotifications.value = false },
-                        onOpenAlertKinds = { navigator(navController).openAlertKinds() }
-                    )
+                    val page = homePage ?: WebUiPage(this@ComposeMainActivity, lifecycleScope, webUiController, webUiHost(navController)).also { homePage = it }
+                    WebUi(page = page, controller = webUiController)
                 },
             )
         }
     }
 
+
+    private var homePage: WebUiPage? = null
+
+    /** What the home page asks this activity to do: a fingerprint, another screen, a permission. */
+    private fun webUiHost(navController: NavHostController) = object : WebUiController.Host {
+
+        override suspend fun confirmIdentity(): Boolean = withContext(Dispatchers.Main) {
+            suspendCancellableCoroutine { continuation ->
+                val answer = { granted: Boolean -> if (continuation.isActive) continuation.resume(granted) }
+                // Without a finger or a face on this phone, or when the user prefers it: the master password. Without
+                // one there is nothing to ask for, and the answer is no
+                val password = {
+                    if (preferences.get(StringKey.ProtectionMasterPassword).isEmpty()) answer(false)
+                    else protectionCheck.requestAuthorization(ProtectionCheck.Protection.MASTER) { result -> answer(result.grantedLevel == ProtectionCheck.Protection.MASTER) }
+                }
+                BiometricCheck.biometricPromptSimple(
+                    this@ComposeMainActivity, getString(R.string.home_confirm_identity), rxBus,
+                    onSuccess = { answer(true) }, onFallback = { password() }, onCancel = { answer(false) }
+                )
+            }
+        }
+
+        override fun open(screen: String) {
+            when (screen) {
+                "g7"       -> openPlugin(navController) { it is DexcomG7Plugin }
+                "pod"      -> openPlugin(navController) { it === activePlugin.activePumpInternal }
+                "mal"      -> openPlugin(navController) { it is ObjectivesPlugin }
+                "tidepool" -> openPlugin(navController) { it is TidepoolPlugin }
+                "import"   -> navController.navigate(AppRoute.ImportSettings.createRoute(ImportSource.LOCAL.name))
+                "passord"  -> navController.navigate(AppRoute.Preferences.route)
+            }
+        }
+
+        override fun requestPermission(index: Int) {
+            pluginPermissions.collectAllPermissions().getOrNull(index)?.let { permissionsViewModel.requestPermission(it) }
+        }
+
+        override fun requestNotificationAccess() = startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+
+        // The theme of the other screens follows the setting by itself
+        override fun setTheme() = Unit
+
+        override fun followMessage(id: NotificationId) = navigator(navController).handleNotificationAction(id)
+    }
+
+    private fun openPlugin(navController: NavHostController, isWanted: (PluginBase) -> Boolean) {
+        val index = activePlugin.getPluginsList().indexOfFirst(isWanted)
+        if (index >= 0) navController.navigate(AppRoute.PluginContent.createRoute(index))
+    }
 
     private var isProtectionCheckActive = false
 
@@ -647,6 +662,7 @@ class ComposeMainActivity : MetroAppCompatActivity() {
 
         /** The language this screen was shown in, to notice a recreate in another one (see onCreate). */
         const val STATE_LANGUAGE = "appLanguage"
+        const val SCREEN_MS = 320
     }
 
     override fun onDestroy() {
@@ -659,6 +675,8 @@ class ComposeMainActivity : MetroAppCompatActivity() {
         accessTree = null
         requestMultiplePermissions = null
         onPermissionResultDenied = null
+        homePage?.close()
+        homePage = null
         super.onDestroy()
     }
 

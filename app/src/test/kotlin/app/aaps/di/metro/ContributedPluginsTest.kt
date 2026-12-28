@@ -38,7 +38,7 @@ class ContributedPluginsTest {
             100, 110, 120,
             200, 210, 220, 230, 240,
             // BG sources; 446 is Dexcom G7 / ONE+, from a module of its own under :plugins:source
-            400, 410, 420, 430, 435, 440, 446, 450, 460, 470, 480, 490, 500, 510, 520, 530, 540, 550,
+            400, 410, 435, 446, 530, 550,
             // sync - Nightscout and the watch
             310, 350,
             // smoothing
@@ -159,7 +159,6 @@ class ContributedPluginsTest {
         val root = testRoot()
         assertThat(root.xdripSourcePlugin).isSameInstanceAs(root.contributedPlugins[400])
         assertThat(root.nsClientSourcePlugin).isSameInstanceAs(root.contributedPlugins[410])
-        assertThat(root.dexcomPlugin).isSameInstanceAs(root.contributedPlugins[440])
     }
 
     @Test

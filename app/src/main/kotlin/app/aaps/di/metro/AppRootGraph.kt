@@ -2,6 +2,7 @@ package app.aaps.di.metro
 
 import android.content.Context
 import androidx.work.WorkManager
+import app.aaps.webui.PodControl
 import app.aaps.appshell.start.AppStartSequence
 import app.aaps.core.interfaces.alerts.Alerts
 import app.aaps.core.interfaces.alerts.BgAlarms
@@ -146,7 +147,6 @@ import app.aaps.plugins.constraints.dstHelper.DstHelperPlugin
 import app.aaps.plugins.constraints.objectives.ObjectivesPlugin
 import app.aaps.plugins.constraints.objectives.objectives.Objective
 import app.aaps.plugins.constraints.signatureVerifier.SignatureVerifierPlugin
-import app.aaps.plugins.source.DexcomPlugin
 import app.aaps.plugins.source.NSClientSourcePlugin
 import app.aaps.plugins.source.XdripSourcePlugin
 import app.aaps.plugins.source.di.SourceMetroGraph
@@ -268,6 +268,10 @@ interface AppRootGraph : MetroViewModelMultibindings {
     @Multibinds(allowEmpty = true)
     @PumpDriver
     val contributedPumpDriverPlugins: Map<Int, PluginBase>
+
+    /** The pod steps of the home page. A build without the Omnipod 5 driver has none. */
+    @Multibinds(allowEmpty = true)
+    val podControls: Set<PodControl>
 
     /**
      * Member injectors contributed by feature modules, for classes the app constructs by hand.
@@ -495,7 +499,6 @@ interface AppRootGraph : MetroViewModelMultibindings {
     val xdripSourcePlugin: XdripSourcePlugin
     val nsClientSourcePlugin: NSClientSourcePlugin
     val nsClientSource: NSClientSource
-    val dexcomPlugin: DexcomPlugin
 
     val sourceGraph: SourceMetroGraph
 

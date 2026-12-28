@@ -1,0 +1,62 @@
+package app.aaps.webui
+
+import app.aaps.core.keys.interfaces.Preferences
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
+
+/** When a dose from the pod needs a fingerprint. [label] is the text of the choice on the page. */
+enum class DoseLock(val label: String) {
+
+    ALWAYS("Alltid"), LARGE("Over 5 E"), OFF("Av");
+
+    fun applies(units: Double): Boolean = this == ALWAYS || this == LARGE && units > LARGE_UNITS
+
+    companion object {
+
+        const val LARGE_UNITS = 5.0
+        fun of(label: String): DoseLock? = entries.firstOrNull { it.label == label }
+    }
+}
+
+/** The choices that belong to this home page only. Everything about dosing is in the settings of AAPS. */
+@SingleIn(AppScope::class)
+@Inject
+class WebUiPrefs(private val preferences: Preferences) {
+
+    init {
+        preferences.registerPreferences(WebUiStringKey.entries + WebUiBooleanKey.entries + WebUiDoubleKey.entries)
+    }
+
+    var doseLock: DoseLock
+        get() = preferences.get(WebUiStringKey.DoseLock).let { name -> DoseLock.entries.firstOrNull { it.name == name } } ?: DoseLock.OFF
+        set(value) = preferences.put(WebUiStringKey.DoseLock, value.name)
+
+    var penStep: Double
+        get() = preferences.get(WebUiDoubleKey.PenStep)
+        set(value) = preferences.put(WebUiDoubleKey.PenStep, value)
+
+    var podSite: String?
+        get() = preferences.get(WebUiStringKey.PodSite).ifEmpty { null }
+        set(value) = preferences.put(WebUiStringKey.PodSite, value.orEmpty())
+
+    var vibrating: Set<String>
+        get() = preferences.get(WebUiStringKey.Vibrating).split(',').filter { it.isNotEmpty() }.toSet()
+        set(value) = preferences.put(WebUiStringKey.Vibrating, value.joinToString(","))
+
+    var askedDoses: List<WebUiRules.Asked>
+        get() = WebUiRules.readAsked(preferences.get(WebUiStringKey.AskedDoses))
+        set(value) = preferences.put(WebUiStringKey.AskedDoses, WebUiRules.writeAsked(value))
+
+    var panelGraph: Boolean
+        get() = preferences.get(WebUiBooleanKey.PanelGraph)
+        set(value) = preferences.put(WebUiBooleanKey.PanelGraph, value)
+
+    var panelNumber: Boolean
+        get() = preferences.get(WebUiBooleanKey.PanelNumber)
+        set(value) = preferences.put(WebUiBooleanKey.PanelNumber, value)
+
+    var panelOnLockScreen: Boolean
+        get() = preferences.get(WebUiBooleanKey.PanelOnLockScreen)
+        set(value) = preferences.put(WebUiBooleanKey.PanelOnLockScreen, value)
+}

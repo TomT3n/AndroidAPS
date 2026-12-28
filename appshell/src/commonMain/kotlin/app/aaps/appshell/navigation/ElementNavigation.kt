@@ -264,9 +264,6 @@ fun ElementNavigator.handleQuickLaunchAction(action: QuickLaunchAction) {
  */
 fun ElementNavigator.handleNotificationAction(notificationId: NotificationId) {
     when (notificationId) {
-        NotificationId.IDENTIFICATION_NOT_SET  ->
-            navController.navigate(AppRoute.PreferenceScreen.createRoute("data_choice_setting", StringKey.MaintenanceIdentification.key))
-
         NotificationId.MASTER_PASSWORD_NOT_SET ->
             navController.navigate(AppRoute.PreferenceScreen.createRoute("protection", StringKey.ProtectionMasterPassword.key))
 
