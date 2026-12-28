@@ -29,6 +29,7 @@ import app.aaps.core.data.model.ActiveSceneState
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.TT
 import app.aaps.core.interfaces.overview.SmbState
+import app.aaps.core.ui.compose.AapsSpacing
 import app.aaps.core.ui.compose.AapsTheme
 import app.aaps.core.ui.compose.LocalConfig
 import app.aaps.core.ui.compose.navigation.NavigationRequest
@@ -145,46 +146,76 @@ fun OverviewScreenStacked(
                     formatDuration = formatDuration
                 )
                 eatReminderBanner()
-                // Right under the version line: the pill, then BG, the first thing looked at
-                OverviewHeader(
-                    layout = layout,
-                    runningMode = runningMode,
-                    runningModeText = runningModeText,
-                    runningModeRemaining = runningModeRemaining,
-                    runningModeSceneManaged = runningModeSceneManaged,
-                    smbState = smbState,
-                    profileName = profileName,
-                    isProfileModified = isProfileModified,
-                    profileProgress = profileProgress,
-                    sceneRunning = sceneRunning,
-                    tempTargetText = tempTargetText,
-                    tempTargetState = tempTargetState,
-                    tempTargetProgress = tempTargetProgress,
-                    tempTargetReason = tempTargetReason,
-                    onOpenScenes = onOpenScenes,
-                    insulinNow = insulinNow,
-                    iobUiState = iobUiState,
-                    cobUiState = cobUiState,
-                    sensitivityUiState = sensitivityUiState,
-                    onNavigate = onNavigate,
-                    onTbrChipClick = onTbrChipClick,
-                    onIobChipClick = onIobChipClick,
-                    commandsAllowed = commandsAllowed,
-                    updateProgress = updateProgressOf(calcProgress),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 2.dp, bottom = 8.dp),
-                    horizontalPadding = 8.dp,
-                    compactTopBar = compactTopBar,
-                    bg = {
-                        BgInfoSection(
-                            bgInfo = bgInfoState.bgInfo,
-                            timeAgoText = bgInfoState.timeAgoText,
-                            updateProgress = updateProgressOf(calcProgress),
-                            ringArc = bgRingArc(runningMode)
-                        )
-                    }
-                )
+                if (!compact) {
+                    HomeHeader(
+                        bgInfo = bgInfoState.bgInfo,
+                        timeAgoText = bgInfoState.timeAgoText,
+                        runningMode = runningMode,
+                        runningModeText = runningModeText,
+                        runningModeRemaining = runningModeRemaining,
+                        runningModeSceneManaged = runningModeSceneManaged,
+                        profileName = profileName,
+                        isProfileModified = isProfileModified,
+                        profileProgress = profileProgress,
+                        sceneRunning = sceneRunning,
+                        tempTargetText = tempTargetText,
+                        tempTargetState = tempTargetState,
+                        tempTargetProgress = tempTargetProgress,
+                        tempTargetReason = tempTargetReason,
+                        onOpenScenes = onOpenScenes,
+                        insulinNow = insulinNow,
+                        iobUiState = iobUiState,
+                        cobUiState = cobUiState,
+                        sensitivityUiState = sensitivityUiState,
+                        onNavigate = onNavigate,
+                        onTbrClick = onTbrChipClick,
+                        onIobClick = onIobChipClick,
+                        commandsAllowed = commandsAllowed,
+                        compactTopBar = compactTopBar,
+                        modifier = Modifier.padding(horizontal = AapsSpacing.extraLarge, vertical = AapsSpacing.medium)
+                    )
+                } else {
+                    // Right under the version line: the pill, then BG, the first thing looked at
+                    OverviewHeader(
+                        layout = layout,
+                        runningMode = runningMode,
+                        runningModeText = runningModeText,
+                        runningModeRemaining = runningModeRemaining,
+                        runningModeSceneManaged = runningModeSceneManaged,
+                        smbState = smbState,
+                        profileName = profileName,
+                        isProfileModified = isProfileModified,
+                        profileProgress = profileProgress,
+                        sceneRunning = sceneRunning,
+                        tempTargetText = tempTargetText,
+                        tempTargetState = tempTargetState,
+                        tempTargetProgress = tempTargetProgress,
+                        tempTargetReason = tempTargetReason,
+                        onOpenScenes = onOpenScenes,
+                        insulinNow = insulinNow,
+                        iobUiState = iobUiState,
+                        cobUiState = cobUiState,
+                        sensitivityUiState = sensitivityUiState,
+                        onNavigate = onNavigate,
+                        onTbrChipClick = onTbrChipClick,
+                        onIobChipClick = onIobChipClick,
+                        commandsAllowed = commandsAllowed,
+                        updateProgress = updateProgressOf(calcProgress),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 2.dp, bottom = 8.dp),
+                        horizontalPadding = 8.dp,
+                        compactTopBar = compactTopBar,
+                        bg = {
+                            BgInfoSection(
+                                bgInfo = bgInfoState.bgInfo,
+                                timeAgoText = bgInfoState.timeAgoText,
+                                updateProgress = updateProgressOf(calcProgress),
+                                ringArc = bgRingArc(runningMode)
+                            )
+                        }
+                    )
+                }
 
                 // On a client, the client status card comes before the status lights
                 if (config.AAPSCLIENT) {
