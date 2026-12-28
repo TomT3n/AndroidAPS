@@ -5,8 +5,10 @@ import android.content.Context
 import android.graphics.Color
 import android.view.HapticFeedbackConstants
 import android.view.ViewGroup
+import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -14,14 +16,21 @@ import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,14 +39,19 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import app.aaps.R
+import app.aaps.core.ui.compose.AapsSpacing
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonPrimitive
@@ -45,6 +59,10 @@ import java.io.ByteArrayInputStream
 
 private const val HOST = "home.invalid"
 private const val START = "https://$HOST/index.html"
+
+/** Lower than this, in the pixels of the page, there is no room for anything. */
+private const val MIN_HEIGHT = 200
+private const val LATE_MS = 10_000L
 
 /**
  * The home page: the files in `assets/ui`, shown in a web view.
@@ -64,19 +82,35 @@ class WebUiPage(private val context: Context, private val scope: CoroutineScope,
         private set
     var deep by mutableStateOf(false)
         private set
+
+    /** The page has drawn itself, and there was room for it. */
+    var drawn by mutableStateOf(false)
+        private set
+
+    /** The last error of the page, for the message when it does not come up. */
+    var problem by mutableStateOf("")
+        private set
     private var made: WebView? = null
 
     val view: WebView
         get() = made ?: WebView(context).also { page ->
             made = page
+            // A web view that wraps its content tells the page that the window is 0 high, and then nothing of it can be seen
+            page.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             setUp(page)
+            page.webChromeClient = object : WebChromeClient() {
+                override fun onConsoleMessage(message: ConsoleMessage): Boolean {
+                    if (message.messageLevel() == ConsoleMessage.MessageLevel.ERROR) problem = "${message.message()} (${message.sourceId().substringAfterLast('/')}:${message.lineNumber()})"
+                    return true
+                }
+            }
             page.webViewClient = LocalPageClient(onGone = ::startAgain)
-            page.addJavascriptInterface(Bridge(scope = scope, controller = controller, host = host, page = page, onReady = { ready = true }, onDeep = { deep = it }), "AAPS")
+            page.addJavascriptInterface(Bridge(scope = scope, controller = controller, host = host, page = page, onReady = { ready = true }, onDeep = { deep = it }, onDrawn = { height -> if (height >= MIN_HEIGHT) drawn = true else problem = "height $height" }), "AAPS")
             page.loadUrl(START)
         }
 
     /** The system can end the process of the web view to free memory. The page is then made again. */
-    private fun startAgain() {
+    fun startAgain() {
         close()
         generation++
     }
@@ -84,6 +118,8 @@ class WebUiPage(private val context: Context, private val scope: CoroutineScope,
     fun close() {
         ready = false
         deep = false
+        drawn = false
+        problem = ""
         made?.let { page ->
             (page.parent as? ViewGroup)?.removeView(page)
             page.removeJavascriptInterface("AAPS")
@@ -96,7 +132,26 @@ class WebUiPage(private val context: Context, private val scope: CoroutineScope,
 @Composable
 fun WebUi(page: WebUiPage, controller: WebUiController, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding()) {
-        key(page.generation) { Page(page, controller) }
+        key(page.generation) {
+            Page(page, controller)
+            if (!page.drawn) Waiting(page)
+        }
+    }
+}
+
+/** What the user sees until the page is there. Never an empty screen: after some seconds it says what is wrong. */
+@Composable
+private fun BoxScope.Waiting(page: WebUiPage) {
+    var late by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(LATE_MS)
+        late = true
+    }
+    if (!late) CircularProgressIndicator(Modifier.align(Alignment.Center))
+    else Column(Modifier.align(Alignment.Center).padding(AapsSpacing.xxLarge), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(AapsSpacing.large)) {
+        Text(stringResource(R.string.home_page_missing), color = MaterialTheme.colorScheme.onBackground)
+        if (page.problem.isNotEmpty()) Text(page.problem, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        Button(onClick = page::startAgain) { Text(stringResource(R.string.home_page_again)) }
     }
 }
 
@@ -161,7 +216,8 @@ private class Bridge(
     private val host: WebUiController.Host,
     private val page: WebView,
     private val onReady: () -> Unit,
-    private val onDeep: (Boolean) -> Unit
+    private val onDeep: (Boolean) -> Unit,
+    private val onDrawn: (Int) -> Unit
 ) {
 
     @JavascriptInterface
@@ -172,6 +228,11 @@ private class Bridge(
     @JavascriptInterface
     fun dyp(deep: Boolean) {
         page.post { onDeep(deep) }
+    }
+
+    @JavascriptInterface
+    fun tegnet(height: Int) {
+        page.post { onDrawn(height) }
     }
 
     @JavascriptInterface

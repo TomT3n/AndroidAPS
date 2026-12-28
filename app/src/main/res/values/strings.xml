@@ -15,4 +15,6 @@
     <string name="home_confirm_identity">Bekreft at det er deg</string>
     <string name="home_panel_graph">Blodsukker de siste tre timene</string>
 
+    <string name="home_page_missing">The home page did not come up.</string>
+    <string name="home_page_again">Try again</string>
 </resources>
