@@ -35,6 +35,12 @@ enum class WebUiBooleanKey(override val key: String, override val defaultValue: 
     /** A glucose under the target makes the dose for a meal smaller, as "reverse correction" of the Omnipod controller. */
     ReverseCorrection("home_reverse_correction", false),
 
+    /** The app deactivates a pod with a fault, which ends its alarm tone: see [PodGuard]. */
+    StopPodTone("home_stop_pod_tone", false),
+
+    /** The app stops a working pod just before it would start its alarm. */
+    StopPodBeforeAlarm("home_stop_pod_before_alarm", false),
+
     /** The limits of the Omnipod 5 controller were taken over once. After that the user's own values count. */
     ControllerLimitsTaken("home_controller_limits_taken", false, exportable = false)
 }

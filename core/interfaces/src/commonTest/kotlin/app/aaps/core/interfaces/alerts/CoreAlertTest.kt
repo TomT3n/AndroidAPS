@@ -18,6 +18,7 @@ class CoreAlertTest {
                 "aaps.command_failed", "aaps.insulin_change_failed", "aaps.eat_reminder", "aaps.automation_alarm",
                 "aaps.profile_update_failed", "aaps.basal_far_from_profile", "aaps.bolus_failed", "aaps.bolus_cancelled",
                 "aaps.carbs_not_saved", "aaps.pump_unreachable", "aaps.pump_driver_not_responding", "aaps.zero_delivery_not_set",
+                "aaps.pod_stopped_by_app",
                 "aaps.carbs_required", "aaps.pump_driver_alarm"
             ),
             CoreAlert.entries.map { it.id }
@@ -60,7 +61,7 @@ class CoreAlertTest {
     @Test
     fun onlyTheSafetyKindsAreProtected() {
         assertEquals(
-            setOf(CoreAlert.INSULIN_CHANGE_FAILED, CoreAlert.BOLUS_FAILED, CoreAlert.ZERO_DELIVERY_NOT_SET, CoreAlert.PUMP_DRIVER_ALARM),
+            setOf(CoreAlert.INSULIN_CHANGE_FAILED, CoreAlert.BOLUS_FAILED, CoreAlert.ZERO_DELIVERY_NOT_SET, CoreAlert.POD_STOPPED_BY_APP, CoreAlert.PUMP_DRIVER_ALARM),
             CoreAlert.entries.filter { it.isProtected }.toSet()
         )
     }

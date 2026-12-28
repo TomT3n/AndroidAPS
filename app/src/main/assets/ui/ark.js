@@ -11,6 +11,7 @@ if(k==='post'){if(await gjor('del',{i:a},'Slettet'))close();else redo();return}
 if(k==='behov'){if(await gjor('behov',{p:behov,t:behov===100?0:behovT*60},'Insulinbehovet er '+behov+' %'))close();else redo();return}
 if(k==='altstille'){if(await gjor('altstille',{t:altT,d:a},LYDER[a]+' av '+(altT<0?'til du slår dem på':'i '+altT+' t')))close();else redo();return}
 if(k==='midl'){if(await gjor('basal',{r:MB.r,t:MB.t},MB.r?`Basalen er ${f(MB.r,2)} E/t`:'Basalen er stanset'))close();else redo();return}
+if(k==='podfor'){if(await gjor('podvakt',{k:'for',v:true},'Podden stoppes før alarmen'))open('podalarm',1);else redo();return}
 if(k==='varsel')return X.lagrevarsel();
 if(k==='test'){if(await gjor('slettdata',{},'Testdataene er slettet'))close();else redo();return}
 if(k==='forslag'){if(await gjor('godta',{},'Forslaget er sendt til podden'))close();else redo();return}

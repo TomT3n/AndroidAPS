@@ -63,6 +63,9 @@ enum class CoreAlert(
     /** The running mode stops the insulin, but its zero temp basal is not on the pump: the pump may still give basal. */
     ZERO_DELIVERY_NOT_SET("zero_delivery_not_set", InterfacesStrings.alert_kind_zero_delivery_not_set, isProtected = true, AlertSeverity.CRITICAL, AlertGroup.PUMP_CRITICAL),
 
+    /** The app deactivated the pod because of its alarm, or just before it. No insulin is given until the next pod. */
+    POD_STOPPED_BY_APP("pod_stopped_by_app", InterfacesStrings.alert_kind_pod_stopped_by_app, isProtected = true, AlertSeverity.CRITICAL, AlertGroup.PUMP_CRITICAL),
+
     /** The loop predicts a low that less insulin cannot prevent: the user has to eat. */
     CARBS_REQUIRED("carbs_required", InterfacesStrings.alert_kind_carbs_required, isProtected = false, AlertSeverity.WARNING),
 

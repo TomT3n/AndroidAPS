@@ -65,7 +65,7 @@ class WebUiControllerTest : TestBase() {
         state = mock(), executor = executor, bolusWizard = { mock() }, persistenceLayer = persistence, iobCobCalculator = mock(), profileFunction = profiles, profileRepository = mock(), profileUtil = mock(),
         loop = mock(), commandQueue = queue, bolusProgressData = progress, activePlugin = mock(), notificationManager = mock(), alerts = mock(), alertSettings = mock(),
         sources = mock(), foodTable = mock(), insulinManager = mock(), importExportPrefs = mock(), iconSwitcher = mock(), homePrefs = prefs, tddCalculator = mock(), uel = mock(),
-        panel = mock(), preferences = mock(), rxBus = mock(), dateUtil = dateUtil, aapsLogger = aapsLogger, appScope = CoroutineScope(Dispatchers.Default), podControls = pods
+        panel = mock(), podGuard = mock(), preferences = mock(), rxBus = mock(), dateUtil = dateUtil, aapsLogger = aapsLogger, appScope = CoroutineScope(Dispatchers.Default), podControls = pods
     )
 
     private fun call(method: String, arguments: String): JsonObject = runBlocking { Json.parseToJsonElement(sut.call(method, arguments, host)).jsonObject }
@@ -196,6 +196,18 @@ class WebUiControllerTest : TestBase() {
         assertThat(call("basal", """{"r":0,"t":60}""").isOk()).isTrue()
         verify(executor).prepareBatch(eq(listOf(BatchAction.TempBasal(0.0, false, 60))), anyOrNull())
         Unit
+    }
+
+    @Test
+    fun `a pod that is stopped before its alarm does not give its last units`() = runBlocking {
+        val pod: PodControl = mock()
+        whenever(pod.info()).thenReturn(PodInfo(true, NOW, 3.0, NOW, null, false, PodStep.COMPLETE, null, true, true, false))
+        whenever(prefs.stopBeforeAlarm).thenReturn(true)
+        sut = controller(setOf(pod))
+        prepared(2.5)
+
+        assertThat(call("prepare", dose(units = 2.55)).isOk()).isFalse()
+        assertThat(call("prepare", dose(units = 2.5)).isOk()).isTrue()
     }
 
     @Test

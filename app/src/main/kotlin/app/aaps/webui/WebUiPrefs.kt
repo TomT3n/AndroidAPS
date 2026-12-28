@@ -60,6 +60,14 @@ class WebUiPrefs(private val preferences: Preferences) {
         get() = WebUiRules.readAsked(preferences.get(WebUiStringKey.AskedDoses))
         set(value) = preferences.put(WebUiStringKey.AskedDoses, WebUiRules.writeAsked(value))
 
+    var stopTone: Boolean
+        get() = preferences.get(WebUiBooleanKey.StopPodTone)
+        set(value) = preferences.put(WebUiBooleanKey.StopPodTone, value)
+
+    var stopBeforeAlarm: Boolean
+        get() = preferences.get(WebUiBooleanKey.StopPodBeforeAlarm)
+        set(value) = preferences.put(WebUiBooleanKey.StopPodBeforeAlarm, value)
+
     var panelGraph: Boolean
         get() = preferences.get(WebUiBooleanKey.PanelGraph)
         set(value) = preferences.put(WebUiBooleanKey.PanelGraph, value)

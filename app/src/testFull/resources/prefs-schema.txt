@@ -160,6 +160,8 @@ home_panel_simple|WebUiBooleanKey|true
 home_pen_step|WebUiDoubleKey|true
 home_pod_site|WebUiStringKey|false
 home_reverse_correction|WebUiBooleanKey|true
+home_stop_pod_before_alarm|WebUiBooleanKey|true
+home_stop_pod_tone|WebUiBooleanKey|true
 home_vibrating_alerts|WebUiStringKey|false
 insulin_button_increment_1|DoubleKey|true
 insulin_button_increment_2|DoubleKey|true

@@ -1,5 +1,6 @@
 package app.aaps.persistentNotification
 
+import app.aaps.webui.PodGuard
 import app.aaps.webui.WebUiPrefs
 import app.aaps.webui.WebUiRules
 import app.aaps.webui.WebUiText
@@ -111,6 +112,7 @@ class PersistentNotificationPlugin(
     private val trendCalculator: TrendCalculator,
     private val preferences: Preferences,
     homePrefs: WebUiPrefs,
+    private val podGuard: PodGuard,
     notificationManager: NotificationManager
 ) : PluginBase(
     PluginDescription()
@@ -148,6 +150,7 @@ class PersistentNotificationPlugin(
         rxBus.toFlow(EventInitializationChanged::class)
             .collectResilient(newScope, aapsLogger, LTag.CORE, start = CoroutineStart.UNDISPATCHED) { triggerNotificationUpdate() }
         clock.start()
+        podGuard.start()
         frequentUpdates(newScope)
             .collectResilient(newScope, aapsLogger, LTag.CORE) { triggerNotificationUpdate() }
         /// Android Auto - debounced to prevent rapid pop-ups
@@ -194,6 +197,7 @@ class PersistentNotificationPlugin(
 
     override suspend fun onStop() {
         clock.stop()
+        podGuard.stop()
         scope?.cancel()
         scope = null
         deferredStart.cancel()

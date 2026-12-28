@@ -136,6 +136,7 @@ class WebUiController(
     private val tddCalculator: TddCalculator,
     private val uel: UserEntryLogger,
     private val panel: PersistentNotificationPlugin,
+    private val podGuard: PodGuard,
     private val preferences: Preferences,
     private val rxBus: RxBus,
     private val dateUtil: DateUtil,
@@ -230,6 +231,13 @@ class WebUiController(
         "share"    -> share(a)
         "lyd"      -> { alertSettings.setQuickChoice(a.text("v")); ok() }
         "altstille" -> silenceEverything(a.int("t"), a.text("d"))
+        "podvakt"  -> {
+            val on = a.getValue("v").jsonPrimitive.boolean
+            if (a.text("k") == "for") homePrefs.stopBeforeAlarm = on else homePrefs.stopTone = on
+            podGuard.checkSoon()
+            ok()
+        }
+
         "pip"      -> PodBeep.entries.firstOrNull { it.name == a.text("k") }?.let { pod?.setBeep(it, a.getValue("v").jsonPrimitive.boolean); ok() } ?: no("Ukjent lyd.")
         "revers"   -> { homePrefs.reverseCorrection = a.getValue("v").jsonPrimitive.boolean; ok() }
         "varsel"   -> saveAlert(a)
@@ -288,6 +296,9 @@ class WebUiController(
         val insulin = WebUiRules.round2(a.getValue("e").jsonPrimitive.double)
         val now = dateUtil.now()
         if (usesOldReading(a, now)) return no(OLD_READING)
+        // The pod is stopped with a little left in it, so a dose must not take that
+        val left = pod?.info()?.reservoir?.takeIf { byPod && homePrefs.stopBeforeAlarm }?.let { WebUiRules.round2(it - WebUiRules.POD_LAST_UNITS) }
+        if (left != null && insulin > left) return no("Podden kan gi høyst ${WebUiText.number(maxOf(0.0, left), 2)} E før den stoppes. Bytt pod eller velg sprøyte.")
         val eatIn = a.int("spis")
         val carbs = a.int("g")
         val later = a.int("sen")

@@ -55,7 +55,7 @@ class AlertGroupTest {
     @Test
     fun theAppsAlertsAboutThePumpAreInThePumpGroups() {
         assertEquals(
-            setOf(CoreAlert.INSULIN_CHANGE_FAILED, CoreAlert.BOLUS_FAILED, CoreAlert.ZERO_DELIVERY_NOT_SET, CoreAlert.PUMP_DRIVER_ALARM),
+            setOf(CoreAlert.INSULIN_CHANGE_FAILED, CoreAlert.BOLUS_FAILED, CoreAlert.ZERO_DELIVERY_NOT_SET, CoreAlert.POD_STOPPED_BY_APP, CoreAlert.PUMP_DRIVER_ALARM),
             CoreAlert.entries.filter { it.group == AlertGroup.PUMP_CRITICAL }.toSet()
         )
         assertEquals(

@@ -69,6 +69,34 @@ object WebUiRules {
         else                                           -> null
     }
 
+    /** The pod gives no more insulin after this time. */
+    const val POD_END_MS = 80 * 3_600_000L
+
+    /** What stays in the pod, and how long before its end it is stopped, when the user wants no alarm tone. */
+    const val POD_LAST_UNITS = 0.5
+    private const val POD_END_MARGIN_MS = 10 * MINUTE_MS
+    const val POD_CHECK_MS = 10 * MINUTE_MS
+
+    /** A working pod is so near its end that it would soon start its alarm. */
+    fun podEndsNow(reservoir: Double?, activatedAt: Long?, now: Long): Boolean =
+        reservoir != null && reservoir <= POD_LAST_UNITS + POD_STEP / 2 || activatedAt != null && now >= activatedAt + POD_END_MS - POD_END_MARGIN_MS
+
+    /** How long to wait until the pod is asked again: the nearer its end, the shorter. [reservoir] is null over 50 U. */
+    fun podCheckMs(reservoir: Double?, activatedAt: Long?, now: Long): Long {
+        val byInsulin = when {
+            reservoir == null || reservoir > 10 -> POD_CHECK_MS
+            reservoir > 5                       -> 5 * MINUTE_MS
+            reservoir > 1                       -> 2 * MINUTE_MS
+            else                                -> MINUTE_MS
+        }
+        val left = activatedAt?.let { it + POD_END_MS - now } ?: return byInsulin
+        val byTime = if (left <= 20 * MINUTE_MS) MINUTE_MS else minOf(POD_CHECK_MS, left - 20 * MINUTE_MS)
+        return maxOf(MINUTE_MS, minOf(byInsulin, byTime))
+    }
+
+    /** The wait after [failures] tries with no answer: short at first, then up to 10 minutes. */
+    fun podRetryMs(failures: Int): Long = if (failures <= 0) 0L else minOf(POD_CHECK_MS, 15_000L shl minOf(failures - 1, 6))
+
     fun round1(value: Double): Double = round(value * 10) / 10
     fun round2(value: Double): Double = round(value * 100) / 100
 

@@ -166,6 +166,7 @@ class WebUiState(
             put("snd", alertSettings.quickChoice(now))
             put("altstille", alertSettings.phoneSilentUntil(now))
             put("podstille", alertSettings.podSilentUntil(now))
+            putJsonObject("podvakt") { put("tone", homePrefs.stopTone); put("for", homePrefs.stopBeforeAlarm) }
             putJsonObject("pip") { pod?.takeIf { it.inUse() }?.beeps()?.forEach { (beep, on) -> put(beep.name, on) } }
             put("rev", homePrefs.reverseCorrection)
             putJsonArray("al") { alertSettings.rows().forEach { row -> addJsonObject { row.write(this) } } }
