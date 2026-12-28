@@ -92,7 +92,6 @@ import app.aaps.core.interfaces.stats.DexcomTirCalculator
 import app.aaps.core.interfaces.stats.TddCalculator
 import app.aaps.core.interfaces.stats.TirCalculator
 import app.aaps.core.interfaces.storage.Storage
-import app.aaps.core.interfaces.sync.DataSyncSelectorXdrip
 import app.aaps.core.interfaces.sync.NsClient
 import app.aaps.core.interfaces.sync.XDripBroadcast
 import app.aaps.core.interfaces.ui.IconsProvider
@@ -151,7 +150,6 @@ import app.aaps.plugins.source.DexcomPlugin
 import app.aaps.plugins.source.NSClientSourcePlugin
 import app.aaps.plugins.source.XdripSourcePlugin
 import app.aaps.plugins.source.di.SourceMetroGraph
-import app.aaps.plugins.sync.di.OpenHumansMetroBridge
 import app.aaps.plugins.sync.nsclientV3.NSClientV3Plugin
 import app.aaps.plugins.sync.nsclientV3.NsIncomingDataProcessor
 import app.aaps.plugins.sync.nsclientV3.ReceiverDelegate
@@ -160,14 +158,11 @@ import app.aaps.plugins.sync.nsclientV3.clientcontrol.ClientControlPublisher
 import app.aaps.plugins.sync.nsclientV3.clientcontrol.ClientPairingRepository
 import app.aaps.plugins.sync.nsclientV3.clientcontrol.PairingOfferFetcher
 import app.aaps.plugins.sync.nsclientV3.clientcontrol.PairingOfferPublisher
-import app.aaps.plugins.sync.smsCommunicator.SmsCommunicatorPlugin
-import app.aaps.plugins.sync.smsCommunicator.compose.SmsCommunicatorRepository
+import app.aaps.plugins.sync.wear.WearPlugin
 import app.aaps.plugins.sync.tidepool.auth.AuthFlowOut
 import app.aaps.plugins.sync.tidepool.comm.TidepoolUploader
 import app.aaps.plugins.sync.tidepool.compose.TidepoolRepository
 import app.aaps.plugins.sync.tidepool.utils.RateLimit
-import app.aaps.plugins.sync.wear.WearPlugin
-import app.aaps.plugins.sync.xdrip.compose.XdripMvvmRepository
 import app.aaps.ui.search.BuiltInSearchables
 import app.aaps.workflow.WorkflowChainData
 import dev.zacsweers.metro.AppScope
@@ -398,7 +393,6 @@ interface AppRootGraph : MetroViewModelMultibindings {
 
     /** The start sequence every platform runs, from `:appshell`. */
     val appStartSequence: AppStartSequence
-    val dataSyncSelectorXdrip: DataSyncSelectorXdrip
     val activeSceneSync: ActiveSceneSync
 
     /**
@@ -418,15 +412,7 @@ interface AppRootGraph : MetroViewModelMultibindings {
     val profileUtil: ProfileUtil
     val hardLimits: HardLimits
     val nsIncomingDataProcessor: NsIncomingDataProcessor
-    val openHumansMetroBridge: OpenHumansMetroBridge
-    val xdripMvvmRepository: XdripMvvmRepository
     val wearPlugin: WearPlugin
-    val rateLimit: RateLimit
-    val tidepoolRepository: TidepoolRepository
-    val tidepoolUploader: TidepoolUploader
-    val authFlowOut: AuthFlowOut
-    val smsCommunicatorRepository: SmsCommunicatorRepository
-    val smsCommunicatorPlugin: SmsCommunicatorPlugin
     val pairingOfferPublisher: PairingOfferPublisher
     val pairingOfferFetcher: PairingOfferFetcher
     val clientPairingRepository: ClientPairingRepository
@@ -434,6 +420,10 @@ interface AppRootGraph : MetroViewModelMultibindings {
     val authorizedClientsRepository: AuthorizedClientsRepository
     val receiverDelegate: ReceiverDelegate
     val nsClientV3Plugin: NSClientV3Plugin
+    val rateLimit: RateLimit
+    val tidepoolRepository: TidepoolRepository
+    val tidepoolUploader: TidepoolUploader
+    val authFlowOut: AuthFlowOut
     val workManager: WorkManager
     val clientControlActionDispatcher: ClientControlActionDispatcher
     val nsClient: NsClient

@@ -98,8 +98,8 @@ android {
             dimension = "standard"
             resValue("string", "app_name", "AAPS")
             versionName = Versions.appVersion
-            manifestPlaceholders["appIcon"] = "@mipmap/ic_launcher"
-            manifestPlaceholders["appIconRound"] = "@mipmap/ic_launcher_round"
+            manifestPlaceholders["appIcon"] = "@mipmap/ic_app_night"
+            manifestPlaceholders["appIconRound"] = "@mipmap/ic_app_night"
         }
         create("pumpcontrol") {
             applicationId = "info.nightscout.aapspumpcontrol"
@@ -235,6 +235,7 @@ dependencies {
         "pumpcontrolImplementation"(it)
     }
 
+    implementation(libs.androidx.browser)
     implementation(libs.androidx.core)
     implementation(libs.androidx.lifecycle.process)
 

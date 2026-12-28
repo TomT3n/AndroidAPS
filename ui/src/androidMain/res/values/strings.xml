@@ -519,5 +519,18 @@
     <string name="overview_second_sensor_switch" comment="Button: the loop uses the pre-soak sensor from now on">Switch</string>
     <string name="overview_second_sensor_switch_action" comment="Name of the action, shown while a client phone waits for the master, and in: Switch to the pre-soak sensor couldn't be done.">Switch to the pre-soak sensor</string>
     <string name="overview_second_sensor_switch_ok">The loop now uses the pre-soak sensor.</string>
+    <string name="home_details">Details</string>
+    <string name="home_refresh_failed">Could not reach the pump</string>
+    <string name="home_more_actions">More actions</string>
+    <string name="home_tab_home">Home</string>
+    <string name="home_tab_log">Log</string>
+    <string name="home_tab_dose" comment="The large button of the home screen. It opens the bolus calculator. Very short">Dose</string>
+    <string name="home_tab_food">Food</string>
+    <string name="home_tab_more">More</string>
+    <string name="home_bg_source">Glucose source</string>
+    <string name="home_appearance">Appearance</string>
+    <string name="home_icon_night_curve">App icon: curve</string>
+    <string name="home_icon_drop">App icon: drop</string>
+    <string name="home_icon_wave">App icon: wave</string>
 
 </resources>

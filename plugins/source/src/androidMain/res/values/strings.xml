@@ -39,6 +39,23 @@
     <string name="pref_title_instara_history_request">Instara historical data request</string>
     <string name="pref_summary_instara_history_request">Request possible missing historical data in background</string>
 
+    <!-- Dexcom Share -->
+    <string name="dexcom_share">Dexcom Share</string>
+    <string name="description_source_dexcom_share">Read glucose values from your own Dexcom account over the internet. The Dexcom app keeps the sensor.</string>
+    <string name="dexcom_share_help">Turn on Share in the Dexcom app and invite one follower or more. Then sign in here with your own Dexcom account.</string>
+    <string name="dexcom_share_user">User name, email or phone number</string>
+    <string name="dexcom_share_password">Password</string>
+    <string name="dexcom_share_outside_us">Outside the US</string>
+    <string name="dexcom_share_us">US</string>
+    <string name="dexcom_share_sign_in">Sign in</string>
+    <string name="dexcom_share_sign_out">Sign out</string>
+    <string name="dexcom_share_working">Signing in</string>
+    <string name="dexcom_share_saved">Account saved. Turn on Dexcom Share as the glucose source to use it.</string>
+    <string name="dexcom_share_connected">Connected</string>
+    <string name="dexcom_share_no_answer">The Dexcom server does not answer</string>
+    <string name="dexcom_share_refused">Dexcom refused the sign-in. Check the user name, the password and the region. Too many tries can lock your Dexcom account.</string>
+    <string name="dexcom_share_not_stored">This phone could not store the password in a safe way. Try again.</string>
+
     <!-- Notification Reader -->
     <string name="notification_reader">Notification Reader</string>
     <string name="description_source_notification_reader">Read glucose values from notifications posted by official CGM apps (Dexcom, Medtronic, Eversense, etc.).</string>

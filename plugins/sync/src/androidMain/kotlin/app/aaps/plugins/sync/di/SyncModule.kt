@@ -11,7 +11,7 @@ import dev.zacsweers.metro.SingleIn
 /**
  * This module's own wiring.
  *
- * `SmsCommunicatorPlugin`, `NSClientV3Plugin` and `ClientControlRoundTrip` carry their own
+ * `NSClientV3Plugin` and `ClientControlRoundTrip` carry their own
  * contributions, so Metro binds those interfaces directly and `:app` reads them back off the graph.
  * Only what cannot be contributed from the class itself is left here.
  */

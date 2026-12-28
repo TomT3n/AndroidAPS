@@ -1,0 +1,83 @@
+package app.aaps.core.ui.compose
+
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.ui.graphics.Color
+
+/** Cool grey surfaces, near-black text and one blue. White cards lie on the grey. */
+internal val CalmLightColors = lightColorScheme(
+    primary = Color(0xFF0B5FB8),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFDCE9F8),
+    onPrimaryContainer = Color(0xFF07305C),
+    secondary = Color(0xFF4C5C6B),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFDFE6ED),
+    onSecondaryContainer = Color(0xFF17222D),
+    tertiary = Color(0xFF3D6470),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFD5E8EE),
+    onTertiaryContainer = Color(0xFF0F2A32),
+    error = Color(0xFFB3261E),
+    onError = Color(0xFFFFFFFF),
+    errorContainer = Color(0xFFFBE3E0),
+    onErrorContainer = Color(0xFF7A1610),
+    background = Color(0xFFF4F6F8),
+    onBackground = Color(0xFF101820),
+    surface = Color(0xFFF4F6F8),
+    onSurface = Color(0xFF101820),
+    surfaceVariant = Color(0xFFE3E8ED),
+    onSurfaceVariant = Color(0xFF56616D),
+    surfaceTint = Color(0xFF0B5FB8),
+    inverseSurface = Color(0xFF101820),
+    inverseOnSurface = Color(0xFFFFFFFF),
+    inversePrimary = Color(0xFF8ABDF2),
+    outline = Color(0xFF76828E),
+    outlineVariant = Color(0xFFDDE3E9),
+    surfaceBright = Color(0xFFFFFFFF),
+    surfaceDim = Color(0xFFDCE1E6),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFFAFBFC),
+    surfaceContainer = Color(0xFFEEF1F4),
+    surfaceContainerHigh = Color(0xFFE8ECF0),
+    surfaceContainerHighest = Color(0xFFE1E6EB)
+)
+
+/** The same look at night. The cards are a little lighter than the ground, so `surfaceContainerLowest` is not the darkest here. */
+internal val CalmDarkColors = darkColorScheme(
+    primary = Color(0xFF8ABDF2),
+    onPrimary = Color(0xFF05294F),
+    primaryContainer = Color(0xFF17406B),
+    onPrimaryContainer = Color(0xFFDCE9F8),
+    secondary = Color(0xFFB5C2CF),
+    onSecondary = Color(0xFF1F2B36),
+    secondaryContainer = Color(0xFF2E3A46),
+    onSecondaryContainer = Color(0xFFE1E8EF),
+    tertiary = Color(0xFFA5CCD8),
+    onTertiary = Color(0xFF0B343F),
+    tertiaryContainer = Color(0xFF264B56),
+    onTertiaryContainer = Color(0xFFD5E8EE),
+    error = Color(0xFFF2A49C),
+    onError = Color(0xFF5C100B),
+    errorContainer = Color(0xFF5A1F1A),
+    onErrorContainer = Color(0xFFFBDAD6),
+    background = Color(0xFF0D1115),
+    onBackground = Color(0xFFEEF2F5),
+    surface = Color(0xFF0D1115),
+    onSurface = Color(0xFFEEF2F5),
+    surfaceVariant = Color(0xFF2A323A),
+    onSurfaceVariant = Color(0xFFA3AFBB),
+    surfaceTint = Color(0xFF8ABDF2),
+    inverseSurface = Color(0xFFEEF2F5),
+    inverseOnSurface = Color(0xFF101820),
+    inversePrimary = Color(0xFF0B5FB8),
+    outline = Color(0xFF7D8995),
+    outlineVariant = Color(0xFF29313A),
+    surfaceBright = Color(0xFF323B44),
+    surfaceDim = Color(0xFF0D1115),
+    surfaceContainerLowest = Color(0xFF171D23),
+    surfaceContainerLow = Color(0xFF171D23),
+    surfaceContainer = Color(0xFF1B2229),
+    surfaceContainerHigh = Color(0xFF222A32),
+    surfaceContainerHighest = Color(0xFF2A333C)
+)

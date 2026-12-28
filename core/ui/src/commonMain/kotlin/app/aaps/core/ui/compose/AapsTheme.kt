@@ -5,8 +5,6 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Typography
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
@@ -15,7 +13,6 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.style.LineHeightStyle
 import app.aaps.core.interfaces.configuration.Config
@@ -319,10 +316,8 @@ fun AapsTheme(
     val darkModeValue by preferences.observe(StringKey.GeneralDarkMode).collectAsState()
     val uiMode = UiMode.fromString(darkModeValue)
 
-    val lightColors = lightColorScheme()
-    val darkColors = darkColorScheme(
-        secondaryContainer = Color(0xFF635F6A)
-    )
+    val lightColors = CalmLightColors
+    val darkColors = CalmDarkColors
 
     val isDark = when (uiMode) {
         UiMode.LIGHT  -> false

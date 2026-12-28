@@ -16,8 +16,7 @@ import dev.zacsweers.metro.Provides
 /**
  * Member injectors for the Android entry points in this module.
  *
- * Separate from [OpenHumansMetroGraph], which is still a root graph of its own for the reason written up
- * there. This one contributes straight into the app root, so it needs no mention in `:app` at all.
+ * This one contributes straight into the app root, so it needs no mention in `:app` at all.
  */
 @ContributesTo(AppScope::class)
 @BindingContainer

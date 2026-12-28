@@ -11,7 +11,6 @@ import app.aaps.core.interfaces.rx.events.EventNsClientStatusUpdated
 import app.aaps.core.interfaces.alerts.EatReminder
 import app.aaps.core.interfaces.alerts.EatReminderState
 import app.aaps.core.interfaces.scenes.SceneAutomationApi
-import app.aaps.plugins.sync.tidepool.utils.RateLimit
 import app.aaps.plugins.sync.wear.wearintegration.DataHandlerMobile
 import app.aaps.plugins.sync.wear.wearintegration.DataLayerListenerServiceMobileHelper
 import app.aaps.shared.tests.TestBaseWithProfile
@@ -45,7 +44,6 @@ class WearPluginTest : TestBaseWithProfile() {
     @Mock lateinit var eatReminder: EatReminder
 
     private lateinit var wearPlugin: WearPlugin
-    private lateinit var rateLimit: RateLimit
 
     private val temporaryTargets = MutableSharedFlow<List<TT>>()
     private val runningModes = MutableSharedFlow<List<RM>>()
@@ -54,7 +52,6 @@ class WearPluginTest : TestBaseWithProfile() {
     private val smbState = MutableStateFlow(SmbSwitch.State(isOn = true, sceneName = null))
 
     @BeforeEach fun prepare() {
-        rateLimit = RateLimit(dateUtil)
         whenever(eatReminder.state).thenReturn(eatReminderState)
         whenever(switchSource.observe()).thenReturn(smbState)
         wearPlugin = WearPlugin(aapsLogger, rh, preferences, rxBus, context, dataHandlerMobile, dataLayerListenerServiceMobileHelper, config, BolusProgressData(ch, CoroutineScope(Dispatchers.Unconfined)), persistenceLayer, scenes, eatReminder, switchSource, mock())

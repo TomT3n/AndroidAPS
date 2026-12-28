@@ -1,14 +1,12 @@
 package app.aaps.di.metro
 
 import app.aaps.plugins.constraints.objectives.compose.ObjectivesViewModel
+import app.aaps.plugins.sync.tidepool.compose.TidepoolViewModel
 import app.aaps.plugins.sync.nsclientV3.clientcontrol.compose.AuthorizedClientsViewModel
 import app.aaps.plugins.sync.nsclientV3.clientcontrol.compose.PairWithMasterViewModel
 import app.aaps.plugins.sync.nsclientV3.clientcontrol.compose.ScanMasterQrViewModel
 import app.aaps.plugins.sync.nsclientV3.compose.NSClientViewModel
-import app.aaps.plugins.sync.smsCommunicator.compose.SmsCommunicatorViewModel
-import app.aaps.plugins.sync.tidepool.compose.TidepoolViewModel
 import app.aaps.plugins.sync.wear.compose.WearViewModel
-import app.aaps.plugins.sync.xdrip.compose.XdripViewModel
 import app.aaps.ui.compose.careDialog.CareDialogViewModel
 import app.aaps.ui.compose.fillDialog.FillDialogViewModel
 import app.aaps.ui.compose.scenes.wizard.SceneWizardViewModel
@@ -35,10 +33,8 @@ class ContributedViewModelsTest {
         val registered = testRoot().viewModelProviders.keys
 
         assertThat(registered).containsAtLeast(
-            SmsCommunicatorViewModel::class,
-            TidepoolViewModel::class,
-            XdripViewModel::class,
             NSClientViewModel::class,
+            TidepoolViewModel::class,
             AuthorizedClientsViewModel::class,
             PairWithMasterViewModel::class,
             ScanMasterQrViewModel::class,

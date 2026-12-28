@@ -28,7 +28,6 @@ import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.plugin.OwnDatabasePlugin
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.resources.TextResolver
-import app.aaps.core.interfaces.sync.DataSyncSelectorXdrip
 import app.aaps.core.interfaces.sync.NsClient
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
@@ -75,7 +74,6 @@ class MaintenanceViewModel(
     private val persistenceLayer: PersistenceLayer,
     private val fabricPrivacy: FabricPrivacy,
     private val uel: UserEntryLogger,
-    private val dataSyncSelectorXdrip: DataSyncSelectorXdrip,
     private val pumpSync: PumpSync,
     private val iobCobCalculator: IobCobCalculator,
     private val overviewData: OverviewData,
@@ -251,7 +249,6 @@ class MaintenanceViewModel(
                     (plugin as OwnDatabasePlugin).clearAllTables()
                 }
                 nsClient.dataSyncSelector.resetToNextFullSync()
-                dataSyncSelectorXdrip.resetToNextFullSync()
                 pumpSync.connectNewPump()
                 overviewDataCache.reset()
                 iobCobCalculator.ads.reset()

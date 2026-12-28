@@ -11,7 +11,6 @@ import app.aaps.implementation.receivers.TimeDateOrTZChangeReceiver
 import app.aaps.persistentNotification.DummyService
 import app.aaps.receivers.AutoStartReceiver
 import app.aaps.receivers.DataReceiver
-import app.aaps.receivers.SmsReceiver
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ClassKey
@@ -92,11 +91,6 @@ object AppReceiversBindings {
     @ClassKey(DataReceiver::class)
     fun bindDataReceiver(injector: MembersInjector<DataReceiver>): MembersInjector<*> = injector
 
-    @Provides
-    @FeatureMemberInjectors
-    @IntoMap
-    @ClassKey(SmsReceiver::class)
-    fun bindSmsReceiver(injector: MembersInjector<SmsReceiver>): MembersInjector<*> = injector
 
     @Provides
     @FeatureMemberInjectors

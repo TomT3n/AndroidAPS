@@ -15,6 +15,7 @@ import app.aaps.core.interfaces.di.MetroMemberInjector
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.profile.ProfileFunction
+import app.aaps.plugins.source.DexcomSharePlugin
 import app.aaps.plugins.source.NotificationReaderPlugin
 import dev.zacsweers.metro.Inject
 import kotlinx.coroutines.CancellationException
@@ -28,6 +29,7 @@ class NotificationCollectorService : NotificationListenerService() {
 
     @Inject lateinit var aapsLogger: AAPSLogger
     @Inject lateinit var notificationReaderPlugin: NotificationReaderPlugin
+    @Inject lateinit var dexcomSharePlugin: DexcomSharePlugin
     @Inject lateinit var persistenceLayer: PersistenceLayer
     @Inject lateinit var profileFunction: ProfileFunction
 
@@ -54,7 +56,7 @@ class NotificationCollectorService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val packageName = sbn.packageName
         if (!notificationReaderPlugin.packageConfig.isSupportedPackage(packageName)) return
-        if (!notificationReaderPlugin.isEnabled()) return
+        if (!notificationReaderPlugin.isEnabled() && !helpsDexcomShare(packageName)) return
 
         aapsLogger.debug(LTag.BGSOURCE, "Notification from: $packageName")
         processNotification(sbn.notification, packageName)
@@ -79,6 +81,11 @@ class NotificationCollectorService : NotificationListenerService() {
         aapsLogger.debug(LTag.BGSOURCE, "Glucose: ${result.glucoseMgdl} mg/dL from $packageName (${result.sourceSensor})")
 
         val now = System.currentTimeMillis()
+        if (!notificationReaderPlugin.isEnabled()) {
+            // Dexcom Share is the source. The value is only its reserve, and it wants the last one the app shows.
+            scope.launch { dexcomSharePlugin.onDexcomNotification(glucoseValue(now, result)) }
+            return
+        }
         if (deduplicator?.process(packageName, now) != true) {
             aapsLogger.debug(LTag.BGSOURCE, "Skipping duplicate notification from $packageName")
             return
@@ -86,20 +93,26 @@ class NotificationCollectorService : NotificationListenerService() {
 
         scope.launch {
             try {
-                val value = result.glucoseMgdl.toDouble()
-                val gv = GV(
-                    timestamp = now,
-                    value = value,
-                    raw = null,
-                    noise = null,
-                    trendArrow = trendArrow(now, value),
-                    sourceSensor = result.sourceSensor
-                )
-                persistenceLayer.insertCgmSourceData(Sources.NotificationReader, listOf(gv), emptyList(), null)
+                persistenceLayer.insertCgmSourceData(Sources.NotificationReader, listOf(glucoseValue(now, result)), emptyList(), null)
             } catch (e: Exception) {
                 aapsLogger.error(LTag.BGSOURCE, "Error inserting glucose data", e)
             }
         }
+    }
+
+    /** The Dexcom app tells of a new reading, and Dexcom Share uses that (see [DexcomSharePlugin.onDexcomNotification]). */
+    private fun helpsDexcomShare(packageName: String): Boolean = packageName.startsWith("com.dexcom.") && dexcomSharePlugin.isEnabled()
+
+    private suspend fun glucoseValue(timestamp: Long, result: NotificationParser.GlucoseResult): GV {
+        val value = result.glucoseMgdl.toDouble()
+        return GV(
+            timestamp = timestamp,
+            value = value,
+            raw = null,
+            noise = null,
+            trendArrow = trendArrow(timestamp, value),
+            sourceSensor = result.sourceSensor
+        )
     }
 
     /**

@@ -1,0 +1,23 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M0,0h108v108h-108z"
+        android:fillColor="#0E1B2E" />
+    <!-- The launcher cuts the outer part away, so the drawing is made smaller around the middle -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.667"
+        android:scaleY="0.667">
+        <path
+            android:pathData="M-54,66c18,22 36,22 54,0s36,-22 54,0s36,22 54,0s36,-22 54,0v96h-216z"
+            android:fillColor="#0B5CB8" />
+        <path
+            android:pathData="M-54,66c18,22 36,22 54,0s36,-22 54,0s36,22 54,0s36,-22 54,0"
+            android:strokeColor="#8CC1FF"
+            android:strokeWidth="5" />
+    </group>
+</vector>

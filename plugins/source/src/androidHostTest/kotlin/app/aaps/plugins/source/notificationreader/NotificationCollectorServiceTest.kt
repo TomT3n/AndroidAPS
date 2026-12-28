@@ -10,6 +10,7 @@ import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.data.time.T
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.profile.ProfileFunction
+import app.aaps.plugins.source.DexcomSharePlugin
 import app.aaps.plugins.source.NotificationReaderPlugin
 import app.aaps.shared.tests.AAPSLoggerTest
 import com.google.common.truth.Truth.assertThat
@@ -38,6 +39,7 @@ import org.robolectric.annotation.Config
 class NotificationCollectorServiceTest {
 
     private val plugin: NotificationReaderPlugin = mock()
+    private val sharePlugin: DexcomSharePlugin = mock()
     private val packageConfig: PackageConfig = mock()
     private val persistenceLayer: PersistenceLayer = mock()
     private val profileFunction: ProfileFunction = mock()
@@ -51,6 +53,7 @@ class NotificationCollectorServiceTest {
         service = NotificationCollectorService()
         service.aapsLogger = AAPSLoggerTest()
         service.notificationReaderPlugin = plugin
+        service.dexcomSharePlugin = sharePlugin
         service.persistenceLayer = persistenceLayer
         service.profileFunction = profileFunction
         setPrivate("parser", parser)
@@ -183,5 +186,19 @@ class NotificationCollectorServiceTest {
     @Test
     fun `onNotificationRemoved is a no-op`() {
         service.onNotificationRemoved(sbn("com.foo"))
+    }
+
+    /** Dexcom Share is the source: the value goes to it as its reserve, and is not stored from here. */
+    @Test
+    fun `a Dexcom notification goes to Dexcom Share when that is the source`() {
+        acceptReadingOf100()
+        storedReadings()
+        whenever(plugin.isEnabled()).thenReturn(false)
+        whenever(sharePlugin.isEnabled()).thenReturn(true)
+
+        service.onNotificationPosted(sbn("com.dexcom.g7"))
+
+        verify(sharePlugin, timeout(2000)).onDexcomNotification(any())
+        verifyNoInsert()
     }
 }

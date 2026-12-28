@@ -2,7 +2,6 @@ package app.aaps.receivers
 
 import android.content.Context
 import android.content.Intent
-import android.provider.Telephony
 import androidx.annotation.VisibleForTesting
 import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
@@ -33,7 +32,6 @@ import app.aaps.plugins.source.SyaiInbox
 import app.aaps.plugins.source.TomatoPlugin
 import app.aaps.plugins.source.XdripInbox
 import app.aaps.plugins.source.instara.InstaraInbox
-import app.aaps.plugins.sync.smsCommunicator.SmsInbox
 import dev.zacsweers.metro.HasMemberInjections
 import dev.zacsweers.metro.Inject
 
@@ -98,9 +96,6 @@ open class DataReceiver : MetroBroadcastReceiver() {
 
             Intents.INSTARA_APP                       ->
                 dataInbox.putAndEnqueue(InstaraInbox, bundle)
-
-            Telephony.Sms.Intents.SMS_RECEIVED_ACTION ->
-                dataInbox.putAndEnqueue(SmsInbox, bundle)
 
             Intents.DEXCOM_BG, Intents.DEXCOM_G7_BG   ->
                 dataInbox.putAndEnqueue(DexcomInbox, bundle)

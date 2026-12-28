@@ -13,7 +13,6 @@ import app.aaps.core.interfaces.overview.OverviewData
 import app.aaps.core.interfaces.overview.graph.OverviewDataCache
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.pump.PumpSync
-import app.aaps.core.interfaces.sync.DataSyncSelectorXdrip
 import app.aaps.core.interfaces.sync.NsClient
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
@@ -57,7 +56,6 @@ internal class MaintenanceViewModelTest {
     @Mock private lateinit var persistenceLayer: PersistenceLayer
     @Mock private lateinit var fabricPrivacy: FabricPrivacy
     @Mock private lateinit var uel: UserEntryLogger
-    @Mock private lateinit var dataSyncSelectorXdrip: DataSyncSelectorXdrip
     @Mock private lateinit var pumpSync: PumpSync
     @Mock private lateinit var iobCobCalculator: IobCobCalculator
     @Mock private lateinit var overviewData: OverviewData
@@ -78,7 +76,7 @@ internal class MaintenanceViewModelTest {
         Dispatchers.setMain(testDispatcher)
         sut = MaintenanceViewModel(
             aapsLogger, generatedTextResolver(), l, maintenance, importExportPrefs, fileListProvider, cloudDirectoryManager,
-            activePlugin, persistenceLayer, fabricPrivacy, uel, dataSyncSelectorXdrip, pumpSync,
+            activePlugin, persistenceLayer, fabricPrivacy, uel, pumpSync,
             iobCobCalculator, overviewData, overviewDataCache, nsClient, dateUtil
         )
     }

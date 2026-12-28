@@ -149,17 +149,6 @@
             </intent-filter>
         </receiver>
 
-        <!-- Receive new SMS messages -->
-        <receiver
-            android:name="app.aaps.receivers.SmsReceiver"
-            android:enabled="true"
-            android:exported="true"
-            android:permission="android.permission.BROADCAST_SMS">
-            <intent-filter>
-                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
-            </intent-filter>
-        </receiver>
-
         <!-- Auto start -->
         <receiver
             android:name="app.aaps.receivers.AutoStartReceiver"

@@ -3,7 +3,6 @@ package app.aaps.receivers
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.provider.Telephony
 import androidx.work.ExistingWorkPolicy
 import androidx.work.ListenableWorker
 import androidx.work.OneTimeWorkRequest
@@ -24,7 +23,6 @@ import app.aaps.plugins.source.SyaiInbox
 import app.aaps.plugins.source.TomatoPlugin
 import app.aaps.plugins.source.XdripInbox
 import app.aaps.plugins.source.instara.InstaraInbox
-import app.aaps.plugins.sync.smsCommunicator.SmsInbox
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.BeforeEach
@@ -91,12 +89,6 @@ class DataReceiverTest : TestBase() {
     fun `xdrip BG estimate routes to XdripInbox`() {
         dataReceiver.processIntent(context, createIntent(Intents.ACTION_NEW_BG_ESTIMATE))
         verify(dataInbox).putAndEnqueue(eq(XdripInbox), eq(bundle))
-    }
-
-    @Test
-    fun `SMS_RECEIVED routes to SmsInbox`() {
-        dataReceiver.processIntent(context, createIntent(Telephony.Sms.Intents.SMS_RECEIVED_ACTION))
-        verify(dataInbox).putAndEnqueue(eq(SmsInbox), eq(bundle))
     }
 
     @Test

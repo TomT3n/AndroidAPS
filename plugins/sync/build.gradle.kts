@@ -96,13 +96,11 @@ kotlin {
                 api(libs.jetbrains.compose.ui.tooling.preview)
                 implementation(libs.jetbrains.compose.ui.tooling)
 
-                // OpenHumans
+                // NSClient, Tidepool
+                api(libs.io.socket.client)
                 api(libs.com.squareup.okhttp3.okhttp)
                 api(libs.com.squareup.retrofit2.retrofit)
                 implementation(libs.androidx.browser)
-
-                // NSClient, Tidepool
-                api(libs.io.socket.client)
                 implementation(libs.com.squareup.okhttp3.logging.interceptor)
                 implementation(libs.com.squareup.retrofit2.converter.gson)
                 api(libs.com.google.code.gson)
@@ -111,17 +109,11 @@ kotlin {
                 // DataLayerListenerService
                 api(libs.com.google.android.gms.playservices.wearable)
 
-                // SMS Communicator (OTP + QR code). ZXing itself comes from jvmSharedMain.
-                implementation(libs.com.eatthepath.java.otp)
-                implementation(libs.com.github.kenglxn.qrgen.android)
-
                 // The camera of a client reading the master's set-up QR code
                 implementation(libs.androidx.camera.camera2)
                 implementation(libs.androidx.camera.core)
                 implementation(libs.androidx.camera.lifecycle)
                 implementation(libs.androidx.camera.view)
-
-                // Garmin
             }
         }
 

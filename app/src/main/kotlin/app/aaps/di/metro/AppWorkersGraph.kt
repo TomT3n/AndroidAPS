@@ -17,8 +17,6 @@ import app.aaps.plugins.sync.nsclientV3.workers.LoadProfileStoreWorker
 import app.aaps.plugins.sync.nsclientV3.workers.LoadSettingsWorker
 import app.aaps.plugins.sync.nsclientV3.workers.LoadStatusWorker
 import app.aaps.plugins.sync.nsclientV3.workers.LoadTreatmentsWorker
-import app.aaps.plugins.sync.smsCommunicator.SmsCommunicatorPlugin
-import app.aaps.plugins.sync.xdrip.workers.XdripDataSyncWorker
 import dev.zacsweers.metro.GraphExtension
 import dev.zacsweers.metro.IntoMap
 import dev.zacsweers.metro.Provides
@@ -111,14 +109,4 @@ interface AppWorkersGraph {
     @IntoMap
     @WorkerKey(LoadTreatmentsWorker::class)
     fun bindLoadTreatmentsWorker(f: LoadTreatmentsWorker.Factory): MetroWorkerCreator = f
-
-    @Provides
-    @IntoMap
-    @WorkerKey(XdripDataSyncWorker::class)
-    fun bindXdripDataSyncWorker(f: XdripDataSyncWorker.Factory): MetroWorkerCreator = f
-
-    @Provides
-    @IntoMap
-    @WorkerKey(SmsCommunicatorPlugin.SmsCommunicatorWorker::class)
-    fun bindSmsCommunicatorWorker(f: SmsCommunicatorPlugin.SmsCommunicatorWorker.Factory): MetroWorkerCreator = f
 }

@@ -6,7 +6,6 @@ import app.aaps.persistentNotification.DummyService
 import app.aaps.plugins.automation.services.LocationService
 import app.aaps.receivers.AutoStartReceiver
 import app.aaps.receivers.DataReceiver
-import app.aaps.receivers.SmsReceiver
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
 
@@ -18,8 +17,7 @@ import org.junit.jupiter.api.Test
  * "No Metro binding for ...", and the failure only happens when the broadcast actually arrives. For a
  * BG source receiver that means a reading is dropped in the field.
  *
- * [SmsReceiver] is the case worth spelling out. It subclasses [DataReceiver] and adds no fields, so it
- * is tempting to assume the parent's entry covers it. It does not - the key is the runtime class.
+ * A subclass needs its own entry, also when it adds no fields: the key is the runtime class.
  */
 class ReceiverInjectorsTest {
 
@@ -30,7 +28,6 @@ class ReceiverInjectorsTest {
         assertThat(injectors.keys).containsAtLeast(
             AutoStartReceiver::class,
             DataReceiver::class,
-            SmsReceiver::class
         )
     }
 
@@ -64,11 +61,5 @@ class ReceiverInjectorsTest {
     @Test
     fun `the automation service reaches the same map`() {
         assertThat(injectors.keys).contains(LocationService::class)
-    }
-
-    @Test
-    fun `a subclass gets its own entry, not the parent's`() {
-        assertThat(injectors[SmsReceiver::class]).isNotNull()
-        assertThat(injectors[SmsReceiver::class]).isNotSameInstanceAs(injectors[DataReceiver::class])
     }
 }

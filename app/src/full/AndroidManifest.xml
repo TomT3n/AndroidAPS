@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <application>
+
+        <!-- The aliases below start the app, one for each icon the user can choose (AndroidAppIconSwitcher) -->
+        <activity android:name="app.aaps.ComposeMainActivity">
+            <intent-filter tools:node="removeAll" />
+        </activity>
+
+        <activity-alias
+            android:name="app.aaps.IconNightCurve"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_app_night"
+            android:roundIcon="@mipmap/ic_app_night"
+            android:targetActivity="app.aaps.ComposeMainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="app.aaps.IconDrop"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_app_drop"
+            android:roundIcon="@mipmap/ic_app_drop"
+            android:targetActivity="app.aaps.ComposeMainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name="app.aaps.IconWave"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_app_wave"
+            android:roundIcon="@mipmap/ic_app_wave"
+            android:targetActivity="app.aaps.ComposeMainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+    </application>
+
+</manifest>

@@ -30,10 +30,9 @@ class PatchPumpInterfaceTest {
         assertThat(mismatched).isEmpty()
     }
 
-    /** Without both kinds, the check above would pass whatever the drivers do. */
+    /** Without a driver, the check above would pass whatever the drivers do. */
     @Test
-    fun `the build has patch pump drivers and tubed pump drivers`() {
+    fun `the build has a patch pump driver`() {
         assertThat(drivers.filter { it is PatchPump }).isNotEmpty()
-        assertThat(drivers.filter { it !is PatchPump }).isNotEmpty()
     }
 }

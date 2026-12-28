@@ -70,7 +70,6 @@ import app.aaps.plugins.aps.openAPSSMB.DetermineBasalSMB
 import app.aaps.plugins.constraints.objectives.ObjectivesPlugin
 import app.aaps.plugins.constraints.signatureVerifier.SignatureVerifierPlugin
 import app.aaps.plugins.source.di.SourceMetroGraph
-import app.aaps.plugins.sync.di.OpenHumansMetroBridge
 import app.aaps.plugins.sync.nsclientV3.NsIncomingDataProcessor
 import dev.zacsweers.metro.MembersInjector
 import dev.zacsweers.metro.createGraphFactory
@@ -84,7 +83,7 @@ import kotlinx.coroutines.SupervisorJob
  *
  * A thin reader: it builds [AppRootGraph] once and hands out what the extensions below it contain. The
  * only graph it creates separately is Open Humans, which stays a root for the reason written up in
- * [OpenHumansMetroBridge].
+ * the source module.
  *
  * A single instance is guaranteed by there being one Application, rather than by a scope annotation.
  */
@@ -108,7 +107,7 @@ class MetroGraphs(
     val runningModeExpiryScheduler: RunningModeExpiryScheduler get() = workers.runningModeExpiryScheduler
 
     fun workerCreators(): Map<String, MetroWorkerCreator> =
-        (workers.workerCreators + openHumans.workerCreators + source.workerCreators)
+        (workers.workerCreators + source.workerCreators)
             .mapKeys { (klass, _) -> klass.java.name }
 
     /**
@@ -139,9 +138,7 @@ class MetroGraphs(
 
     private val workers: AppWorkersGraph get() = root.workersGraph
 
-    // The module owns its own bridge, because its DI qualifiers are internal to it.
-    // The bridge comes from the root graph.
-    private val openHumans: OpenHumansMetroBridge get() = root.openHumansMetroBridge
+
     /**
      * Builds one history browsing window, with its own calculation objects.
      *
@@ -156,8 +153,7 @@ class MetroGraphs(
      */
     @Suppress("UNCHECKED_CAST")
     fun injectMembers(target: Any): Boolean {
-        val injector = openHumans.memberInjectors[target::class]
-            ?: source.memberInjectors[target::class]
+        val injector = source.memberInjectors[target::class]
             // Contributed straight into the root, which is how a pump module reaches this map without
             // MetroGraphs naming it - see `contributedMemberInjectors`.
             ?: root.contributedMemberInjectors[target::class]
@@ -170,7 +166,7 @@ class MetroGraphs(
      * The one `ViewModelProvider.Factory`. Built once, from every module graph that contributes view
      * models, so the whole app reads one map.
      */
-    val viewModelFactory: MetroViewModelFactory by lazy { AapsViewModelFactory(root, openHumans) }
+    val viewModelFactory: MetroViewModelFactory by lazy { AapsViewModelFactory(root) }
 
     /**
      * Plugins contributed by Metro graphs, keyed by order.
@@ -214,7 +210,7 @@ class MetroGraphs(
      * follower. Merging it unconditionally would quietly add Open Humans to follower builds.
      */
     fun notNsClientPlugins(): Map<Int, PluginBase> =
-        openHumans.notNsClientPlugins + root.contributedNotNsClientPlugins
+        root.contributedNotNsClientPlugins
 
     /**
      * Plugins that only belong in a build that runs the loop.

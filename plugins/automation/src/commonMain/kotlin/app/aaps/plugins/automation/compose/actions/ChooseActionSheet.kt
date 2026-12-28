@@ -37,7 +37,6 @@ import app.aaps.plugins.automation.actions.ActionProfileSwitchPercent
 import app.aaps.plugins.automation.actions.ActionRunAutotune
 import app.aaps.plugins.automation.actions.ActionRunScene
 import app.aaps.plugins.automation.actions.ActionSMBChange
-import app.aaps.plugins.automation.actions.ActionSendSMS
 import app.aaps.plugins.automation.actions.ActionSettingsExport
 import app.aaps.plugins.automation.actions.ActionSmoothingChange
 import app.aaps.plugins.automation.actions.ActionStartTempTarget
@@ -76,7 +75,6 @@ private fun actionCategoryOf(cls: KClass<*>): ActionCategory = when (cls) {
 
     ActionAlarm::class,
     ActionNotification::class,
-    ActionSendSMS::class,
     ActionCarePortalEvent::class -> ActionCategory.Alerts
 
     ActionSettingsExport::class -> ActionCategory.System

@@ -28,8 +28,7 @@ class ContributedPluginsTest {
 
     @Test
     fun `every contributed plugin appears under its order key`() {
-        // 560 is Libre 2, which only the full and pumpcontrol flavours link: `Libre2PluginKeyTest` in `src/testFull`.
-        assertThat(plugins.keys - LIBRE2_KEY).containsExactly(
+        assertThat(plugins.keys).containsExactly(
             // persistent notification
             0,
             // iob/cob calculator, built in MainPluginsBindings. The history browser's second one is
@@ -38,11 +37,10 @@ class ContributedPluginsTest {
             // sensitivity
             100, 110, 120,
             200, 210, 220, 230, 240,
-            // BG sources; 415 is Eversense and 446 Dexcom G7 / ONE+, from modules of their own under :plugins:source
-            400, 410, 415, 420, 430, 440, 446, 450, 460, 470, 480, 490, 500, 510, 520, 530, 540, 550,
-            // sync - the every-build part of the 300 block. SmsCommunicator 300 and Tidepool 320 are
-            // @NotNSClient; 340 (OpenHumans) comes from its own graph extension.
-            310, 330, 350, 360, 370,
+            // BG sources; 446 is Dexcom G7 / ONE+, from a module of its own under :plugins:source
+            400, 410, 420, 430, 435, 440, 446, 450, 460, 470, 480, 490, 500, 510, 520, 530, 540, 550,
+            // sync - Nightscout and the watch
+            310, 350,
             // smoothing
             600, 610, 620, 630,
             // calibration
@@ -58,21 +56,14 @@ class ContributedPluginsTest {
     // the classpath at all, so the bucket is legitimately empty and the assertion could only fail.
 
     @Test
-    fun `the three sync plugins are built by Metro, once each`() {
+    fun `the two sync plugins are built by Metro, once each`() {
         val root = testRoot()
 
-        assertThat(root.contributedNotNsClientPlugins[300]).isSameInstanceAs(root.smsCommunicatorPlugin)
         assertThat(root.contributedPlugins[310]).isSameInstanceAs(root.nsClientV3Plugin)
         assertThat(root.contributedPlugins[350]).isSameInstanceAs(root.wearPlugin)
 
         // Built for real, not handed over by a mocked leaf.
         assertThat(mockingDetails(root.contributedPlugins[310]).isMock).isFalse()
-    }
-
-    @Test
-    fun `the xdrip plugin and the XDripBroadcast binding are the same object`() {
-        val root = testRoot()
-        assertThat(root.xDripBroadcast).isSameInstanceAs(root.contributedPlugins[330])
     }
 
     @Test
@@ -121,9 +112,7 @@ class ContributedPluginsTest {
 
     @Test
     fun `only a non-follower build gets the version checker and Tidepool`() {
-        // 340 (OpenHumans) is also @NotNSClient but comes from its own graph extension, so it joins
-        // this bucket in MetroGraphs.notNsClientPlugins() rather than appearing here.
-        assertThat(testRoot().contributedNotNsClientPlugins.keys).containsExactly(300, 320, 810)
+        assertThat(testRoot().contributedNotNsClientPlugins.keys).containsExactly(320, 810)
     }
 
     @Test
@@ -161,8 +150,7 @@ class ContributedPluginsTest {
     /**
      * A plugin bound to an interface as well as into the plugin map must be **one object**.
      *
-     * `XdripPlugin` is the shape to watch: it is contributed into the map and as `XDripBroadcast`. Two
-     * instances would look fine at every call site and quietly broadcast from a plugin that is not the
+     * Two instances would look fine at every call site and quietly work from a plugin that is not the
      * one in the list - and the one in the list is the one that gets started, so the other is an
      * unstarted twin.
      */
@@ -194,11 +182,5 @@ class ContributedPluginsTest {
         // a second instance would be enabled by nobody and started by nobody.
         val root = testRoot()
         assertThat(root.contributedPlugins[600]).isSameInstanceAs(root.contributedPlugins[600])
-    }
-
-    private companion object {
-
-        /** The key of `Libre2SourcePlugin`. */
-        const val LIBRE2_KEY = 560
     }
 }

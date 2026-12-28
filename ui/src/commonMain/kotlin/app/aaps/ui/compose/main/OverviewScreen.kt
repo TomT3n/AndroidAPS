@@ -24,7 +24,9 @@ import app.aaps.core.interfaces.source.CgmDriver
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.ui.UiInteraction
+import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsTheme
+import app.aaps.core.ui.compose.icons.Pump
 import app.aaps.core.ui.compose.navigation.NavigationRequest
 import app.aaps.core.ui.compose.pump.PumpCommunicationStatus
 import app.aaps.core.ui.compose.stringResource
@@ -38,6 +40,7 @@ import app.aaps.ui.compose.manageSheet.ManageSheetHost
 import app.aaps.ui.compose.manageSheet.ManageViewModel
 import app.aaps.ui.compose.overview.chips.ChipsViewModel
 import app.aaps.ui.compose.overview.graphs.GraphViewModel
+import app.aaps.ui.compose.overview.home.HomePump
 import app.aaps.ui.compose.overview.statusLights.StatusViewModel
 import app.aaps.ui.compose.permissionsSheet.PermissionsViewModel
 import app.aaps.ui.compose.quickLaunch.QuickLaunchAction
@@ -137,6 +140,17 @@ fun OverviewScreen(
     val showPumpSetup = (!activePlugin.activePump.isInitialized() || activePlugin.activePump.isSuspended()) &&
         pumpPlugin != null && pumpPlugin.hasComposeContent()
     val pumpSetupPlugin = if (showPumpSetup) pumpPlugin else null
+
+    // The pump row of the home screen
+    val refreshReason = stringResource(CoreUiStrings.refresh)
+    val pumpLastContact by activePlugin.activePump.lastDataTime.collectAsStateWithLifecycle()
+    val homePump = if (config.AAPSCLIENT || pumpPlugin == null) null else HomePump(
+        name = pumpPlugin.pluginDescription.pluginName?.let { stringResource(it) } ?: pumpPlugin.name,
+        icon = pumpPlugin.pluginDescription.icon ?: Pump,
+        lastContact = pumpLastContact,
+        ready = activePlugin.activePump.isInitialized(),
+        activity = pumpStatusBanner?.text.orEmpty()
+    )
 
     // Objectives progress badge (visible while objectives not all completed, in APS mode)
     val objectivesPlugin = objectives as? PluginBase
@@ -265,6 +279,11 @@ fun OverviewScreen(
         pumpStatusText = pumpStatusBanner?.text ?: "",
         queueStatusText = pumpQueueStatus,
         isPumpCommunicating = pumpStatusBanner != null,
+        homePump = homePump,
+        onRefreshPump = {
+            // A read that waits already is enough. A second one is refused, and that is not a failure of the pump
+            commandQueue.statusInQueue() || commandQueue.readStatus(refreshReason).success
+        },
         onStopBolus = {
             if (config.AAPSCLIENT) {
                 clientControlActionDispatcher.stopBolus()
