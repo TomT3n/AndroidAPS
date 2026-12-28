@@ -4,6 +4,7 @@ import app.aaps.core.data.model.TE
 import app.aaps.core.data.ue.Action
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.data.ue.ValueWithUnit
+import app.aaps.core.interfaces.alerts.ALL_KINDS
 import app.aaps.core.interfaces.alerts.Alert
 import app.aaps.core.interfaces.alerts.AlertCard
 import app.aaps.core.interfaces.alerts.AlertChoice
@@ -248,6 +249,29 @@ class AlertsImpl(
         ringAfterPause(ids)
         schedulePauseEnd()
     }
+
+    override fun silenceEverything(until: Long): Unit = change {
+        val map = storedPauses()
+        if (until <= dateUtil.now()) {
+            if (map.remove(ALL_KINDS) == null) return@change
+            savePauses(map)
+            aapsLogger.info(LTag.NOTIFICATION, "All sounds are on again on this phone")
+            ringAfterPause(setOf(ALL_KINDS))
+        } else {
+            map[ALL_KINDS] = until
+            savePauses(map)
+            aapsLogger.warn(LTag.NOTIFICATION, "ALL sounds are off on this phone until ${dateUtil.dateAndTimeString(until)}, protected kinds too")
+            entries.values.forEach {
+                it.held = false
+                showCard(it, ring = false)
+            }
+        }
+        schedulePauseEnd()
+        showNextScreen()
+    }
+
+    /** Caller holds [lock]. When the kind [id] may ring again: 0 when it is not paused. */
+    private fun pauseEndOf(id: String): Long = maxOf(storedPauses()[id] ?: 0L, storedPauses()[ALL_KINDS] ?: 0L)
 
     private val _sounds = MutableStateFlow<Map<String, AlertSound>>(emptyMap())
     private val soundsView = _sounds.asStateFlow()
@@ -841,7 +865,7 @@ class AlertsImpl(
             // Information that the user dismissed is read: it does not come back
             val read = entry.hidden && entry.alert.severity == AlertSeverity.INFO
             clearSilence(entry)
-            if (!read && entry.alert.kind.id !in pausesOver) ringAfterSilence(entry)
+            if (!read && entry.alert.kind.id !in pausesOver && ALL_KINDS !in pausesOver) ringAfterSilence(entry)
         }
         endPauses(now)
     }
@@ -865,7 +889,7 @@ class AlertsImpl(
      */
     private fun ringAfterPause(ids: Set<String>) {
         val now = dateUtil.now()
-        entries.values.filter { it.alert.kind.id in ids }.forEach { entry ->
+        entries.values.filter { ALL_KINDS in ids || it.alert.kind.id in ids }.forEach { entry ->
             if (entry.silencedUntil > now) {
                 bookRing(entry)
                 showCard(entry, ring = false)
@@ -1065,7 +1089,7 @@ class AlertsImpl(
         when {
             alert.severity == AlertSeverity.INFO     -> Unit
             // The end of the pause rings it, booked so it does also when the app does not run then
-            paused                                   -> platform.snoozed(alert, maxOf(storedPauses()[alert.kind.id] ?: 0L, entry.silencedUntil))
+            paused                                   -> platform.snoozed(alert, maxOf(pauseEndOf(alert.kind.id), entry.silencedUntil))
             quiet || silenced || !ring               -> Unit
             alert.severity == AlertSeverity.CRITICAL -> showScreen(alert, vibrate = !vibrate)
             else                                     -> platform.chime(alert, soundFor(alert), ringtoneFor(alert), vibrateOnly = vibrate)
@@ -1424,7 +1448,8 @@ class AlertsImpl(
     /** Caller holds [lock]. What this phone does with [alert] by [choices]: [chosenFor], but Silent while its kind is paused. */
     private fun choiceFor(alert: Alert, choices: Map<String, AlertChoice> = storedChoices()): AlertChoice {
         val chosen = chosenFor(alert, choices)
-        val paused = !alert.kind.isProtected && (storedPauses()[alert.kind.id] ?: 0L) > dateUtil.now()
+        val now = dateUtil.now()
+        val paused = !alert.kind.isProtected && (storedPauses()[alert.kind.id] ?: 0L) > now || (storedPauses()[ALL_KINDS] ?: 0L) > now
         return if (chosen.rings && paused) AlertChoice.SILENT else chosen
     }
 

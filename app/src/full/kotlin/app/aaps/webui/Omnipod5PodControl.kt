@@ -13,6 +13,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodConstants
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.isFault
 import app.aaps.pump.omnipod.common.keys.OmnipodIntPreferenceKey
+import app.aaps.pump.omnipod.common.keys.OmnipodLongNonPreferenceKey
 import app.aaps.pump.omnipod.common.queue.command.CommandDeactivatePod
 import app.aaps.pump.omnipod.common.queue.command.CommandInitializePod
 import app.aaps.pump.omnipod.common.queue.command.CommandInsertCannula
@@ -100,6 +101,8 @@ class Omnipod5PodControl(
     override val reminderHoursBeforeExpiry: Int get() = preferences.get(OmnipodIntPreferenceKey.ExpirationReminderHours)
     override val lowReservoirUnits: Int get() = preferences.get(OmnipodIntPreferenceKey.LowReservoirAlertUnits)
     override fun setLowReservoirUnits(units: Int) = preferences.put(OmnipodIntPreferenceKey.LowReservoirAlertUnits, units.coerceIn(OmnipodIntPreferenceKey.LowReservoirAlertUnits.min, OmnipodIntPreferenceKey.LowReservoirAlertUnits.max))
+
+    override fun setSilentUntil(until: Long) = preferences.put(OmnipodLongNonPreferenceKey.PodSilentUntil, until)
 
     private companion object {
 

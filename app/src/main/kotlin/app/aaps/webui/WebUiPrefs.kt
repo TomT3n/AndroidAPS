@@ -36,6 +36,18 @@ class WebUiPrefs(private val preferences: Preferences) {
         get() = preferences.get(WebUiDoubleKey.PenStep)
         set(value) = preferences.put(WebUiDoubleKey.PenStep, value)
 
+    var reverseCorrection: Boolean
+        get() = preferences.get(WebUiBooleanKey.ReverseCorrection)
+        set(value) = preferences.put(WebUiBooleanKey.ReverseCorrection, value)
+
+    var controllerLimitsTaken: Boolean
+        get() = preferences.get(WebUiBooleanKey.ControllerLimitsTaken)
+        set(value) = preferences.put(WebUiBooleanKey.ControllerLimitsTaken, value)
+
+    var lowestForDose: Double
+        get() = preferences.get(WebUiDoubleKey.LowestForDose)
+        set(value) = preferences.put(WebUiDoubleKey.LowestForDose, value)
+
     var podSite: String?
         get() = preferences.get(WebUiStringKey.PodSite).ifEmpty { null }
         set(value) = preferences.put(WebUiStringKey.PodSite, value.orEmpty())

@@ -24,11 +24,20 @@ enum class WebUiBooleanKey(override val key: String, override val defaultValue: 
 
     PanelGraph("home_panel_graph"),
     PanelNumber("home_panel_number"),
-    PanelOnLockScreen("home_panel_lock_screen")
+    PanelOnLockScreen("home_panel_lock_screen"),
+
+    /** A glucose under the target makes the dose for a meal smaller, as "reverse correction" of the Omnipod controller. */
+    ReverseCorrection("home_reverse_correction", false),
+
+    /** The limits of the Omnipod 5 controller were taken over once. After that the user's own values count. */
+    ControllerLimitsTaken("home_controller_limits_taken", false, exportable = false)
 }
 
 enum class WebUiDoubleKey(override val key: String, override val defaultValue: Double, override val exportable: Boolean = true) : DoubleNonPreferenceKey {
 
     /** The smallest step of the user's syringe or pen, in units. */
-    PenStep("home_pen_step", 0.5)
+    PenStep("home_pen_step", 0.5),
+
+    /** Under this glucose, in mmol/L, no dose is worked out. */
+    LowestForDose("home_lowest_for_dose", 2.8)
 }

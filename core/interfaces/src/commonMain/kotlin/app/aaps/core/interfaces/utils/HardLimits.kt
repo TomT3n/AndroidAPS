@@ -9,7 +9,8 @@ interface HardLimits {
         val MAX_BOLUS = mapOf(
             AgeType.CHILD to 5.0,
             AgeType.TEENAGE to 10.0,
-            AgeType.ADULT to 17.0,
+            // The largest bolus of the Omnipod 5 controller. Upstream has 17 here
+            AgeType.ADULT to 30.0,
             AgeType.RESISTANT_ADULT to 25.0,
             AgeType.PREGNANT to 60.0
         )

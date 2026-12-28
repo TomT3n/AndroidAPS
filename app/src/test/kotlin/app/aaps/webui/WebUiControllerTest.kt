@@ -169,6 +169,15 @@ class WebUiControllerTest : TestBase() {
     }
 
     @Test
+    fun `under the lowest glucose no dose is worked out`() = runBlocking {
+        whenever(profiles.getProfile()).thenReturn(mock())
+        whenever(prefs.lowestForDose).thenReturn(2.8)
+
+        assertThat(call("calc", """{"g":50,"bg":2.7,"pst":100,"basalIob":true,"way":"pod"}""").isOk()).isFalse()
+        Unit
+    }
+
+    @Test
     fun `test data stays while a pod is active`() = runBlocking {
         val pod: PodControl = mock()
         whenever(pod.info()).thenReturn(PodInfo(true, NOW, null, NOW, null, false, PodStep.COMPLETE, null, true, true, false))

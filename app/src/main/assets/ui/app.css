@@ -25,7 +25,7 @@ h1,h2,h3,p{margin:0}svg{display:block}[hidden]{display:none!important}.dim{color
 .tr{width:54px;height:54px;border-radius:50%;background:var(--band);color:var(--blue);display:grid;place-items:center;transition:transform .4s}
 .plot{position:relative}.plot svg{width:100%;touch-action:pan-y;overflow:visible;user-select:none;-webkit-user-select:none}.plot svg *{pointer-events:none}.plot text{font-size:13px;fill:var(--dim)}
 .over{position:relative;height:44px}.over .seg{position:absolute;inset:0;transition:opacity .15s}.tip{position:absolute;top:0;height:44px;width:176px;border-radius:22px;background:var(--ink);color:var(--bg);display:flex;align-items:center;justify-content:center;gap:8px;opacity:0;pointer-events:none;transition:opacity .15s}.scrub .tip{opacity:1}.scrub .seg{opacity:0}
-.seg{display:flex;background:var(--soft);border-radius:22px;padding:4px}.seg button{flex:1;min-height:36px;border-radius:18px;text-align:center;font-size:14px;color:var(--dim);transition:background .2s;padding:0 4px}.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 3px #0002}
+.seg{display:flex;background:var(--soft);border-radius:22px;padding:4px}.seg button{flex:1;min-height:36px;border-radius:18px;text-align:center;font-size:14px;color:var(--dim);transition:background .2s;padding:0 4px}.seg button[aria-pressed=true]{background:light-dark(#FFF,#3B4753);color:var(--ink);font-weight:600;box-shadow:0 1px 3px #0002}
 .seg.lg button{min-height:52px;display:grid;place-items:center;gap:0;font-size:15px}
 .v3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:8px}.v3 button{padding:10px 12px;border-radius:20px;min-height:64px}.v3 b{display:block;font-size:23px;font-weight:500}
 .li>*{display:flex;width:100%;align-items:center;gap:14px;min-height:58px;padding:10px 20px}.li>*+*{border-top:1px solid var(--line)}
@@ -83,3 +83,12 @@ button{transition:background-color .2s,color .2s,transform .22s var(--myk),opaci
 .nr{margin:0}.lite{padding:0 4px}
 @media (prefers-reduced-motion:reduce){.tab>*,#sheet>*{animation:none!important}}
 #sheet:focus{outline:none}
+
+/* Nothing of a list shows behind the clock of the phone */
+#app::before{content:"";position:absolute;z-index:3;inset:0 0 auto;height:var(--topp,0px);background:var(--bg)}
+/* A name keeps its longest word whole, and the value beside it goes to a second line before the two meet */
+.li .g,.row>.g{min-width:min-content;overflow-wrap:normal}.li .v{flex:0 1 auto;min-width:0;max-width:58%;text-align:end;overflow-wrap:anywhere}
+.li b.v{flex:none}.calc p{gap:14px}.calc p>span:last-child{flex:none}
+.mid .val{line-height:1.05}
+@media (max-width:350px){.num{padding-left:14px;gap:6px}.num input{font-size:34px}.sum{padding-left:14px}.sum input{font-size:42px;letter-spacing:-2px}.pm{width:44px;height:44px}}
+#deler{padding-top:16px}

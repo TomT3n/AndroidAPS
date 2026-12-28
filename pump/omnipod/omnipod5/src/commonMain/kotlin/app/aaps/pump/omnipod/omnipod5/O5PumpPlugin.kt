@@ -94,6 +94,7 @@ import app.aaps.pump.omnipod.common.history.data.InitialResult
 import app.aaps.pump.omnipod.common.history.data.TempBasalRecord
 import app.aaps.pump.omnipod.common.keys.OmnipodBooleanPreferenceKey
 import app.aaps.pump.omnipod.common.keys.OmnipodIntPreferenceKey
+import app.aaps.pump.omnipod.common.keys.OmnipodLongNonPreferenceKey
 import app.aaps.pump.omnipod.common.queue.command.CommandDeactivatePod
 import app.aaps.pump.omnipod.common.queue.command.CommandDeliverBasalCorrection
 import app.aaps.pump.omnipod.common.queue.command.CommandDisableSuspendAlerts
@@ -119,6 +120,9 @@ import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.basalDelivered
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.basalDrift
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.withPodAcceptance
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.util.buildO5ExpirationAlerts
+import app.aaps.pump.omnipod.omnipod5.bledriver.pod.util.podAlertBeep
+import app.aaps.pump.omnipod.omnipod5.bledriver.pod.util.podBeeps
+import app.aaps.pump.omnipod.omnipod5.bledriver.pod.util.podIsSilent
 import app.aaps.pump.omnipod.omnipod5.di.OmnipodO5Central
 import app.aaps.pump.omnipod.omnipod5.history.O5History
 import app.aaps.pump.omnipod.omnipod5.history.database.O5HistoryDatabase
@@ -223,7 +227,7 @@ class O5PumpPlugin(
         .description(Omnipod5Strings.omnipod_5_pump_description),
     // A settings export holds only the keys listed here. The pod state must be in it, as on Dash: without it a restore
     // on a new phone loses the running pod. The registration data is listed too, but it is not exportable.
-    ownPreferences = OmnipodBooleanPreferenceKey.entries + OmnipodIntPreferenceKey.entries +
+    ownPreferences = OmnipodBooleanPreferenceKey.entries + OmnipodIntPreferenceKey.entries + OmnipodLongNonPreferenceKey.entries +
         O5IntentKey.ConfigEnabledEntries(config) + O5StringNonPreferenceKey.entries,
     aapsLogger, rh, preferences, commandQueue, notificationManager
 ), Pump, OwnDatabasePlugin, PluginConstraints, PatchPump {
@@ -477,6 +481,7 @@ class O5PumpPlugin(
             preferences.observe(OmnipodIntPreferenceKey.ExpirationAlarmHours).drop(1).map {},
             preferences.observe(OmnipodBooleanPreferenceKey.LowReservoirAlert).drop(1).map {},
             preferences.observe(OmnipodIntPreferenceKey.LowReservoirAlertUnits).drop(1).map {},
+            preferences.observe(OmnipodLongNonPreferenceKey.PodSilentUntil).drop(1).map {},
         ).collectResilient(newScope, aapsLogger, LTag.PUMP) { commandQueue.customCommand(CommandUpdateAlertConfiguration()) }
         // A settings import writes the stored pod without stopping a driver that stays enabled.
         preferences.observe(O5StringNonPreferenceKey.PodState).drop(1)
@@ -1254,7 +1259,7 @@ class O5PumpPlugin(
                 basalTimeZone = PodTimeZone.now(currentTime)
             )
             armStatusChecker()
-            val basalBeeps = preferences.get(OmnipodBooleanPreferenceKey.BasalBeepsEnabled)
+            val basalBeeps = preferences.podBeeps(OmnipodBooleanPreferenceKey.BasalBeepsEnabled)
             val cmd = ProgramBasalCommand.Builder()
                 .setUniqueId(requirePodId())
                 .setSequenceNumber(podStateManager.msgSequenceNumber.toShort())
@@ -1453,7 +1458,7 @@ class O5PumpPlugin(
             }
             val bolusBeepsKey = if (detailedBolusInfo.bolusType == BS.Type.SMB) OmnipodBooleanPreferenceKey.SmbBeepsEnabled
             else OmnipodBooleanPreferenceKey.BolusBeepsEnabled
-            val bolusBeeps = preferences.get(bolusBeepsKey)
+            val bolusBeeps = preferences.podBeeps(bolusBeepsKey)
             // Built before anything is stored: a command that cannot be built must leave no record behind.
             val cmd = ProgramBolusCommand.Builder()
                 .setUniqueId(requirePodId())
@@ -1796,7 +1801,7 @@ class O5PumpPlugin(
 
     private fun cancelBolus() {
         ensureConnected()
-        val bolusBeeps = preferences.get(OmnipodBooleanPreferenceKey.BolusBeepsEnabled)
+        val bolusBeeps = preferences.podBeeps(OmnipodBooleanPreferenceKey.BolusBeepsEnabled)
         val historyId = podStateManager.pendingDoseCommand?.bolusCancelHistoryId ?: runBlocking { history.createRecord(
             commandType = OmnipodCommandType.CANCEL_BOLUS,
             initialResult = InitialResult.NOT_SENT
@@ -1863,7 +1868,7 @@ class O5PumpPlugin(
                 cancelActiveTempBasal()
             }
             avoidSequenceClash()
-            val tempBasalBeeps = preferences.get(OmnipodBooleanPreferenceKey.TbrBeepsEnabled)
+            val tempBasalBeeps = preferences.podBeeps(OmnipodBooleanPreferenceKey.TbrBeepsEnabled)
             // Built before anything is stored: a command that cannot be built must leave no record behind.
             val cmd = ProgramTempBasalCommand.Builder()
                 .setUniqueId(requirePodId())
@@ -1967,7 +1972,7 @@ class O5PumpPlugin(
             historyId = historyId
         )
         armStatusChecker()
-        val tempBasalBeeps = preferences.get(OmnipodBooleanPreferenceKey.TbrBeepsEnabled)
+        val tempBasalBeeps = preferences.podBeeps(OmnipodBooleanPreferenceKey.TbrBeepsEnabled)
         val cmd = StopDeliveryCommand.Builder()
             .setUniqueId(requirePodId())
             .setSequenceNumber(podStateManager.msgSequenceNumber.toShort())
@@ -2191,7 +2196,7 @@ class O5PumpPlugin(
     private suspend fun suspendDeliveryLocked(historyId: Long?) {
         avoidSequenceClash()
         val sequenceNumber = podStateManager.msgSequenceNumber.toShort()
-        val basalBeeps = preferences.get(OmnipodBooleanPreferenceKey.BasalBeepsEnabled)
+        val basalBeeps = preferences.podBeeps(OmnipodBooleanPreferenceKey.BasalBeepsEnabled)
         val cmd = SuspendDeliveryCommand.Builder()
             .setUniqueId(requirePodId())
             .setSequenceNumber(sequenceNumber)
@@ -2342,7 +2347,9 @@ class O5PumpPlugin(
         val current = O5PodStateManager.SyncedAlertSettings(
             expirationReminderEnabled, expirationReminderHours,
             expirationAlarmEnabled, expirationAlarmHours,
-            lowReservoirAlertEnabled, lowReservoirAlertUnits
+            lowReservoirAlertEnabled, lowReservoirAlertUnits,
+            // When the silent time is over this differs from what the pod has, so the next status read gives the sound back
+            silent = preferences.podIsSilent()
         )
 
         if (podStateManager.syncedAlertSettings == current) {
@@ -2362,7 +2369,7 @@ class O5PumpPlugin(
                 durationInMinutes = 0,
                 autoOff = false,
                 AlertTrigger.ReservoirVolumeTrigger((lowReservoirAlertUnits * 10).toShort()),
-                BeepType.FOUR_TIMES_BIP_BEEP,
+                preferences.podAlertBeep(),
                 BeepRepetitionType.XXX
             )
             val cmd = ProgramAlertsCommand.Builder()

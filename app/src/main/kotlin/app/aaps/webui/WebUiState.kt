@@ -166,6 +166,8 @@ class WebUiState(
             }
             putSuggestion(mode.mode, now)
             put("snd", alertSettings.quickChoice(now))
+            put("altstille", alertSettings.everythingSilentUntil(now))
+            put("rev", homePrefs.reverseCorrection)
             putJsonArray("al") { alertSettings.rows().forEach { row -> addJsonObject { row.write(this) } } }
             putJsonArray("ev") { addEvents(boluses, from, givingNow = bolusProgressData.state.value != null) }
             putJsonArray("own") {
@@ -254,6 +256,7 @@ class WebUiState(
         limit("maxkarbo", preferences.get(IntKey.SafetyMaxCarbs).toDouble(), IntKey.SafetyMaxCarbs.min.toDouble(), IntKey.SafetyMaxCarbs.max.toDouble())
         limit("stopp", mmol(preferences.getRaw(UnitDoubleKey.ApsLgsThreshold)), 3.4, 5.5)
         limit("penn", homePrefs.penStep, 0.5, 1.0)
+        limit("lavest", homePrefs.lowestForDose, LOWEST_FOR_DOSE.start, LOWEST_FOR_DOSE.endInclusive)
     }
 
     private fun JsonObjectBuilder.putPod(job: PodJob?) {
@@ -340,6 +343,9 @@ class WebUiState(
     companion object {
 
         const val SLOTS = 289
+
+        /** What the user can choose, in mmol/L. The Omnipod controller has the same range. */
+        val LOWEST_FOR_DOSE = 2.8..3.9
         private const val PREDICTED = 12
         private const val MIN_BG = 39.0 - 1
         private const val SETTLED_MS = 20 * 60_000L

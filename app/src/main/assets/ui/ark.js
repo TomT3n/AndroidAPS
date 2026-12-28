@@ -9,11 +9,12 @@ async function done(){const [k,...r]=cur.split(':'),a=r.join(':');
 if(k==='vei')return jobb(steg().job0);
 if(k==='post'){if(await gjor('del',{i:a},'Slettet'))close();else redo();return}
 if(k==='behov'){if(await gjor('behov',{p:behov,t:behov===100?0:behovT*60},'Insulinbehovet er '+behov+' %'))close();else redo();return}
+if(k==='altstille'){if(await gjor('altstille',{t:altT},'Alle lyder er av i '+altT+' t'))close();else redo();return}
 if(k==='test'){if(await gjor('slettdata',{},'Testdataene er slettet'))close();else redo();return}
 if(k==='forslag'){if(await gjor('godta',{},'Forslaget er sendt til podden'))close();else redo();return}
 if(k==='insulin'){if(await gjor('insulin',{n:N.insn.list[ed.i].n},'Insulinet er byttet'))close();else redo();return}
 if(k==='verdi'){const n=RN[a][0];if(await gjor('profil',{k:a,s:ed.s},n+' er lagret'))close();else redo();return}
 if(k==='grense'){const n=RN[a][0];if(await gjor('grense',{k:a,v:ed.s[0][1]},n+' er lagret'))close();else redo();return}
-if(k==='gi'&&prep?.ok){const p=prep,spr=D.way!=='pod';const s=await kall('commit',{id:p.id,e:p.e});if(!s.ok){if(s.gone){prep=null;toast(s.msg);open('dose',1)}else{toast(s.msg);if(s.retry)redo();else{prep={ok:false,msg:s.msg};redo()}}return}prep=null;meal=[];D=null;close();show('hjem');toast(!p.e?'Karbo er loggført':spr?`${e2(p.e)} E med sprøyte er loggført`:`Podden får beskjed om ${e2(p.e)} E`)}}
+if(k==='gi'&&prep?.ok){const p=prep,spr=D.way!=='pod';const s=await kall('commit',{id:p.id,e:p.e});if(!s.ok){if(s.gone){prep=null;toast(s.msg);open('dose',1)}else{toast(s.msg);if(s.retry)redo();else{prep={ok:false,msg:s.msg};redo()}}return}prep=null;meal=[];D=null;close();show('hjem');toast(!p.e?'Karbohydratene er loggført':spr?`${e2(p.e)} E med sprøyte er loggført`:`Podden får beskjed om ${e2(p.e)} E`)}}
 const vis=()=>{const B=N.bolus;if(!B||!$('gt'))return;$('gt').textContent=B.stop?'Stopper dosen':B.g>0?`Gir ${f(B.g,2)} av ${f(B.a,2)} E`:`Kobler til for ${e2(B.a)} E`;$('gb').style.width=cl(B.a?B.g/B.a*100:0,0,100)+'%';$('gs').disabled=B.stop};
 const put=(id,v)=>{if(id==='dg'){D.g=cl(Math.round(v),0,400);D.man=null}else if(id==='db'){D.bg=cl(v,1,33);D.src='egen';D.man=null}else if(id==='ds')D.man=cl(Math.round(v*20)/20,0,40);else if(id==='grense')al.v=Math.max(0,Math.round(v*10)/10);else if(id==='ant')ct=cl(v,0,2000);else if(id==='em')egen[0]=cl(v,4,12);else if(id==='et')egen[1]=cl(Math.round(v),5,600);else if(id[0]==='v'&&ed){const k=ed.k[0]==='L'?N.L[ed.k.slice(1)]:N.R[ed.k];ed.s[+id.slice(1)][1]=cl(Math.round(v*100)/100,k.a,k.b)}};

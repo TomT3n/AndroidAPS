@@ -1,6 +1,7 @@
 package app.aaps.webui
 
 import app.aaps.core.data.configuration.Constants
+import app.aaps.core.interfaces.alerts.ALL_KINDS
 import app.aaps.core.interfaces.alerts.AlertChoice
 import app.aaps.core.interfaces.alerts.AlertKind
 import app.aaps.core.interfaces.alerts.AlertKindCatalogue
@@ -114,6 +115,16 @@ class WebUiAlerts(
         rules.save(if (before == null) rules.rules.value + after else rules.rules.value.map { if (it.id == before.id) after else it })
     }
 
+    /** The end of the time without any sound, or 0. */
+    fun everythingSilentUntil(now: Long): Long = (alerts.pauses.value[ALL_KINDS] ?: 0L).takeIf { it > now } ?: 0L
+
+    /** Every sound of the phone and every sound of the pod that can be left out, for [hours]. 0 turns all on again. */
+    fun silenceEverything(hours: Int, now: Long) {
+        val until = if (hours <= 0) 0L else now + hours.coerceAtMost(MAX_ALL_SILENT_HOURS) * 3_600_000L
+        alerts.silenceEverything(until)
+        pod?.setSilentUntil(until)
+    }
+
     /** What the button on the home page shows. */
     fun quickChoice(now: Long): String {
         val pausable = kinds().filterNot { it.isProtected }
@@ -151,6 +162,7 @@ class WebUiAlerts(
         const val SILENT = "Stille"
         const val MAX_SILENT_HOURS = 6
         const val MAX_STALE_MINUTES = 120
+        const val MAX_ALL_SILENT_HOURS = 24
         const val LOW_RESERVOIR = "low_reservoir"
 
         /** The rule holds mg/dL a minute. The page shows the change in 5 minutes, as the arrow and the graph do. */

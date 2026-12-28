@@ -12,6 +12,7 @@ import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.O5PodStateManager
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.expiry
 import app.aaps.pump.omnipod.common.keys.OmnipodBooleanPreferenceKey
 import app.aaps.pump.omnipod.common.keys.OmnipodIntPreferenceKey
+import app.aaps.pump.omnipod.common.keys.OmnipodLongNonPreferenceKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.omnipod.omnipod5.util.nowMillis
 import kotlin.time.Duration.Companion.hours
@@ -63,7 +64,7 @@ fun buildO5ExpirationAlerts(podStateManager: O5PodStateManager, preferences: Pre
             durationInMinutes = ((userConfiguredExpirationAlarmHours ?: PodConstants.POD_EXPIRATION_ALERT_HOURS_REMAINING_DEFAULT) * 60 - 60).toShort(),
             autoOff = false,
             AlertTrigger.TimerTrigger(if (alarmActive) expirationAlarmDelay.inWholeMinutes.toShort() else 0),
-            BeepType.FOUR_TIMES_BIP_BEEP,
+            preferences.podAlertBeep(),
             BeepRepetitionType.XXX3
         ),
         AlertConfiguration(
@@ -72,7 +73,7 @@ fun buildO5ExpirationAlerts(podStateManager: O5PodStateManager, preferences: Pre
             durationInMinutes = 0,
             autoOff = false,
             AlertTrigger.TimerTrigger(if (imminentActive) expirationImminentDelay.inWholeMinutes.toShort() else 0),
-            BeepType.FOUR_TIMES_BIP_BEEP,
+            preferences.podAlertBeep(),
             BeepRepetitionType.XXX4
         )
     )
@@ -91,9 +92,18 @@ fun buildO5ExpirationAlerts(podStateManager: O5PodStateManager, preferences: Pre
             durationInMinutes = 0,
             autoOff = false,
             AlertTrigger.TimerTrigger(if (reminderActive) userExpiryReminderDelay.inWholeMinutes.toShort() else 0),
-            BeepType.FOUR_TIMES_BIP_BEEP,
+            preferences.podAlertBeep(),
             BeepRepetitionType.EVERY_MINUTE_AND_EVERY_15_MIN
         )
     )
     return alerts
 }
+
+/** The user turned the sound of the pod off for a time. */
+fun Preferences.podIsSilent(): Boolean = get(OmnipodLongNonPreferenceKey.PodSilentUntil) > nowMillis()
+
+/** Whether the pod beeps after a command of this sort. */
+fun Preferences.podBeeps(key: OmnipodBooleanPreferenceKey): Boolean = get(key) && !podIsSilent()
+
+/** The sound of a reminder. A silent one still runs, and the phone still shows it. */
+fun Preferences.podAlertBeep(): BeepType = if (podIsSilent()) BeepType.SILENT else BeepType.FOUR_TIMES_BIP_BEEP

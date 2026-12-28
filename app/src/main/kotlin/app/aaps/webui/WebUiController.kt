@@ -70,6 +70,7 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -174,7 +175,7 @@ class WebUiController(
         rxBus.toFlow(EventLoopUpdateGui::class).map { },
         bolusProgressData.state.map { }, notificationManager.notifications.map { }, alerts.choices.map { }, alerts.pauses.map { },
         profileRepository.revision.map { }, job.map { }, refresh.map { }
-    ).sample(PACE_MS.milliseconds).conflate().map { state.build(job.value).toString() }
+    ).onStart { takeControllerLimits() }.sample(PACE_MS.milliseconds).conflate().map { state.build(job.value).toString() }
 
     private fun changed() { refresh.value++ }
 
@@ -222,6 +223,8 @@ class WebUiController(
         "kilde"    -> chooseSource(a.text("v"))
         "share"    -> share(a)
         "lyd"      -> { alertSettings.setQuickChoice(a.text("v"), a.intOr("t", 1), dateUtil.now()); ok() }
+        "altstille" -> silenceEverything(a.int("t"))
+        "revers"   -> { homePrefs.reverseCorrection = a.getValue("v").jsonPrimitive.boolean; ok() }
         "varsel"   -> saveAlert(a)
         "melding"  -> message(a.text("i"), a.int("j"), host)
         "tema"     -> { useOwnSettings(); preferences.put(StringKey.GeneralDarkMode, a.text("v")); host.setTheme(); ok() }
@@ -242,14 +245,20 @@ class WebUiController(
         if (usesOldReading(a, now)) return no(OLD_READING)
         val bg = a["bg"]?.jsonPrimitive?.doubleOrNull
         val bySyringe = a.text("way") != POD
+        if (bg != null && bg < homePrefs.lowestForDose - ROUNDING) return no("Blodsukkeret er under ${WebUiText.number(homePrefs.lowestForDose, 1)} mmol/L. Behandle det før du beregner en dose.")
         val target = persistenceLayer.getTemporaryTargetActiveAt(now)
+        // A higher target for exercise makes the dose smaller. A lower one never makes it bigger here.
+        val useTarget = target != null && target.lowTarget > profile.getTargetLowMgdl()
+        val targetInForce = if (useTarget) target.lowTarget else profile.getTargetLowMgdl()
+        val percent = a.int("pst")
+        // Without the reverse correction a glucose under the target leaves the dose for the meal as it is
+        val correct = bg != null && (homePrefs.reverseCorrection || bg * Constants.MMOLL_TO_MGDL >= targetInForce)
         val wizard = bolusWizard().doCalc(
             profile = profile, profileName = profileFunction.getProfileName(), tempTarget = target, carbs = a.int("g"), cob = 0.0,
             bg = bg?.let { if (profileUtil.units == GlucoseUnit.MGDL) it * Constants.MMOLL_TO_MGDL else it } ?: 0.0,
-            correction = 0.0, percentageCorrection = a.int("pst"), useBg = bg != null, useCob = false, includeBolusIOB = true,
+            correction = 0.0, percentageCorrection = percent, useBg = correct, useCob = false, includeBolusIOB = true,
             includeBasalIOB = a.getValue("basalIob").jsonPrimitive.boolean, useSuperBolus = false,
-            // A higher target for exercise makes the dose smaller. A lower one never makes it bigger here.
-            useTT = target != null && target.lowTarget > profile.getTargetLowMgdl(), useTrend = false, useAlarm = false
+            useTT = useTarget, useTrend = false, useAlarm = false
         )
         val dose = if (bySyringe) WebUiRules.downToStep(wizard.calculatedTotalInsulin, homePrefs.penStep) else wizard.insulinAfterConstraints
         return buildJsonObject {
@@ -259,10 +268,10 @@ class WebUiController(
             put("before", WebUiRules.round2(wizard.calculatedTotalInsulin))
             putJsonArray("lines") {
                 fun line(text: String, units: Double) = addJsonArray { add(text); add(WebUiRules.round2(units)) }
-                line("Karbo, ${a.int("g")} g", wizard.insulinFromCarbs)
-                if (bg != null) line("Blodsukker, ${WebUiText.number(bg, 1)}", wizard.insulinFromBG)
-                line("Aktivt fra doser", -wizard.insulinFromBolusIOB)
-                if (abs(wizard.insulinFromBasalIOB) >= 0.005) line(if (wizard.insulinFromBasalIOB < 0) "Manglende basal" else "Aktivt fra basal", -wizard.insulinFromBasalIOB)
+                // The three parts add up to the dose, so the share the user chose is in them. It does not change the active insulin
+                line("Måltid, ${a.int("g")} g", wizard.insulinFromCarbs * percent / 100)
+                line(if (bg == null) "Korreksjon, uten blodsukker" else "Korreksjon for ${WebUiText.number(bg, 1)} mmol/L", wizard.insulinFromBG * percent / 100)
+                line("Korreksjon for aktivt insulin", -wizard.insulinFromBolusIOB - wizard.insulinFromBasalIOB)
             }
         }
     }
@@ -279,7 +288,7 @@ class WebUiController(
         val action = BatchAction.Bolus(
             insulin = insulin, carbs = carbs, carbsTimeOffsetMinutes = eatIn, carbsDurationHours = 0, recordOnly = recordOnly, notes = a.text("note"),
             timestamp = now - T.mins(if (recordOnly) a.int("tid").toLong() else 0L).msecs(),
-            iCfg = if (recordOnly) profileFunction.getRunningOrRequestedICfg() ?: return no("Insulintypen er ukjent. Velg insulin under Mer.") else null,
+            iCfg = if (recordOnly) profileFunction.getRunningOrRequestedICfg() ?: return no("Insulintypen er ukjent. Velg insulin under Innstillinger.") else null,
             eCarbsGrams = later, eCarbsDelayMinutes = if (later > 0) eatIn else 0, eCarbsDurationHours = if (later > 0) a.int("ov") else 0,
             alarm = eatIn > 0 && carbs > 0
         )
@@ -430,6 +439,7 @@ class WebUiController(
             "maxbasal" -> preferences.put(DoubleKey.ApsMaxBasal, value.coerceIn(DoubleKey.ApsMaxBasal.min, DoubleKey.ApsMaxBasal.max))
             "maxkarbo" -> preferences.put(IntKey.SafetyMaxCarbs, value.roundToInt().coerceIn(IntKey.SafetyMaxCarbs.min, IntKey.SafetyMaxCarbs.max))
             "stopp"    -> preferences.put(UnitDoubleKey.ApsLgsThreshold, (value * Constants.MMOLL_TO_MGDL).coerceIn(UnitDoubleKey.ApsLgsThreshold.minMgdl.toDouble(), UnitDoubleKey.ApsLgsThreshold.maxMgdl.toDouble()))
+            "lavest"   -> homePrefs.lowestForDose = value.coerceIn(WebUiState.LOWEST_FOR_DOSE)
             "penn"     -> homePrefs.penStep = if (value >= 1.0) 1.0 else 0.5
             else       -> return no("Ukjent grense.")
         }
@@ -475,7 +485,7 @@ class WebUiController(
         return when (a.text("k")) {
             "sprøyte" -> {
                 if (amount <= 0.0 || amount > MAX_RECORD_UNITS) return no("Skriv en dose mellom 0 og ${MAX_RECORD_UNITS.toInt()} E.")
-                val insulin = profileFunction.getRunningOrRequestedICfg() ?: return no("Insulintypen er ukjent. Velg insulin under Mer.")
+                val insulin = profileFunction.getRunningOrRequestedICfg() ?: return no("Insulintypen er ukjent. Velg insulin under Innstillinger.")
                 apply(BatchAction.Bolus(WebUiRules.round2(amount), 0, 0, 0, recordOnly = true, notes = note, timestamp = time, iCfg = insulin), Sources.InsulinDialog)
             }
 
@@ -642,7 +652,10 @@ class WebUiController(
             put("q", text)
             put("loading", table == null && !foodTable.failed)
             put("err", table == null && foodTable.failed)
-            putJsonArray("groups") { table?.groups.orEmpty().forEach { (id, name) -> addJsonArray { add(id); add(name) } } }
+            putJsonArray("groups") {
+                addJsonArray { add(CommonFoods.GROUP); add("Vanlig mat") }
+                table?.groups.orEmpty().forEach { (id, name) -> addJsonArray { add(id); add(name) } }
+            }
             putJsonArray("list") {
                 foodTable.find(text, a.text("cat"), FOODS_SHOWN).forEach { food ->
                     addJsonObject {
@@ -687,6 +700,27 @@ class WebUiController(
     private fun share(a: JsonObject): JsonObject {
         val plugin = sources.plugin(WebUiSource.ACCOUNT) as? DexcomSharePlugin ?: return no("Kilden er ikke med i denne utgaven.")
         return if (plugin.signIn(a.text("u"), a.text("p"), ShareRegion.fromName(a.text("r")))) ok() else no("Telefonen kunne ikke lagre passordet kryptert.")
+    }
+
+    private fun silenceEverything(hours: Int): JsonObject {
+        alertSettings.silenceEverything(hours, dateUtil.now())
+        // A pod that beeps now goes on until it is told to stop
+        val beeping = pod?.takeIf { hours > 0 && it.inUse() }?.takeIf { it.info().let { info -> info.active && info.hasActiveAlerts } }
+        if (beeping != null) appScope.launch { beeping.silenceAlerts() }
+        return ok()
+    }
+
+    /**
+     * Once: the largest bolus and basal the Omnipod 5 controller allows, in place of the low first values of AAPS. The user
+     * asked for the same range in both. The limit of the loop, the most active insulin, stays.
+     */
+    private fun takeControllerLimits() {
+        if (homePrefs.controllerLimitsTaken) return
+        useOwnSettings()
+        preferences.put(DoubleKey.SafetyMaxBolus, CONTROLLER_MAX_BOLUS)
+        preferences.put(DoubleKey.ApsMaxBasal, CONTROLLER_MAX_BASAL)
+        homePrefs.controllerLimitsTaken = true
+        aapsLogger.info(LTag.UI, "The limits are now $CONTROLLER_MAX_BOLUS U for a bolus and $CONTROLLER_MAX_BASAL U/h for the basal")
     }
 
     private fun saveAlert(a: JsonObject): JsonObject {
@@ -746,7 +780,9 @@ class WebUiController(
         const val TICK_MS = 30_000L
         const val PACE_MS = 200L
         const val ROUNDING = 1e-6
-        const val FOODS_SHOWN = 60
+        const val CONTROLLER_MAX_BOLUS = 30.0
+        const val CONTROLLER_MAX_BASAL = 10.0
+        const val FOODS_SHOWN = 90
         const val MAX_RECORD_UNITS = 40.0
 
         /** "Stop" belongs to a dose that was asked for this short time ago. The largest dose takes less. */

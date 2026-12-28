@@ -52,7 +52,7 @@ class HardLimitsImplTest : TestBase() {
     @Test
     fun `maxBolus returns correct value for adult`() {
         whenever(preferences.get(StringKey.SafetyAge)).thenReturn("adult")
-        assertThat(hardLimits.maxBolus()).isEqualTo(17.0)
+        assertThat(hardLimits.maxBolus()).isEqualTo(30.0)
     }
 
     @Test
@@ -70,7 +70,7 @@ class HardLimitsImplTest : TestBase() {
     @Test
     fun `maxBolus defaults to adult for unknown age`() {
         whenever(preferences.get(StringKey.SafetyAge)).thenReturn("unknown")
-        assertThat(hardLimits.maxBolus()).isEqualTo(17.0)
+        assertThat(hardLimits.maxBolus()).isEqualTo(30.0)
     }
 
     @Test

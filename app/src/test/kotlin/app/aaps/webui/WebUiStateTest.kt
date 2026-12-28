@@ -127,6 +127,7 @@ class WebUiStateTest : TestBase() {
         val home: WebUiPrefs = mock()
         whenever(home.doseLock).thenReturn(DoseLock.OFF)
         whenever(home.penStep).thenReturn(0.5)
+        whenever(home.lowestForDose).thenReturn(2.8)
         whenever(home.askedDoses).thenReturn(listOf(WebUiRules.Asked(now - hour, 5.0)))
         val alertRows: WebUiAlerts = mock()
         whenever(alertRows.quickChoice(any())).thenReturn("Lyd")

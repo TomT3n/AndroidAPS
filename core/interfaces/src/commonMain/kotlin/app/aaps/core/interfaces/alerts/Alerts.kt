@@ -150,10 +150,13 @@ fun chosenFor(kind: AlertKind, choices: Map<String, AlertChoice>): AlertChoice =
     if (kind.isProtected) AlertChoice.RING
     else choices[kind.id] ?: kind.group?.let { choices[it.id] } ?: kind.defaultChoice
 
+/** The key in [Alerts.pauses] for [Alerts.silenceEverything]. No kind has this id. */
+const val ALL_KINDS = "*"
+
 /** What this phone does with an alert of [kind] at [now]: [chosenFor], but Silent while the kind is paused ([Alerts.pauses]). */
 fun Alerts.choiceAt(kind: AlertKind, now: Long): AlertChoice {
     val chosen = chosenFor(kind, choices.value)
-    val paused = !kind.isProtected && (pauses.value[kind.id] ?: 0L) > now
+    val paused = !kind.isProtected && (pauses.value[kind.id] ?: 0L) > now || (pauses.value[ALL_KINDS] ?: 0L) > now
     return if (chosen.rings && paused) AlertChoice.SILENT else chosen
 }
 
@@ -320,6 +323,15 @@ interface Alerts {
 
     /** Ends the pause of [kinds] now: what is active of them rings, when the kind rings. */
     fun resume(kinds: Collection<AlertKind>)
+
+    /**
+     * Takes the sound, the vibration and the alarm screen from every kind until [until], the protected ones too. The cards
+     * are still shown, and what is still active rings when the time is over. 0 or a time that is over ends it now.
+     *
+     * It is not a [pause]: only a clear choice of the user for all sounds may call it, and never without an end. The end is
+     * in [pauses] under [ALL_KINDS].
+     */
+    fun silenceEverything(until: Long) {}
 
     /**
      * The sound the user chose on this phone (`_docs/ALARMS.md`, step 2e), by [AlertSetting.id]: a kind of a group

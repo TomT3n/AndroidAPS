@@ -24,7 +24,8 @@ import java.net.URL
 
 /**
  * The Norwegian food table (Matvaretabellen from Mattilsynet, CC BY 4.0). It is read once, kept on the phone, and read
- * again after some weeks. No food and no carbs are built in: without the table the list is empty.
+ * again after some weeks. Before it come the everyday foods of [CommonFoods], which are there without the internet too. A food
+ * without carbs is not shown: it does not change a dose.
  */
 @SingleIn(AppScope::class)
 @Inject
@@ -68,9 +69,12 @@ class FoodTable(private val context: Context, private val aapsLogger: AAPSLogger
     /** The words can stand in any order. A name that starts with the text comes first. */
     fun find(text: String, group: String, limit: Int): List<Food> {
         val words = text.lowercase().split(' ').filter { it.isNotBlank() }
-        return table?.foods.orEmpty()
-            .filter { food -> (group.isEmpty() || food.group == group) && words.all { food.search.contains(it) } }
-            .sortedWith(compareBy({ words.isNotEmpty() && !it.name.lowercase().startsWith(words.first()) }, { it.name.length.takeIf { words.isNotEmpty() } ?: 0 }, { it.name }))
+        fun fits(food: Food) = words.all { food.search.contains(it) }
+        val common = if (group.isEmpty() || group == CommonFoods.GROUP) CommonFoods.LIST.filter(::fits) else emptyList()
+        if (group == CommonFoods.GROUP) return common
+        return (common + table?.foods.orEmpty()
+            .filter { food -> (group.isEmpty() || food.group == group) && fits(food) }
+            .sortedWith(compareBy({ words.isNotEmpty() && !it.name.lowercase().startsWith(words.first()) }, { it.name.length.takeIf { words.isNotEmpty() } ?: 0 }, { it.name })))
             .take(limit)
     }
 
@@ -113,11 +117,13 @@ class FoodTable(private val context: Context, private val aapsLogger: AAPSLogger
                 val name = food.text("foodName") ?: return@mapNotNull null
                 val carbs = food["constituents"]?.jsonArray?.map { it.jsonObject }?.firstOrNull { it.text("nutrientId") == "Karbo" }
                     ?.takeIf { it.text("unit") == null || it.text("unit") == "g" }?.number("quantity") ?: return@mapNotNull null
-                if (carbs !in 0.0..100.0) return@mapNotNull null
+                if (carbs !in LEAST_CARBS..100.0) return@mapNotNull null
                 val portions = food["portions"]?.jsonArray.orEmpty().map { it.jsonObject }.mapNotNull { portion ->
                     val grams = portion.number("quantity")?.takeIf { it > 0.0 && (portion.text("unit") ?: "g") == "g" } ?: return@mapNotNull null
                     portion.text("portionName")?.let { Portion(it.replaceFirstChar { c -> c.uppercase() }, grams) }
                 }
+                // A portion that is shown first must say something: a slice of cucumber is 0 g
+                    .let { all -> all.filter { it.grams * carbs / 100 >= LEAST_IN_PORTION } }
                 val keywords = food["searchKeywords"]?.jsonArray.orEmpty().mapNotNull { it.jsonPrimitive.contentOrNull }
                 Food(food.text("foodId") ?: name, name, top(food.text("foodGroupId").orEmpty()), carbs, portions, (listOf(name) + keywords).joinToString(" ").lowercase())
             }
@@ -126,5 +132,9 @@ class FoodTable(private val context: Context, private val aapsLogger: AAPSLogger
         }
 
         private const val MAX_DEPTH = 8
+
+        /** Grams of carbs in 100 g. Under this a food is meat, fish, fat or a leaf. */
+        private const val LEAST_CARBS = 2.0
+        private const val LEAST_IN_PORTION = 0.5
     }
 }

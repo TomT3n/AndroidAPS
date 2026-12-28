@@ -3,8 +3,10 @@ package app.aaps.pump.omnipod.omnipod5.bledriver.pod.util
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertType
+import app.aaps.pump.omnipod.common.bledriver.pod.definition.BeepType
 import app.aaps.pump.omnipod.common.keys.OmnipodBooleanPreferenceKey
 import app.aaps.pump.omnipod.common.keys.OmnipodIntPreferenceKey
+import app.aaps.pump.omnipod.common.keys.OmnipodLongNonPreferenceKey
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.O5PodStateManager
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
@@ -72,5 +74,18 @@ class O5AlertConfigBuilderTest {
         assertThat(alerts.of(AlertType.EXPIRATION_IMMINENT).on).isTrue()
         assertThat(alerts.of(AlertType.EXPIRATION_IMMINENT).minutes).isGreaterThan(0)
         assertThat(alerts.values.none { it.minutes < 0 }).isTrue()
+    }
+
+    @Test
+    fun `in the silent time each reminder is still set but has no sound, and after it the sound is back`() {
+        alertsOfAPodWith(hoursLeft = 60)
+        whenever(preferences.get(OmnipodLongNonPreferenceKey.PodSilentUntil)).thenReturn(System.currentTimeMillis() + 3_600_000L)
+        val silent = buildO5ExpirationAlerts(podStateManager, preferences, mock<AAPSLogger>()).map { it.encoded }
+        assertThat(silent.map { it[5] }.toSet()).containsExactly(BeepType.SILENT.value)
+        assertThat(silent.all { it[0].toInt() and 0x08 != 0 }).isTrue()
+
+        whenever(preferences.get(OmnipodLongNonPreferenceKey.PodSilentUntil)).thenReturn(System.currentTimeMillis() - 1L)
+        val loud = buildO5ExpirationAlerts(podStateManager, preferences, mock<AAPSLogger>()).map { it.encoded }
+        assertThat(loud.map { it[5] }.toSet()).containsExactly(BeepType.FOUR_TIMES_BIP_BEEP.value)
     }
 }

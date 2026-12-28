@@ -63,4 +63,7 @@ interface PodControl {
     val reminderHoursBeforeExpiry: Int
     val lowReservoirUnits: Int
     fun setLowReservoirUnits(units: Int)
+
+    /** The reminders and beeps of the pod make no sound until [until] (epoch ms). 0 gives the sound back. The pod gets it at the next contact. */
+    fun setSilentUntil(until: Long)
 }

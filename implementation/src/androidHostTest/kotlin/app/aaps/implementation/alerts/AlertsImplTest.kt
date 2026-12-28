@@ -1890,6 +1890,20 @@ class AlertsImplTest : TestBase() {
         assertThat(sut.choices.value).isEmpty()
     }
 
+    @Test
+    fun `with everything silent a protected kind makes no sound, keeps its card, and rings when the time is over`() {
+        sut.silenceEverything(now + 60 * minute)
+        sut.raise(Alert(kind = BgAlert.URGENT_LOW, key = "low", severity = AlertSeverity.CRITICAL, title = BgAlert.URGENT_LOW.title, raisedAt = 500L))
+
+        assertThat(alertPlatform.screens).isEmpty()
+        assertThat(cards()).hasSize(1)
+        assertThat(cards().single().sound).isNull()
+
+        sut.silenceEverything(0L)
+        assertThat(alertPlatform.screens).containsExactly("low")
+        assertThat(cards().single().sound).isNotNull()
+    }
+
     // ---- pauses (step 2d) ---------------------------------------------------------------------------
 
     @Test

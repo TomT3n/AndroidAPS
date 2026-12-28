@@ -25,7 +25,6 @@ import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertConfiguration
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertTrigger
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.BeepRepetitionType
-import app.aaps.pump.omnipod.common.bledriver.pod.definition.BeepType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodConstants
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.ProgramReminder
@@ -43,6 +42,8 @@ import app.aaps.pump.omnipod.omnipod5.bledriver.comm.runPodOperation
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.definition.O5_FIXED_NONCE
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.state.O5PodStateManager
 import app.aaps.pump.omnipod.omnipod5.bledriver.pod.util.buildO5ExpirationAlerts
+import app.aaps.pump.omnipod.omnipod5.bledriver.pod.util.podAlertBeep
+import app.aaps.pump.omnipod.omnipod5.bledriver.pod.util.podBeeps
 import app.aaps.pump.omnipod.omnipod5.history.O5History
 import app.aaps.pump.omnipod.omnipod5.util.I8n
 import app.aaps.pump.omnipod.omnipod5.util.nowMillis
@@ -145,7 +146,7 @@ internal class O5PodActivation(
                                 AlertConfiguration(
                                     AlertType.LOW_RESERVOIR, enabled = true, durationInMinutes = 0, autoOff = false,
                                     AlertTrigger.ReservoirVolumeTrigger((lowReservoirAlertUnits * 10).toShort()),
-                                    BeepType.FOUR_TIMES_BIP_BEEP, BeepRepetitionType.XXX
+                                    preferences.podAlertBeep(), BeepRepetitionType.XXX
                                 )
                             )
                         )
@@ -165,7 +166,7 @@ internal class O5PodActivation(
                         listOf(
                             AlertConfiguration(
                                 AlertType.EXPIRATION, enabled = true, durationInMinutes = 55, autoOff = false,
-                                AlertTrigger.TimerTrigger(5), BeepType.FOUR_TIMES_BIP_BEEP, BeepRepetitionType.XXX5
+                                AlertTrigger.TimerTrigger(5), preferences.podAlertBeep(), BeepRepetitionType.XXX5
                             )
                         )
                     )
@@ -232,7 +233,7 @@ internal class O5PodActivation(
             if (podStateManager.activationProgress.isBefore(ActivationProgress.PROGRAMMED_BASAL)) {
                 val profile = pumpSync.expectedPumpState().profile ?: throw IllegalStateException("No profile set")
                 val basalProgram = mapProfileToBasalProgram(profile, PumpType.OMNIPOD_5)
-                val basalBeeps = preferences.get(OmnipodBooleanPreferenceKey.BasalBeepsEnabled)
+                val basalBeeps = preferences.podBeeps(OmnipodBooleanPreferenceKey.BasalBeepsEnabled)
                 val cmd = ProgramBasalCommand.Builder()
                     .setUniqueId(requirePodId())
                     .setSequenceNumber(nextSeq())

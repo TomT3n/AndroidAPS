@@ -21,6 +21,8 @@ import app.aaps.pump.omnipod.common.bledriver.pod.response.SetUniqueIdResponse
 import app.aaps.pump.omnipod.common.bledriver.pod.response.VersionResponse
 import app.aaps.pump.omnipod.common.util.PodTimeZone
 import app.aaps.pump.omnipod.omnipod5.util.nowMillis
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlin.math.roundToInt
 
@@ -314,6 +316,7 @@ interface O5PodStateManager {
      *  suspend/resume the user/algorithm caused intentionally). */
     var suspendAlertsEnabled: Boolean
 
+    @OptIn(ExperimentalSerializationApi::class)
     @Serializable
     data class SyncedAlertSettings(
         val expirationReminderEnabled: Boolean,
@@ -321,7 +324,9 @@ interface O5PodStateManager {
         val expirationAlarmEnabled: Boolean,
         val expirationAlarmHours: Int,
         val lowReservoirAlertEnabled: Boolean,
-        val lowReservoirAlertUnits: Int
+        val lowReservoirAlertUnits: Int,
+        /** Set without a sound, see [app.aaps.pump.omnipod.common.keys.OmnipodLongNonPreferenceKey.PodSilentUntil]. */
+        @EncodeDefault(EncodeDefault.Mode.NEVER) val silent: Boolean = false
     )
 
     /** The alert preference values last successfully pushed to the pod - null until
