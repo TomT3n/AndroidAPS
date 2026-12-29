@@ -112,6 +112,11 @@ object WebUiRules {
     /** The wait after [failures] tries with no answer: short at first, then up to 10 minutes. */
     fun podRetryMs(failures: Int): Long = if (failures <= 0) 0L else minOf(POD_CHECK_MS, 15_000L shl minOf(failures - 1, 6))
 
+    private val NOT_A_NUMBER = Regex("(?<=[:,\\[])-?(NaN|Infinity)(?=[,\\]}])")
+
+    /** JSON has no NaN. One of them would make the whole text unreadable, and the page would stand still. */
+    fun validJson(text: String): String = NOT_A_NUMBER.replace(text, "null")
+
     fun round1(value: Double): Double = round(value * 10) / 10
     fun round2(value: Double): Double = round(value * 100) / 100
 

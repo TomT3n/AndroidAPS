@@ -61,7 +61,6 @@ class RawPreferenceStoreScanTest {
         // key, including ones they have never heard of, so going through `Preferences` would defeat
         // the purpose rather than serve it.
         "implementation/src/androidMain/kotlin/app/aaps/implementation/maintenance/ImportExportPrefsImpl.kt" to "the import/export itself - it copies the whole store by design",
-        "implementation/src/commonMain/kotlin/app/aaps/implementation/maintenance/LocalImportExportPrefs.kt" to "the multiplatform half of the same import/export",
         "implementation/src/commonMain/kotlin/app/aaps/implementation/maintenance/formats/PrefsTransfer.kt" to "reads and writes the whole store for a transfer",
         // Deliberately below `Preferences`, and the reason is the opposite of carelessness. It writes
         // an import as ONE `edit(commit = true)` and then calls `Preferences.reloadFromStore()` once.
@@ -93,21 +92,16 @@ class RawPreferenceStoreScanTest {
         "implementation/src/commonMain/kotlin/app/aaps/implementation/maintenance/cloud/CloudStorageManager.kt" to "moves export files to and from cloud storage",
         "implementation/src/commonMain/kotlin/app/aaps/implementation/maintenance/cloud/GoogleDriveProvider.kt" to "cloud export, shared part",
         "implementation/src/androidMain/kotlin/app/aaps/implementation/maintenance/cloud/AndroidGoogleDriveProvider.kt" to "cloud export, Android part",
-        "implementation/src/iosMain/kotlin/app/aaps/implementation/maintenance/cloud/IosGoogleDriveProvider.kt" to "cloud export, iOS part",
         "implementation/src/jvmMain/kotlin/app/aaps/implementation/maintenance/cloud/DesktopGoogleDriveProvider.kt" to "cloud export, desktop part",
         "implementation/src/commonMain/kotlin/app/aaps/implementation/maintenance/cloud/GoogleTokens.kt" to "holds the cloud token store the providers above use",
 
         // --- Runs before DI exists ---
         "implementation/src/androidMain/kotlin/app/aaps/implementation/utils/fabric/FabricPrivacyImpl.kt" to "reads before the graph is built (DI cycle)",
-        "implementation/src/iosMain/kotlin/app/aaps/implementation/utils/fabric/FabricPrivacyImpl.kt" to "same, on iOS",
 
         // --- Wiring, which hands the store to the things above ---
         "app/src/main/kotlin/app/aaps/di/metro/AppRootGraph.kt" to "DI wiring",
         "app/src/main/kotlin/app/aaps/di/metro/MetroGraphs.kt" to "DI wiring",
         "app/src/main/kotlin/app/aaps/di/metro/SharedImplBindings.kt" to "DI wiring",
-        "desktop/shell/src/main/kotlin/app/aaps/desktop/shell/di/DesktopPlatformBindings.kt" to "DI wiring, desktop",
-        "ios/shell/src/iosMain/kotlin/app/aaps/ios/shell/di/IosPlatformBindings.kt" to "DI wiring, iOS",
-        "shared/clientbindings/src/commonMain/kotlin/app/aaps/shared/clientbindings/ClientGraphBindings.kt" to "DI wiring, shared client bindings",
     )
 
     /**
@@ -118,8 +112,6 @@ class RawPreferenceStoreScanTest {
     private val toDo: Map<String, String> = mapOf(
         "pump/combov2/src/main/kotlin/info/nightscout/pump/combov2/AAPSPumpStateStore.kt" to
             "ComboV2 pump state. Deferred WITH a migration (agreed 2026-09-22) - the values are live pump state, so they have to be carried across, not abandoned. Plan 3.1.2.",
-        "pump/combov2/src/main/kotlin/info/nightscout/pump/combov2/ComboV2Plugin.kt" to "ComboV2, same migration",
-        "pump/combov2/src/main/kotlin/info/nightscout/pump/combov2/Delegates.kt" to "ComboV2, same migration",
         "pump/insight/src/main/kotlin/app/aaps/pump/insight/utils/PairingDataStorage.kt" to
             "Insight pump pairing. Open question 6.2: moving it into registered keys would make 'restore pump configuration' work after a reinstall, but it would also put a pump secret in the export file. Needs an answer before it moves.",
         // Added with the Dexcom ONE+ / G7 driver. This file stores the driver's own sensor state: the

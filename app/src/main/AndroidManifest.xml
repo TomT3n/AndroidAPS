@@ -30,6 +30,11 @@
     <!-- ComposeMainActivity hides the overlays of other apps, so they cannot trick a tap (tapjacking). -->
     <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
 
+    <!-- A library asks for the advertising id. This app shows no advertising and must not have it. -->
+    <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_ADSERVICES_ATTRIBUTION" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_ADSERVICES_AD_ID" tools:node="remove" />
+
     <application
         android:name="app.aaps.MainApp"
         android:allowBackup="false"

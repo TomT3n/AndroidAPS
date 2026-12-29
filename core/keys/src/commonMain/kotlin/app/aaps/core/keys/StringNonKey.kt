@@ -13,9 +13,6 @@ enum class StringNonKey(
 ) : StringNonPreferenceKey {
 
     QuickWizard(key = "QuickWizard", defaultValue = "[]", sync = SyncSpec(SyncChannel.Cold, SyncDirection.Bidirectional)),
-    WearCwfWatchfaceName(key = "wear_cwf_watchface_name", defaultValue = ""),
-    WearCwfAuthorVersion(key = "wear_cwf_author_version", defaultValue = ""),
-    WearCwfFileName(key = "wear_cwf_filename", defaultValue = ""),
     // Short lived caches of what is in flight to the pump, and deliberately NOT exportable: they
     // belong to this install and this pump, and another phone's pending boluses landing here would be
     // matched against this pump's history. They still survive a restart - that is the preference
@@ -37,7 +34,6 @@ enum class StringNonKey(
      */
     ActivePumpType(key = "active_pump_type", defaultValue = "", exportable = false),
     ActivePumpSerialNumber(key = "active_pump_serial_number", defaultValue = "", exportable = false),
-    SmsOtpSecret("smscommunicator_otp_secret", defaultValue = ""),
     TotalBaseBasal("TBB", defaultValue = "10.00"),
     // New key names because the format changed from XStream XML to JSON. Renaming rather than
     // detecting the old format means the new code simply finds nothing and starts empty, instead of
@@ -110,29 +106,6 @@ enum class StringNonKey(
     GoogleDriveFolderId(key = "google_drive_folder_id", defaultValue = ""),
     GoogleDriveRefreshToken(key = "google_drive_refresh_token", defaultValue = ""),
 
-    // NSCv3 client-control pairing (excluded from export — secrets / monotonic state)
-    NsClientControlAuthorizedClients(key = "nsclient_control_authorized_clients", defaultValue = "[]", exportable = false),
-    NsClientControlOwnInstallId(key = "nsclient_control_own_install_id", defaultValue = "", exportable = false),
-    NsClientControlMasterInstallId(key = "nsclient_control_master_install_id", defaultValue = "", exportable = false),
-    NsClientControlClientId(key = "nsclient_control_client_id", defaultValue = "", exportable = false),
-    NsClientControlMasterSecretEnc(key = "nsclient_control_master_secret_enc", defaultValue = "", exportable = false),
-    // Client: this phone's role on the master (ClientRole name), read from the master's roster. Empty = not known
-    // yet (just paired); the client then shows as little as ReadOnly until the roster arrives. Cleared on unpair.
-    NsClientControlRole(key = "nsclient_control_role", defaultValue = "", exportable = false),
-    // Client: the secret before the key exchange replaced it, wrapped like the current one. Kept only to check answers
-    // the master signed before it took the new secret; dropped at the first answer signed with the new one.
-    NsClientControlPreviousSecretEnc(key = "nsclient_control_previous_secret_enc", defaultValue = "", exportable = false),
-    // Client: the key exchange started by the last hello. The public key (not secret) and the private key, wrapped.
-    NsClientControlKeyExchangePublic(key = "nsclient_control_key_exchange_public", defaultValue = "", exportable = false),
-    NsClientControlKeyExchangePrivateEnc(key = "nsclient_control_key_exchange_private_enc", defaultValue = "", exportable = false),
-    // Master: its key for signing the settings docs (MasterSigningKey). The public key (not secret) and the private key,
-    // wrapped. Not exported: a new phone makes its own, and its clients pair again anyway.
-    NsClientControlSigningPublic(key = "nsclient_control_signing_public", defaultValue = "", exportable = false),
-    NsClientControlSigningPrivateEnc(key = "nsclient_control_signing_private_enc", defaultValue = "", exportable = false),
-    // Client: the master's public key for its settings docs (MasterDocVerifier), from a pong or the QR code, and the
-    // Nightscout address it belongs to: with another address it is not used.
-    NsClientControlMasterSigningKey(key = "nsclient_control_master_signing_key", defaultValue = "", exportable = false),
-    NsClientControlMasterSigningKeyUrl(key = "nsclient_control_master_signing_key_url", defaultValue = "", exportable = false),
     // The alerts the user silenced, and until when (Alerts). The key keeps its first name. Kept so a restart does not ring them before
     // the silence ends. Not exportable: the alerts belong to this install and its pump.
     AlertSilences(key = "pump_alert_silences", defaultValue = "[]", exportable = false),

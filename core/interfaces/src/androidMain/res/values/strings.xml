@@ -55,7 +55,6 @@
     <string name="yesterday">Yesterday</string>
     <string name="values_with_dash" comment="Two values with a dash between them, for a range or a day and its date. Example: 6:00 - 10:00, or Today - 10/23/2026">%1$s - %2$s</string>
     <string name="values_with_comma" comment="Two parts of one text with a comma between them. Example: BG: 7.5, Delta: +0.3">%1$s, %2$s</string>
-    <string name="values_with_slash" comment="Two values with a slash between them. Example: 0.01 / 0.05">%1$s / %2$s</string>
     <string name="value_with_detail" comment="A value and a detail about it in brackets. Example: 0.85 U/h (STD), or 20 g (-15 min)">%1$s (%2$s)</string>
     <string name="time_frame_hours_minutes" comment="A duration, short. h=hours, the mark after the minutes means minutes. %1$d=hours, %2$d=minutes. Example: 1h 30'">%1$dh %2$d\'</string>
     <string name="time_frame_minutes" comment="A duration in minutes, short. The mark after the number means minutes. %1$d=minutes. Example: 30'">%1$d\'</string>
@@ -102,10 +101,6 @@
     <string name="pref_show_complication3">Show Complication 3</string>
     <string name="pref_show_complication4">Show Complication 4</string>
     <string name="pref_show_complication5">Show Complication 5</string>
-    <string name="default_custom_watchface_comment">Default watchface, tap the EXPORT TEMPLATE button to generate a template</string>
-    <string name="default_custom_watchface_external_comment">Default watchface including external views for followers, tap the EXPORT TEMPLATE button to generate a template</string>
-    <string name="wear_default_watchface">Default Watchface</string>
-    <string name="wear_more_watchfaces">More watchfaces</string>
     <string name="temp_basal_absolute_rate">%1$.2f U/h @%2$s %3$d/%4$d\'</string>
     <string name="temp_basal_percent_rate">%1$.2f%% @%2$s %3$d/%4$d\'</string>
     <string name="temp_basal_extended_bolus">E %1$.2f U/h @%2$s %3$d/%4$d min</string>
@@ -224,7 +219,6 @@
     <string name="alert_kind_bg_persistent_high" comment="Name of a kind of glucose alarm, and the title of its alarm: glucose high for a long time and not coming down">Persistent high</string>
     <string name="alert_kind_bg_falling_fast" comment="Name of a kind of glucose alarm, and the title of its alarm: glucose going down quickly">Falling fast</string>
     <string name="alert_kind_bg_rising_fast" comment="Name of a kind of glucose alarm, and the title of its alarm: glucose going up quickly">Rising fast</string>
-    <string name="alert_kinds_group_nightscout" comment="Heading of the group of the alerts that come from Nightscout in the alert settings">Nightscout</string>
     <string name="alert_kind_ns_announcement" comment="Name of a kind of alert in the alert settings, and the title of its card: an announcement someone wrote in the careportal of Nightscout">Nightscout announcement</string>
     <string name="alert_kind_bg_predicted_low" comment="Name of a kind of glucose alarm, and the title of its alarm: the loop predicts a low glucose soon">Predicted low</string>
     <string name="bg_alarm_rate_text" comment="Text of a falling or rising fast alarm. %1$s=the glucose with its unit, %2$s=how much it changes in one minute, %3$s=the unit. Example: BG 6.2 mmol/l, 0.17 mmol/l per minute">BG %1$s, %2$s %3$s per minute</string>

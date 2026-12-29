@@ -78,15 +78,10 @@ class ContributedBindingsTest {
         assertThat(root.sceneIconResolver).isSameInstanceAs(root.sceneIconResolver)
         assertThat(root.processedDeviceStatusData).isSameInstanceAs(root.processedDeviceStatusData)
         assertThat(root.lastLocationDataContainer).isSameInstanceAs(root.lastLocationDataContainer)
-        // Its init starts six channel consumers on the app scope; a second copy would consume the same
-        // requests twice and write every incoming NS record to the database twice.
-        assertThat(root.storeDataForDb).isSameInstanceAs(root.storeDataForDb)
         assertThat(root.sceneExecutor).isSameInstanceAs(root.sceneExecutor)
         // The inbox the broadcast receivers hand data to - two of them means dropped readings.
         assertThat(root.dataInbox).isSameInstanceAs(root.dataInbox)
         assertThat(root.activePlugin).isSameInstanceAs(root.activePlugin)
-        // One object bound to two interfaces, as the two @Binds were. It holds the config it read from
-        // Nightscout, so a second copy would answer from an empty one.
         assertThat(root.profileSwitchSilentGate).isSameInstanceAs(root.profileSwitchSilentGate)
         // Holds the queue of pending pump commands and the one being performed. A second copy would
         // accept commands that the copy the pump driver reads never sees.
@@ -102,7 +97,6 @@ class ContributedBindingsTest {
         // A multibinding hands out a fresh Set each read; what has to be shared is the provider in it.
         assertThat(root.cloudStorageProviders.single()).isSameInstanceAs(root.cloudStorageProviders.single())
         assertThat(root.constraintsChecker).isSameInstanceAs(root.constraintsChecker)
-        assertThat(root.nsClientRepository).isSameInstanceAs(root.nsClientRepository)
     }
 
     @Test

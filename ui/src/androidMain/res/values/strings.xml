@@ -319,7 +319,6 @@
     <string name="recalculate">Recalculate</string>
 
     <!--    Widget-->
-    <string name="use_black_color">Use black color</string>
     <string name="until_changed">Until changed</string>
     <!--    Permissions-->
     <string name="permission_sheet_title">Permissions Required</string>
@@ -364,11 +363,6 @@
     <string name="quick_launch_category_temp_target">Temp Target Presets</string>
     <string name="quick_launch_category_quick_wizard">Quick Wizard</string>
     <string name="quick_launch_category_automation">Automation</string>
-    <string name="quick_launch_all_selected">All items selected</string>
-    <string name="quick_launch_no_quick_wizard">Add Quick Wizard entries to use them here</string>
-    <string name="quick_launch_no_automation">Create user automation actions to use them here</string>
-    <string name="quick_launch_no_tt_presets">Add Temp Target presets to use them here</string>
-    <string name="quick_launch_no_profiles">Create profiles in Local Profile to use them here</string>
     <string name="quick_launch_edit_profile_preset">Edit profile preset</string>
     <string name="quick_launch_profile_permanent">Permanent</string>
     <string name="select_arrow">Select Arrow</string>
@@ -396,12 +390,9 @@
 
 
 
-<string name="eversense_calibration_not_connected">Not connected — reconnecting to the transmitter…</string>
-
-<string name="eversense_calibration_send_failed">Calibration failed — check the transmitter connection and try again</string>
 
 
-    <string name="eversense_calibration_rapid_change_warning">Glucose is changing rapidly. Calibration during a rapid rise or fall may be unreliable. Follow the Eversense calibration guidance. You can still submit this value.</string>
+
 
     <!-- Alert kinds: Ring, Silent or Off for each kind of alert, on this phone -->
     <string name="alert_kinds_title">Alert kinds</string>

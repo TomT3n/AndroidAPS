@@ -158,7 +158,7 @@ class SplitDose(
             throw e
         } catch (e: Exception) {
             aapsLogger.error(LTag.UI, "Split dose ended by an error", e)
-            current.value?.let { tell(givenSince(it.startedAt), it.total, "Noe gikk galt i appen.") }
+            current.value?.let { plan -> tell(runCatching { givenSince(plan.startedAt) }.getOrDefault(plan.given), plan.total, "Noe gikk galt i appen.") }
         } finally {
             clear()
             runCatching { lock?.release() }

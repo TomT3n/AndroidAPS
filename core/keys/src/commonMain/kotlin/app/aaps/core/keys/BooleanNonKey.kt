@@ -48,12 +48,5 @@ enum class BooleanNonKey(
     // The one card that says AAPS has its own BG alarms now, shown once after the update (`_docs/ALARMS.md`, step 2).
     BgAlarmsIntroShown("bg_alarms_intro_shown", false, exportable = false),
 
-    // Client: the pairing secret has been replaced by the key exchange in the hello. Until then the client sends a hello
-    // with a key on each connection, which is also how a phone paired from a QR code says hello at all. Belongs to the
-    // pairing.
-    NsClientControlSecretReplaced("nsclient_control_secret_replaced", false, exportable = false),
 
-    // The user has read the notice about how AAPS now uses Nightscout (a master only uploads). Exported with the
-    // settings, so a new phone set up from them does not show it again.
-    NsClientSyncChangeNoticeShown("nsclient_sync_change_notice_shown", false),
 }

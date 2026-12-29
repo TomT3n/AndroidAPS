@@ -104,6 +104,30 @@ class WebUiControllerTest : TestBase() {
     }
 
     @Test
+    fun `a dose the user looked at for too long is not given, also not in parts`() = runBlocking {
+        whenever(prefs.splitPart).thenReturn(5.0)
+        whenever(prefs.splitPause).thenReturn(5.0)
+        whenever(split.isAllowed()).thenReturn(true)
+        prepared(12.0)
+        for (extra in listOf("", ""","del":true""")) {
+            whenever(dateUtil.now()).thenReturn(NOW)
+            assertThat(call("prepare", dose(units = 12.0).dropLast(1) + "$extra}").isOk()).isTrue()
+            whenever(dateUtil.now()).thenReturn(NOW + 5 * 60_000L + 1)
+            assertThat(call("commit", """{"id":7}""").isOk()).isFalse()
+        }
+        verify(executor, times(2)).discard(7L)
+        verify(split, never()).start(any(), any(), any())
+        confirmed(times = 0)
+        Unit
+    }
+
+    @Test
+    fun `a fault in what the page shows does not end the app`() = runBlocking {
+        assertThat(aapsLogger.quietly<Int>("test") { error("broken") }).isNull()
+        assertThat(aapsLogger.quietly("test") { 3 }).isEqualTo(3)
+    }
+
+    @Test
     fun `a dose in parts is handed over as parts and not given at once`() = runBlocking {
         whenever(prefs.splitPart).thenReturn(5.0)
         whenever(prefs.splitPause).thenReturn(5.0)

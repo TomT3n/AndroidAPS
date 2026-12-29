@@ -20,7 +20,6 @@
     <string name="insulin_migration_default_dia_used" comment="Shown once after the database migration when the insulin was known but its duration (DIA) was not. %1$.1f is the duration in hours, e.g. 9.0, %2$s is the insulin name, e.g. Lyumjev. The already migrated records are NOT corrected later.">Older records had no insulin duration, so %1$.1f hours was used for %2$s. Check your insulin settings — already migrated records are not updated afterwards.</string>
 
     <!--       Stats -->
-    <string name="carbs_short" comment="max 6 characters">Carbs</string>
 
     <!--    PumpStatusGenerator-->
     <string name="short_status_last_connection">LastConn: %1$d min ago</string>
@@ -112,21 +111,7 @@
     <string name="csv_upload_error">Error occurred while uploading CSV to cloud</string>
     <string name="uploading_to_cloud">Uploading to cloud...</string>
     <string name="cloud_directory_path">Cloud directory: %1$s</string>
-    <string name="google_drive_token_refresh_failed">Unable to refresh Google Drive access token</string>
-    <string name="google_drive_token_refresh_error">Unable to refresh Google Drive access token: %1$s</string>
-    <string name="google_drive_connection_test_failed">Google Drive connection test failed</string>
     <string name="google_drive_connect_error">Unable to connect to Google Drive: %1$s</string>
-    <string name="google_drive_list_folders_failed">Failed to list Google Drive folders</string>
-    <string name="google_drive_list_folders_error">Error listing folders: %1$s</string>
-    <string name="google_drive_upload_no_id">Upload succeeded but no id returned</string>
-    <string name="google_drive_upload_verify_failed">Upload verification failed</string>
-    <string name="google_drive_upload_failed">Upload failed: %1$s</string>
-    <string name="google_drive_upload_error">Error uploading file: %1$s</string>
-    <string name="google_drive_folder_access_error">Cannot create or access destination folder: %1$s</string>
-    <string name="google_drive_list_settings_failed">Failed to list settings files</string>
-    <string name="google_drive_list_settings_error">Error listing settings files: %1$s</string>
-    <string name="google_drive_download_failed">Failed to download file</string>
-    <string name="google_drive_download_error">Error downloading file: %1$s</string>
     <string name="google_drive_authorized">Google Drive Authorized</string>
     <string name="google_drive_reauth_required">Please clear settings and re-authorize Google Drive</string>
 </resources>

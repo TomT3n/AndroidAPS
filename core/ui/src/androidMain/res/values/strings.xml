@@ -1,11 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="error_field_must_not_be_empty">The field must not be empty</string>
-    <string name="error_mustbe4hexadidits">Must be 4 characters of ABCDEF0123456789</string>
-    <string name="authorized_clients_manage_label">Authorized clients</string>
-    <string name="authorized_clients_manage_desc">Manage paired client devices controlling this master.</string>
-    <string name="pair_with_master_manage_label">Pair with master</string>
-    <string name="pair_with_master_manage_desc">Enter a master\'s pairing PIN to let this client send signed commands.</string>
     <!--    General-->
     <string name="treatments">Treatments</string>
     <string name="treatments_history">Treatments history</string>
@@ -18,7 +13,6 @@
     <string name="hide_invalidated">Hide invalidated</string>
     <string name="more_options">More options</string>
     <string name="refresh">Refresh</string>
-    <string name="no_history_records">No records found</string>
     <string name="error">Error</string>
     <string name="navigation_error_screen_not_found">Screen could not be opened (not available in this configuration)</string>
     <string name="profile_set_ok">Basal profile in pump updated</string>
@@ -33,7 +27,6 @@
     <string name="pump_base_basal_rate_dynamic">%1$s U/h</string>
     <string name="pump_not_initialized_profile_not_set">Pump not initialized, profile not set!</string>
     <string name="failed_update_basal_profile">Failed to update basal profile</string>
-    <string name="no_valid_basal_rate">No valid basal rate read from pump</string>
     <string name="limiting_iob">Limiting IOB to %1$.1f U because of %2$s</string>
     <string name="loop_disabled_by_user">Loop disabled by user</string>
     <string name="event_type">Event type</string>
@@ -48,7 +41,6 @@
     <string name="virtual_pump">Virtual Pump</string>
     <string name="constraints">Constraints</string>
     <string name="superbolus">Superbolus</string>
-    <string name="pump_paused">Pump paused</string>
     <string name="and">And</string>
     <string name="patient_name_default" comment="This is default patient display name, when user does not provide real one">User</string>
     <string name="result">Result</string>
@@ -107,7 +99,6 @@
     <string name="paused">Paused</string>
     <string name="running">Running</string>
     <string name="tdd_total">TDD Total</string>
-    <string name="tdd_old_data">Old data</string>
     <string name="goingtodeliver">Going to deliver %1$.2f U</string>
     <string name="carbs_not_saved_after_bolus">Bolus delivered, but the carbs could not be saved. Please enter the carbs again.</string>
     <string name="androidaps_start">AAPS started</string>
@@ -149,7 +140,6 @@
     <string name="isf_label">ISF</string>
     <string name="basal_label">Basal</string>
     <string name="target_label">Target</string>
-    <string name="dia_long_label">Duration of Insulin Action</string>
     <string name="ic_long_label">Insulin to Carb ratio</string>
     <string name="isf_long_label">Insulin Sensitivity Factor</string>
     <string name="basal_long_label">Basal rate</string>
@@ -157,10 +147,8 @@
     <string name="shortgram">g</string>
     <string name="shortpercent">%</string>
     <string name="virtualpump_resultok">OK</string>
-    <string name="pump_time_updated">Pump time updated</string>
     <string name="exit">Exit</string>
     <string name="removerecord">Remove record</string>
-    <string name="loopisdisabled">Loop is disabled</string>
     <string name="alarm">Alarm</string>
     <string name="exportsettings">Export Settings</string>
     <string name="disableloop">Disable loop</string>
@@ -199,7 +187,6 @@
     <string name="duration_label">Duration</string>
     <string name="shortgramm">g</string>
     <string name="pump_running">Pump running</string>
-    <string name="notconfigured">Not configured</string>
     <string name="loop_suspended_by_dst">Loop suspended by DST</string>
     <string name="required">req</string>
     <string name="carbs_required_amount" comment="Under the COB value in the overview: the carbs the loop asks you to eat. %1$s=the amount with its unit. Example: 45 g required">%1$s required</string>
@@ -244,7 +231,6 @@
     <string name="remove_not_on_master" comment="Shown on a client when removing records. %1$d = number of records the master does not have. Example: The master does not have 2 of these entries. They are not removed.">The master does not have %1$d of these entries. They are not removed.</string>
     <string name="overview_treatment_label">Treatment</string>
     <string name="copytolocalprofile">Create new profile from this profile?</string>
-    <string name="wear_wizard_settings">Wear Wizard Settings</string>
     <string name="bolus_iob_label">Bolus IOB</string>
     <string name="treatments_wizard_basaliob_label">Basal IOB</string>
     <string name="invalid">INVALID</string>
@@ -277,11 +263,7 @@
     <string name="dia">DIA</string>
     <string name="ic_short">IC</string>
     <string name="isf_short">ISF</string>
-    <string name="canceling_tbr_failed">Canceling of temporary basal failed</string>
-    <string name="canceling_eb_failed">Canceling of extended bolus failed</string>
     <string name="iob_label">Insulin on Board (IOB)</string>
-    <string name="loopstatus_targets">TARGETS:</string>
-    <string name="loopstatus_OAPS_result">OAPS RESULT:</string>
     <string name="extended_bolus_data_point_graph">%1$.2f U ( %2$.2f U/h )</string>
     <string name="temp_basal_tsf_fake_extended">%1$.2f U/h (%2$.2fE) @%3$s</string>
     <string name="temp_basal_tsf_absolute">%1$.2f U/h @%2$s</string>
@@ -293,7 +275,6 @@
     <string name="configbuilder_nightscoutversion_label">Nightscout version:</string>
     <string name="not_available_full">Not available</string>
     <string name="not_implemented_yet">This function is not ready on this platform yet</string>
-    <string name="not_available_on_platform">This function is not available on this platform</string>
     <string name="engineering_mode_enabled">Engineering mode enabled</string>
     <string name="back">Back</string>
     <string name="next">Next</string>
@@ -386,7 +367,6 @@
     <string name="careportal_openapsoffline">OpenAPS Offline</string>
     <string name="pump_battery_change">Pump Battery Change</string>
     <string name="temporary_target">Temporary target</string>
-    <string name="temporary_targets">Temporary targets</string>
     <string name="running_mode">Running mode</string>
     <string name="running_mode_desc">Close or open the loop, suspend it, or disconnect the pump</string>
     <string name="running_mode_change_not_allowed">Running mode change not available</string>
@@ -398,9 +378,6 @@
     <string name="scene_deactivate">End Scene</string>
     <string name="scene_active">Active</string>
     <string name="scene_ended">Scene ended</string>
-    <string name="scene_end_active">End active scene</string>
-    <string name="scene_skip_to_label" comment="Confirmation line shown above the name of the follow-up scene that will start instead">Skip to</string>
-    <string name="scene_end_follow_up_not_started" comment="%1$s=name of the follow-up scene. Shown when ending a scene without starting its follow-up">Follow-up %1$s will not start</string>
     <string name="scene_confirm_activate">Activate scene \"%1$s\"?</string>
     <string name="scene_confirm_deactivate">End scene \"%1$s\" and revert changes?</string>
     <string name="scene_conflict_active_tt">Active temporary target will be replaced</string>
@@ -459,10 +436,6 @@
     <string name="client_role_meal_assistant" comment="Short label of a client role on a segmented button: may give boluses and enter carbs">Meals</string>
     <string name="client_role_caregiver" comment="Short label of a client role on a segmented button: may use everything but not change settings">Caregiver</string>
     <string name="client_role_admin" comment="Short label of a client role on a segmented button: may also change settings and presets">Admin</string>
-    <string name="client_role_title">Role</string>
-    <string name="client_role_line" comment="%1$s = the role of this phone on the main phone, e.g. Meals">Role: %1$s</string>
-    <string name="client_roles_info_open">About roles</string>
-    <string name="client_roles_info">Each paired phone has a role. The main phone checks it for every command, and the phone shows only what its role allows. A new role takes effect at once, without pairing again.\n\nRead-only: the phone stays paired, but only shows data.\n\nMeals: bolus, bolus wizard, QuickWizard and carbs. It can also stop a running bolus. Carbs entered here can make the loop give more insulin.\n\nCaregiver: everything a user does in AAPS, like temp targets, profile and insulin switches, loop mode, temp basal, extended bolus, scenes, careportal events, calibrations and removing records. It cannot change settings or presets.\n\nAdmin: everything, settings and presets included (QuickWizard, temp target presets, scenes, profiles, automation, insulin).</string>
     <string name="client_read_only_banner">This phone is in read-only mode on the main phone.</string>
     <string name="scene_lock_reason_master_offline">Master disconnected</string>
     <string name="scene_lock_reason_control_disabled">Remote control disabled</string>
@@ -474,7 +447,6 @@
     <string name="clientcontrol_action_activate_scene">Activate scene %1$s</string>
     <string name="clientcontrol_action_deactivate_scene">End scene</string>
     <string name="clientcontrol_action_change_scene" comment="%1$s=name of the running scene. Shown while the change is sent to the main phone. Example: Change scene Sport">Change scene %1$s</string>
-    <string name="clientcontrol_action_update_settings">Update settings</string>
     <string name="clientcontrol_action_deliver_bolus">Deliver bolus</string>
     <string name="clientcontrol_action_eat_reminder">Change eat reminder</string>
 
@@ -504,7 +476,6 @@
     <string name="clientcontrol_fail_bolus_compute">The master couldn\'t calculate the bolus (missing glucose / profile, or pump not ready).</string>
     <string name="clientcontrol_fail_internal">Something went wrong.</string>
     <string name="clientcontrol_fail_unknown">The command failed.</string>
-    <string name="clientcontrol_unconfirmed_wear">State unknown — check phone/Nightscout before re-bolusing.</string>
     <string name="clientcontrol_bolus_progress_stalled_title">Connection lost — delivery status unknown</string>
     <string name="clientcontrol_bolus_progress_stalled_body">This phone stopped receiving updates from the master. The bolus may still be delivering or may have finished. Closing this only hides it here — it does not stop the pump. Check the master phone for the amount actually delivered.</string>
     <string name="scene_revert_tt">Cancel temporary target</string>
@@ -552,9 +523,6 @@
     <string name="treatment_fill_desc">Prime and fill cannula</string>
     <string name="treatment_patch_change_desc">Remove the old patch or pod and put on a new one</string>
     <string name="temp_basal">Temp basal</string>
-    <string name="tbr_state_above_profile" comment="Spoken state of the temp basal chip when the running rate is higher than the profile basal. Said after the chip name: Temp basal, above profile.">Above profile</string>
-    <string name="tbr_state_below_profile" comment="Spoken state of the temp basal chip when the running rate is lower than the profile basal. Said after the chip name: Temp basal, below profile.">Below profile</string>
-    <string name="tbr_state_none" comment="Spoken state of the temp basal chip when no temp basal is running, or the running one equals the profile basal.">None</string>
     <string name="user_entry">User entry</string>
     <string name="aaps">AAPS</string>
     <string name="glucosetype_finger">Finger</string>
@@ -630,7 +598,6 @@
     <string name="carbsreq">%1$d g additional carbs required within %2$d minutes</string>
 
     <string name="basalrate">Basal</string>
-    <string name="tdd_short">TDD</string>
     <string name="tdd">Total Daily Dose</string>
 
     <!--    Ntp-->
@@ -758,7 +725,6 @@
     <string name="hard_limit_value_limited" comment="Card when a value (for example a temp target) is outside the safety limits, and the loop uses the limit instead. %1$s=name of the value, %2$.2f=its value, %3$.2f=the value used. Example: »Temp target« 3.00 is outside the safety limits, so 4.40 is used.">»%1$s« %2$.2f is outside the safety limits, so %3$.2f is used.</string>
 
     <!-- Profile validation -->
-    <string name="no_profile_selected">No profile selected</string>
     <string name="missing_profile_name">Missing profile name</string>
     <string name="profile_clone_name" comment="Name of a cloned profile. %1$s=name of the original profile. Example: Normal copy">%1$s copy</string>
     <string name="profile_clone_name_numbered" comment="Name of a cloned profile when the name without a number is already used. %1$s=name of the original profile, %2$d=number, 2 or more. Example: Normal copy 2">%1$s copy %2$d</string>
@@ -798,7 +764,6 @@
     <string name="sms" comment="26 characters max for translation">SMS</string>
     <string name="formatPercent">%1$.0f%%</string>
     <string name="basal">Basal</string>
-    <string name="basalpct">Basal %</string>
     <string name="sensitivity">Sensitivity</string>
     <string name="autosens_state_off" comment="Spoken state of the sensitivity chip when autosens is switched off. The chip still shows a percentage, so without this a screen reader cannot tell that the figure is not being applied. Said after the chip name: Sensitivity, autosens off, 112%.">Autosens off</string>
     <string name="isf_for_carbs">Average ISF for Calculator and Carbs Absorption: %1$.1f</string>
@@ -889,17 +854,10 @@
     <string name="disconnected">Disconnected</string>
     <string name="connecting">Connecting</string>
     <string name="clicked_connect_to_pump" comment="26 characters max for translation">Clicked connect to pump</string>
-    <string name="daily_units">Daily units</string>
-    <string name="max_daily_units">Max daily units</string>
     <string name="pump_history">Pump history</string>
-    <string name="pump_driver_change" comment="26 characters max for translation">Pump driver change.</string>
-    <string name="device_changed" comment="26 characters max for translation">Device changed</string>
-    <string name="bolus_ok" comment="26 characters max for translation">Bolus OK</string>
     <string name="temp_basal_delivery_error">Tempbasal delivery error</string>
     <string name="ebstopsloop">Use of Extended bolus feature will stop closed loop mode for the time of running extended bolus. Do you really want it?</string>
     <string name="pump_busy">Pump is busy</string>
-    <string name="connection_error">Pump connection error</string>
-    <string name="reading_pump_history">Reading pump history</string>
     <string name="password_cleared">Password cleared!</string>
     <string name="pairing">Pairing</string>
     <string name="initializing">Initializing…</string>
@@ -910,7 +868,6 @@
     <string name="retry" comment="Button label to retry a failed operation">Retry</string>
     <string name="finish" comment="Button label to complete a wizard/setup flow">Finish</string>
     <string name="firmware" comment="Pump firmware version label">Firmware</string>
-    <string name="bolusspeed" comment="Speed at which bolus is delivered">Bolus speed</string>
     <string name="history" comment="Tab/screen title for viewing past events">History</string>
     <string name="overview_reservoir_concentration_value_over">Over %1$s left</string>
 
@@ -946,7 +903,6 @@
     <string name="master_password_missing">Master password is not set!\n\nPlease set a master password first, then try again.</string>
     <string name="export_to">Export settings to</string>
     <string name="password_preferences_encrypt_prompt">You will be asked for master password, which will be used to encrypt exported preferences.</string>
-    <string name="preferences_export_canceled">Export canceled! Preferences were NOT exported!</string>
 
     <!-- <unattended_export result messages> -->
     <string name="export_result_message_exported">Settings exported</string>
@@ -965,7 +921,6 @@
     <string name="logs_sent">Logs sent via email</string>
     <string name="logs_send_failed">Failed to send logs</string>
     <string name="cloud_directory">Cloud Directory</string>
-    <string name="cloud_token_expired_or_invalid">Cloud storage authorization has expired or is invalid. Please re-authorize.</string>
 
     <!-- Export destination chip labels -->
     <string name="chip_local">Local</string>
@@ -1013,13 +968,8 @@
     <string name="need_connect_permission">Application needs bluetooth permission</string>
 
     <!--    Combo-->
-    <string name="user_request" comment="26 characters max for translation">User request</string>
 
     <!--    Pump pair/unpair (shared) -->
-    <string name="pump_pair">Pair</string>
-    <string name="pump_unpair">Unpair</string>
-    <string name="pump_unpair_confirm_title">Unpair pump?</string>
-    <string name="pump_paired" comment="26 characters max for translation">Pump paired</string>
 
     <!--    BlePreCheck-->
     <string name="ble_not_supported">Bluetooth Low Energy not supported.</string>
@@ -1099,7 +1049,6 @@
 
     <!--    Maintenance-->
     <string name="cleanup_db_confirm">Do you want to cleanup the database?\nIt will remove tracked changes and historic data older than 3 months.</string>
-    <string name="cleanup_db_confirm_sync">Do you want to cleanup the database?\nIt will remove tracked changes and historic data older than 3 months.\nDoing it will speedup full synchronization dramatically.</string>
     <string name="cleared_entries">Cleared entries</string>
     <string name="reset_db_confirm">Do you really want to reset the databases?</string>
     <string name="reset_aps_results_confirm">Do you really want to reset stored APS results?</string>
@@ -1118,8 +1067,6 @@
     <string name="format_insulin_units_signed">%1$+.2f U</string>
     <string name="percent_rate_duration">Rate: %1$.2f%% (%2$.2f U/h) Duration: %3$d min</string>
     <string name="rate_percent_duration">Rate: %1$.2f U/h (%2$.2f%%) Duration: %3$d min</string>
-    <string name="percent_rate_duration_formatted"><![CDATA[<b>Rate</b>: %1$.2f%% (%2$.2f U/h)<br><b>Duration</b>: %3$d min<br>]]></string>
-    <string name="rate_percent_duration_formatted"><![CDATA[<b>Rate</b>: %1$.2f U/h (%2$.2f%%) <br><b>Duration</b>: %3$d min<br>]]></string>
 
     <!--    Playback-->
     <string name="audio_playback_attribution">"AAPS plays audio"</string>
@@ -1133,7 +1080,6 @@
     <string name="unsaved_changes">Unsaved changes</string>
     <string name="unsaved_changes_message">You have unsaved changes. What would you like to do?</string>
     <string name="discard">Discard</string>
-    <string name="discard_device" comment="Button that throws away a used patch or pod. Not the same as discarding unsaved changes in a dialog.">Discard</string>
     <string name="ic_dynamic_label_warning">Your algorithm can provide dynamic calculation of IC. Values below can be used only as a fallback in case of missing data or as a reference value only</string>
     <string name="isf_dynamic_label_warning">Your algorithm can provide dynamic calculation of ISF. Values below can be used only as a fallback in case of missing data or as a reference value only</string>
     <string name="add_time_block">Add time block</string>
@@ -1225,14 +1171,6 @@
     <string name="nav_resetdb">Reset Databases</string>
 
     <!--    BLE Scan Step (shared pump pairing) -->
-    <string name="step_ble_scan">Find Pump</string>
-    <string name="ble_scan_select_pump">Select your pump from the list below</string>
-    <string name="ble_scan_scanning">Scanning for devices…</string>
-    <string name="ble_scan_nothing_found">No device found. Keep it near the phone and scan again.</string>
-    <string name="ble_scan_finished">Scan finished. Tap your device in the list.</string>
-    <string name="ble_scan_again">Scan again</string>
-    <string name="ble_scan_bluetooth_off">Bluetooth is off. Turn it on and scan again.</string>
-    <string name="ble_scan_not_allowed">AAPS may not use Bluetooth. Allow it in the phone settings and scan again.</string>
 
     <!-- Graph configuration -->
     <string name="graph_add">Add graph</string>
@@ -1308,6 +1246,4 @@
     <string name="units_sec">sec</string>
     <string name="units_years">y</string>
     <string name="prefs_range_title">Range for visualization</string>
-    <string name="pump_stopped_bolus" comment="%1$s=insulin given, with unit. Example: 0.30 U">The pump stopped the bolus after %1$s. Check the pump before the next bolus.</string>
-    <string name="secrets_not_protected">No system key store was found on this computer. The keys that protect your settings and the pairing with the master are kept in files next to the data, so anyone who gets a copy of your files gets them too. On Linux, install and start a keyring (for example GNOME Keyring or KWallet), then start AAPS again.</string>
 </resources>

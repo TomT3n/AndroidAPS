@@ -97,6 +97,9 @@ android {
 
     useLibrary("org.apache.http.legacy")
 
+    // The texts of the app and of the libraries in the other sixty languages were half of the text in the file
+    androidResources { localeFilters += listOf("en", "nb", "nb-rNO") }
+
     buildFeatures {
         buildConfig = true
         compose = true

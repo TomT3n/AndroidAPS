@@ -26,10 +26,8 @@ import java.io.File
  * spread over six of them - so a module dropped from a flavour, or a `setDefault()` removed during a
  * refactor, takes the guarantee with it silently. This is the check.
  *
- * **BGSOURCE is the one to watch.** Its default is split across two plugins and two mechanisms:
- * `NSClientSourcePlugin` declares `.setDefault(config.AAPSCLIENT)` in its description, and
- * `NotificationReaderPlugin` does `init { if (!config.AAPSCLIENT) pluginDescription.setDefault() }`. Exactly one of
- * them is the default in any given flavour, and neither reads as "the BGSOURCE default" at a glance.
+ * **BGSOURCE is the one to watch.** Its default does not look like one:
+ * `NotificationReaderPlugin` does `init { if (!config.AAPSCLIENT) pluginDescription.setDefault() }`.
  *
  * Scanned from source rather than from instances on purpose: building the real graph here would need
  * Android, and the regression this guards against is a declaration disappearing, which source sees
@@ -84,7 +82,7 @@ class DefaultPluginPresentTest {
         assertThat(byCategory[PluginType.CALIBRATION]).contains("NoCalibrationPlugin")
         assertThat(byCategory[PluginType.PUMP]).contains("VirtualPumpPlugin")
         // Both halves of the flavour split - losing either one breaks a flavour, not the build.
-        assertThat(byCategory[PluginType.BGSOURCE]).containsAtLeast("NSClientSourcePlugin", "NotificationReaderPlugin")
+        assertThat(byCategory[PluginType.BGSOURCE]).containsExactly("NotificationReaderPlugin")
     }
 
     /** Plugin simple names that declare a default, keyed by the category they declare a main type for. */

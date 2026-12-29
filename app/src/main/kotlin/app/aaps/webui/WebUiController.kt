@@ -76,6 +76,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.sample
@@ -191,7 +192,7 @@ class WebUiController(
         rxBus.toFlow(EventLoopUpdateGui::class).map { },
         bolusProgressData.state.map { }, splitDose.plan.map { }, notificationManager.notifications.map { }, alerts.choices.map { }, alerts.pauses.map { }, alerts.sounds.map { },
         profileRepository.revision.map { }, job.map { }, refresh.map { }, sources.bluetoothChanges()
-    ).onStart { takeControllerLimits(); alertSettings.takeNewDefaults() }.sample(PACE_MS.milliseconds).conflate().map { state.build(job.value).toString() }
+    ).onStart { aapsLogger.quietly("first values") { takeControllerLimits(); alertSettings.takeNewDefaults() } }.sample(PACE_MS.milliseconds).conflate().mapNotNull { aapsLogger.quietly("state") { WebUiRules.validJson(state.build(job.value).toString()) } }
 
     private fun changed() { refresh.value++ }
 
@@ -761,7 +762,7 @@ class WebUiController(
 
     private fun foods(a: JsonObject): JsonObject {
         val table = foodTable.table
-        if (table == null && !foodTable.failed || a["igjen"] != null) appScope.launch { foodTable.load(); changed() }
+        if (table == null && !foodTable.failed || a["igjen"] != null) appScope.launch { aapsLogger.quietly("food table") { foodTable.load() }; changed() }
         val text = a.text("q")
         return buildJsonObject {
             put("ok", true)
@@ -835,7 +836,7 @@ class WebUiController(
         alertSettings.silenceEverything(hours, dateUtil.now(), phone = what != POD, ofPod = ofPod)
         // A pod that beeps now goes on until it is told to stop
         val beeping = pod?.takeIf { ofPod && hours != 0 && it.inUse() }?.takeIf { it.info().let { info -> info.active && info.hasActiveAlerts } }
-        if (beeping != null) appScope.launch { beeping.silenceAlerts() }
+        if (beeping != null) appScope.launch { aapsLogger.quietly("silence the pod") { beeping.silenceAlerts() } }
         return ok()
     }
 
@@ -938,4 +939,17 @@ class WebUiController(
         const val STOP_BELONGS_MS = 30 * 60_000L
         const val OLD_READING = "Sensorverdien er for gammel. Ta et fingerstikk, eller regn ut dosen uten blodsukker."
     }
+}
+
+/**
+ * A fault in what the page shows must never end the app: the pod and the sensor run in the same process. The fault is logged,
+ * the page keeps what it has and marks it as old by itself, and the next change tries again.
+ */
+internal suspend fun <T> AAPSLogger.quietly(what: String, block: suspend () -> T): T? = try {
+    block()
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    error(LTag.UI, "Home page: $what failed", e)
+    null
 }

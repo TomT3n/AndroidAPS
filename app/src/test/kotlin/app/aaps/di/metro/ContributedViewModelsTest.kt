@@ -24,12 +24,8 @@ class ContributedViewModelsTest {
     }
 
     @Test
-    fun `every sync view model reaches the factory`() {
-        val registered = testRoot().viewModelProviders.keys
-
-        assertThat(registered).containsAtLeast(
-            TidepoolViewModel::class,
-        )
+    fun `the Tidepool view model reaches the factory`() {
+        assertThat(testRoot().viewModelProviders.keys).contains(TidepoolViewModel::class)
     }
 
     @Test

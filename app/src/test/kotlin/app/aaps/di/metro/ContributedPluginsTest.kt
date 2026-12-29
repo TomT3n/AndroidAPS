@@ -12,7 +12,6 @@ import app.aaps.plugins.smoothing.UnscentedKalmanFilterPlugin
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import org.junit.jupiter.api.Test
-import org.mockito.Mockito.mockingDetails
 
 /**
  * Plugins that register themselves with `@ContributesIntoMap` really reach the root graph.
@@ -38,9 +37,7 @@ class ContributedPluginsTest {
             100, 110, 120,
             200, 210, 220, 230, 240,
             // BG sources; 446 is Dexcom G7 / ONE+, from a module of its own under :plugins:source
-            400, 410, 435, 446, 530, 550,
-            // sync - Nightscout and the watch
-            310, 350,
+            435, 446, 530,
             // smoothing
             600, 610, 620, 630,
             // calibration
@@ -56,12 +53,10 @@ class ContributedPluginsTest {
     // the classpath at all, so the bucket is legitimately empty and the assertion could only fail.
 
     @Test
-    fun `the two sync plugins are built by Metro, once each`() {
-        val root = testRoot()
-
-
-        // Built for real, not handed over by a mocked leaf.
-        assertThat(mockingDetails(root.contributedPlugins[310]).isMock).isFalse()
+    fun `Nightscout, the watch, xDrip and the random glucose source are not in the plugin list`() {
+        val names = testRoot().contributedPlugins.values.map { it.javaClass.simpleName }
+        assertThat(names).containsNoneOf("NSClientV3Plugin", "WearPlugin", "XdripSourcePlugin", "NSClientSourcePlugin", "RandomBgPlugin")
+        assertThat(names).containsAtLeast("DexcomG7Plugin", "DexcomSharePlugin", "NotificationReaderPlugin")
     }
 
     @Test
@@ -146,12 +141,6 @@ class ContributedPluginsTest {
      * one in the list - and the one in the list is the one that gets started, so the other is an
      * unstarted twin.
      */
-    @Test
-    fun `an interface-bound plugin is the SAME instance as the one in the plugin list`() {
-        val root = testRoot()
-        assertThat(root.nsClientSourcePlugin).isSameInstanceAs(root.contributedPlugins[410])
-    }
-
     @Test
     fun `EVERY contributed plugin is scoped`() {
         // Not just a spot check. A missing scope is invisible until some other caller holds the plugin

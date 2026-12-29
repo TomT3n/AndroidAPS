@@ -1,15 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="biometric_title">Authentication required</string>
-    <string name="biometric_description">Place your finger on the fingerprint reader to verify your identity</string>
     <string name="settings_protection">Settings protection</string>
     <string name="application_protection">Application protection</string>
     <string name="bolus_protection">Bolus protection</string>
-    <string name="protection_timeout_title">Password and PIN retention [s]</string>
-    <string name="protection_timeout_summary">Time before the password or PIN should be entered</string>
     <!-- Protection type entries moved to core/keys/strings.xml -->
-    <string name="unsecure_fallback_biometric">Unsecure Fallback</string>
-    <string name="unsecure_fallback_descriotion_biometric">In order to be effective, biometric protection needs a master password set for fallback.\n\nPlease set a master password!</string>
 
     <string name="password_set">Password set!</string>
     <string name="datastore_password_cleared">Stored Export Password cleared!</string>

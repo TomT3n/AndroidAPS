@@ -1,6 +1,5 @@
 package app.aaps.core.interfaces.maintenance
 
-import app.aaps.core.interfaces.rx.weardata.CwfData
 
 /** Where to send the export. */
 enum class ExportDestination {
@@ -46,7 +45,6 @@ data class ExportPreparation(
 
 interface ImportExportPrefs {
 
-    fun exportCustomWatchface(customWatchface: CwfData, withDate: Boolean = true)
 
     /**
      * The settings export that runs with no user present, from an automation rule.

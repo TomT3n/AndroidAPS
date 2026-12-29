@@ -70,6 +70,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.IntKey
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -153,7 +154,8 @@ class PersistentNotificationPlugin(
     override suspend fun onStart() {
         super.onStart()
         notificationHolder.createNotificationChannel()
-        val newScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        // A fault here must never end the app: the pod and the sensor run in the same process
+        val newScope = CoroutineScope(Dispatchers.IO + SupervisorJob() + CoroutineExceptionHandler { _, e -> aapsLogger.error(LTag.CORE, "Home panel failed", e) })
         scope = newScope
         // Rare, and the first state matters: updated at once, without the debounce of the frequent events
         rxBus.toFlow(EventInitializationChanged::class)

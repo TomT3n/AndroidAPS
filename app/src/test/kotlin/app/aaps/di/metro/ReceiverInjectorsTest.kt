@@ -13,8 +13,8 @@ import org.junit.jupiter.api.Test
  *
  * `MetroGraphs.injectMembers` looks the injector up by `target::class` - the RUNTIME class. A missing
  * entry is not a build error: the receiver is constructed by Android, `injectMetroMembers` throws
- * "No Metro binding for ...", and the failure only happens when the broadcast actually arrives. For a
- * BG source receiver that means a reading is dropped in the field.
+ * "No Metro binding for ...", and the failure only happens when the broadcast actually arrives. For the
+ * receiver of an alert that means an alarm that does not ring.
  *
  * A subclass needs its own entry, also when it adds no fields: the key is the runtime class.
  */
@@ -23,10 +23,8 @@ class ReceiverInjectorsTest {
     private val injectors get() = testRoot().contributedMemberInjectors
 
     @Test
-    fun `the three app receivers have injectors`() {
-        assertThat(injectors.keys).containsAtLeast(
-            AutoStartReceiver::class,
-        )
+    fun `the receiver that starts the app has an injector`() {
+        assertThat(injectors.keys).contains(AutoStartReceiver::class)
     }
 
     /** The "time to eat" alarm and its Stop / +5 min buttons; a missing entry is a crash when the timer ends. */

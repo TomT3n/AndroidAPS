@@ -107,38 +107,16 @@
     <string name="pref_title_ns_log_app_start">Log app start event</string>
     <string name="pref_title_ns_create_announcements_from_errors">Create announcements from errors</string>
     <string name="pref_title_ns_create_announcements_from_carbs_req">Create announcements from carbs required</string>
-    <string name="pref_title_ns_slow_sync">Use slow sync</string>
     <string name="pref_title_ns_allow_client_control">Allow client control</string>
     <string name="pref_summary_ns_allow_client_control">Let paired clients send signed commands over Nightscout. Turn it off to stop them without removing them. While it is on, this phone keeps a WebSocket connection to Nightscout open, which uses more battery.</string>
 
     <!-- OpenHumans preferences -->
-    <string name="pref_title_openhumans_wifi_only">WiFi only</string>
-    <string name="pref_title_openhumans_charging_only">Charging only</string>
 
     <!-- xDrip preferences -->
-    <string name="pref_title_xdrip_send_status">Send status to xDrip+</string>
-    <string name="pref_title_xdrip_send_detailed_iob">Send detailed IOB</string>
-    <string name="pref_summary_xdrip_send_detailed_iob">Send detailed IOB information to xDrip+ for display on watch faces.</string>
-    <string name="pref_title_xdrip_send_bgi">Show BGI</string>
-    <string name="pref_summary_xdrip_send_bgi">Show Blood Glucose Impact in xDrip+ status line.</string>
 
     <!-- Wear preferences -->
     <string name="pref_title_wear_control">Wear control</string>
     <string name="pref_summary_wear_control">Control AAPS from Android Wear watch.</string>
-    <string name="pref_title_wear_wizard_bg">Include BG in wizard</string>
-    <string name="pref_title_wear_wizard_tt">Include temp target in wizard</string>
-    <string name="pref_title_wear_wizard_trend">Include trend in wizard</string>
-    <string name="pref_title_wear_wizard_cob">Include COB in wizard</string>
-    <string name="pref_title_wear_wizard_iob">Include IOB in wizard</string>
-    <string name="pref_title_wear_custom_watchface_authorization">Authorize custom watchfaces</string>
-    <string name="pref_title_wear_pushed_watchface">Watchface installed on watch</string>
-    <string name="wear_pushed_watchface_wfs" comment="Entry of a list setting: the built-in watchface made of AAPS complications">Complications watchface</string>
-    <string name="wear_pushed_watchface_cwf" comment="Entry of a list setting: the watchface loaded from a custom watchface zip file">Custom watchface</string>
-    <string name="wear_pushed_watchface_overview" comment="Entry of a list setting: the built-in simple watchface that looks like the AAPS overview, with the BG circle, IOB and COB">Overview watchface</string>
-    <string name="pref_title_wear_notify_on_smb">Notify on SMB</string>
-    <string name="pref_summary_wear_notify_on_smb">Send notifications to watch when SMB is delivered.</string>
-    <string name="pref_title_wear_broadcast_data">Broadcast data to watch</string>
-    <string name="pref_summary_wear_broadcast_data">Broadcast AAPS data to 3rd party watch apps via intent.</string>
 
     <!-- Site rotation preferences -->
     <string name="pref_title_site_rotation_manage_pump">Manage pump site rotation</string>
@@ -223,9 +201,6 @@
     <string name="pref_title_sms_remote_bolus_distance">Remote bolus min distance</string>
 
     <!-- IntKey: BG Source preferences -->
-    <string name="pref_title_random_bg_interval">Random BG interval</string>
-    <string name="pref_title_random_bg_randomize">Randomize BG data</string>
-    <string name="pref_summary_random_bg_randomize">Add noise, jitter timestamps, randomize trend arrows, and emit occasional random carbs. Disable for a clean deterministic sine wave with the trend arrow derived from the sine slope.</string>
 
     <!-- IntKey: NS Client preferences -->
     <string name="pref_title_alarm_stale_data">Stale data alarm threshold</string>
@@ -292,10 +267,6 @@
     <!-- StringKey: NS Client preferences -->
     <string name="ns_client_url_title">Nightscout URL</string>
     <string name="ns_client_url_summary">Enter your Nightscout URL (i.e. https://yoursitename.yourplatform.dom)</string>
-    <string name="ns_client_secret_title">Nightscout API secret</string>
-    <string name="ns_client_secret_summary">Enter your Nightscout API secret (min. 12 characters)</string>
-    <string name="nsclient_token_title">Nightscout access token</string>
-    <string name="nsclient_token_summary">Enter your Nightscout access token (min. 17 characters)</string>
     <string name="ns_wifi_ssids">WiFi SSID</string>
     <string name="ns_wifi_ssids_summary">Allowed SSIDs (semicolon separated)</string>
 

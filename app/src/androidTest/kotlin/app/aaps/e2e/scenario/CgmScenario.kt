@@ -302,7 +302,7 @@ class CgmScenario(private val cgm: CgmUnderTest) : AppScenario() {
     private companion object {
 
         /** Any other source. This one does nothing without a Nightscout server. */
-        const val OTHER_SOURCE = "NSClientSourcePlugin"
+        const val OTHER_SOURCE = "NotificationReaderPlugin"
 
         /** Time enough for the pairing to end, and no more: the test waits for it. */
         val NEXT_READING_IN = 0.5.minutes

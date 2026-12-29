@@ -136,4 +136,9 @@ class WebUiRulesTest {
         assertThat(WebUiRules.together(listOf(10f to 0.5, 20f to 0.75, 300f to 4.25, 340f to 4.25, 380f to 0.65), 120f)).containsExactly(15f to 1.25, 340f to 9.15).inOrder()
         assertThat(WebUiRules.together(emptyList(), 120f)).isEmpty()
     }
+
+    @Test
+    fun `a number that is none does not make the text unreadable`() {
+        assertThat(WebUiRules.validJson("""{"a":NaN,"b":[1.0,-Infinity,NaN],"c":"NaN og 3"}""")).isEqualTo("""{"a":null,"b":[1.0,null,null],"c":"NaN og 3"}""")
+    }
 }
