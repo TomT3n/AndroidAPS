@@ -36,11 +36,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.font.FontVariation
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.core.app.ActivityCompat
@@ -121,6 +116,7 @@ import app.aaps.plugins.dexcomg7.DexcomG7Plugin
 import app.aaps.plugins.sync.tidepool.TidepoolPlugin
 import app.aaps.settingsstore.AndroidStorage
 import app.aaps.settingsstore.SettingsUnreadableActivity
+import app.aaps.ui.compose.appFont
 import app.aaps.ui.compose.alertKinds.openAlarmOverOtherAppsPage
 import app.aaps.ui.compose.configuration.ConfigurationViewModel
 import app.aaps.ui.compose.insulinManagement.InsulinManagementViewModel
@@ -339,7 +335,7 @@ class ComposeMainActivity : MetroAppCompatActivity() {
         // `as? FragmentActivity` is null - and then the biometric prompt cannot be shown at all.
         // Read here so the prompt lambdas below can capture it; the shared host no longer takes one.
         val activity = LocalActivity.current as? FragmentActivity
-        CompositionLocalProvider(LocalAppFont provides geist) {
+        CompositionLocalProvider(LocalAppFont provides appFont) {
         AapsAppRoot(
             config = config,
             preferences = preferences,
@@ -585,14 +581,6 @@ class ComposeMainActivity : MetroAppCompatActivity() {
         pickedSound?.complete(uri?.let { AlertSound.Ringtone(it.toString(), RingtoneManager.getRingtone(this, it)?.getTitle(this) ?: "Lyd fra telefonen") })
         pickedSound = null
     }
-
-    /** The font of the home page, for all other screens. */
-    @OptIn(ExperimentalTextApi::class)
-    private val geist = FontFamily(
-        listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold).map { weight ->
-            Font(R.font.geist, weight, variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)))
-        }
-    )
 
     /** What the home page asks this activity to do: a fingerprint, another screen, a permission. */
     private fun webUiHost(navController: NavHostController) = object : WebUiController.Host {

@@ -236,9 +236,7 @@ class WebUiController(
         "sensor"   -> apply(BatchAction.TherapyEvent(TE.Type.SENSOR_CHANGE, dateUtil.now() - T.mins(a.int("m").toLong()).msecs(), source = Sources.SensorInsert), Sources.SensorInsert)
         "pod"      -> pod(a)
         "foods"    -> foods(a)
-        "mattlag"  -> apply(
-            BatchAction.FoodSave(food = null, name = a.text("n"), category = null, subCategory = null, portion = 1.0, unit = a.text("u"), carbs = a.int("per"), fat = null, protein = null, energy = null), Sources.Food
-        )
+        "mattlag"  -> saveFood(a)
         "stats"    -> stats()
         "kilde"    -> chooseSource(a.text("v"))
         "byttsensor" -> switchToSecondSensor()
@@ -759,6 +757,15 @@ class WebUiController(
     // endregion
 
     // region food and numbers
+
+    private suspend fun saveFood(a: JsonObject): JsonObject {
+        fun number(key: String) = a[key]?.jsonPrimitive?.doubleOrNull
+        val food = OwnFood(a.text("n"), a.text("u"), number("per"), number("k"), number("w"), number("pk"), number("pn"))
+        food.problem()?.let { return no(it) }
+        val id = a.text("i").toLongOrNull()
+        val changed = id?.let { key -> persistenceLayer.getFoods().firstOrNull { it.id == key && it.isValid } ?: return no("Matvaren finnes ikke lenger.") }
+        return apply(food.toAction(changed), Sources.Food)
+    }
 
     private fun foods(a: JsonObject): JsonObject {
         val table = foodTable.table

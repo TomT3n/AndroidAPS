@@ -32,8 +32,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
-import org.mockito.kotlin.argumentCaptor
-import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -46,8 +44,8 @@ import app.aaps.core.ui.R as CoreUiR
 
 /**
  * Robolectric composable test for [AlertScreen] with [ErrorScreen]: what each button of the alarm screen does (decided
- * 2026-12-17). Dismiss, and Silence in one tap per length: each closes the screen. A fault that lasts has no Dismiss, a BG
- * alarm has "Pause all BG alarms" too. What the two then do to the alert is the core's, in `AlertsImplTest`.
+ * 2026-12-17). Dismiss, and Silence in one tap per length: each closes the screen. A fault that lasts has no Dismiss. What
+ * the two then do to the alert is the core's, in `AlertsImplTest`.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -68,24 +66,24 @@ class AlertScreenTest {
         TextRefIdRegistry.register("ui") { name -> UiStringIds.idOf(name) }
     }
 
-    private fun alert(kind: AlertKind, lifetime: AlertLifetime = AlertLifetime.CONDITION, action: AlertAction? = null, canMute: Boolean = true) =
-        Alert(kind = kind, key = KEY, severity = AlertSeverity.CRITICAL, title = TextRef.Literal("Alarm"), raisedAt = 1L, lifetime = lifetime, action = action, canMute = canMute)
+    private fun alert(kind: AlertKind, lifetime: AlertLifetime = AlertLifetime.CONDITION, action: AlertAction? = null, canMute: Boolean = true, text: String? = null) =
+        Alert(kind = kind, key = KEY, severity = AlertSeverity.CRITICAL, title = TextRef.Literal("Alarm"), text = text?.let { TextRef.Literal(it) }, raisedAt = 1L, lifetime = lifetime, action = action, canMute = canMute)
 
     private val active = MutableStateFlow<List<Alert>>(emptyList())
     private val alarmScreen = MutableStateFlow<Pair<String, String>?>(null)
 
-    private fun show(alert: Alert, actionRuns: Boolean = false) {
+    private fun show(alert: Alert, actionRuns: Boolean = false, onTurnOnBluetooth: (() -> Unit)? = null) {
         active.value = listOf(alert)
         alarmScreen.value = alert.source to KEY
         whenever(alerts.active).thenReturn(active)
         whenever(alerts.alarmScreen).thenReturn(alarmScreen)
         whenever(alerts.acting).thenReturn(MutableStateFlow(if (actionRuns) setOf(alert.source to KEY) else emptySet()))
-        compose.setContent { MaterialTheme { AlertScreen(alerts, alert.source, KEY, uel, onClose = { closed++ }) } }
+        compose.setContent { MaterialTheme { AlertScreen(alerts, alert.source, KEY, uel, onClose = { closed++ }, onTurnOnBluetooth = onTurnOnBluetooth) } }
     }
 
     private fun minutes(m: Int) = ctx.getString(CoreUiR.string.format_mins, m)
     private val oneHour get() = ctx.getString(CoreUiR.string.format_hours_only, 1)
-    private val pauseAll get() = ctx.getString(R.string.alarm_pause_all_bg, oneHour)
+    private val turnOnBluetooth get() = ctx.getString(R.string.alarm_turn_on_bluetooth)
     private val dismiss get() = ctx.getString(CoreUiR.string.dismiss)
     private val everyPhone get() = ctx.getString(R.string.alarm_button_every_phone)
     private val silenceFor5Min get() = ctx.getString(CoreUiR.string.alarm_silence_for, minutes(5))
@@ -181,7 +179,6 @@ class AlertScreenTest {
         compose.onNodeWithText(minutes(15)).assertIsDisplayed()
         compose.onNodeWithText(minutes(30)).assertIsDisplayed()
         compose.onNodeWithText(oneHour).assertDoesNotExist()
-        compose.onNodeWithText(pauseAll).assertDoesNotExist()
     }
 
     /** Answered on the notification, on the watch or on another phone: the screen was left open over it (2026-12-17). */
@@ -237,29 +234,45 @@ class AlertScreenTest {
         assertThat(closed).isEqualTo(1)
     }
 
+    /** Bluetooth is off: the screen says that it is the cause, and has the button for it (2026-12-29). */
     @Test
-    fun `Pause all BG alarms pauses every BG alarm but urgent low for 1 h and closes the screen`() {
-        show(alert(BgAlert.LOW))
-        val before = System.currentTimeMillis()
+    fun `missing readings with Bluetooth off have the reason and the button that turns it on`() {
+        var asked = 0
+        show(alert(BgAlert.STALE, text = "No reading since 15:43"), onTurnOnBluetooth = { asked++ })
 
-        compose.onNodeWithText(pauseAll).performClick()
+        compose.onNodeWithText(ctx.getString(R.string.alarm_because_bluetooth_off, "No reading since 15:43")).assertIsDisplayed()
+        compose.onNodeWithText(turnOnBluetooth).performClick()
 
-        val until = argumentCaptor<Long>()
-        verify(alerts).pause(eq(BgAlert.PAUSABLE), until.capture())
-        assertThat(until.firstValue).isAtLeast(before + 60 * 60_000L)
-        assertThat(until.firstValue).isAtMost(System.currentTimeMillis() + 60 * 60_000L)
-        assertThat(BgAlert.PAUSABLE).doesNotContain(BgAlert.URGENT_LOW)
-        assertThat(closed).isEqualTo(1)
+        assertThat(asked).isEqualTo(1)
+        verify(alerts, never()).act(any(), any())
+        assertThat(closed).isEqualTo(0)
     }
 
-    /** A pump alert that is not critical gets 1 h too, but none of the BG alarm's own buttons, and no Dismiss: it lasts. */
     @Test
-    fun `a pump fault that lasts has the lengths, no Dismiss and no BG alarm button`() {
+    fun `an alarm that Bluetooth cannot cause says nothing about it`() {
+        show(alert(BgAlert.LOW), onTurnOnBluetooth = {})
+
+        compose.onNodeWithText(turnOnBluetooth).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the alert for Bluetooth has Dismiss and every length`() {
+        show(alert(CoreAlert.BLUETOOTH_OFF), onTurnOnBluetooth = {})
+
+        compose.onNodeWithText(turnOnBluetooth).assertIsDisplayed()
+        compose.onNodeWithText(oneHour).assertIsDisplayed()
+        compose.onNodeWithText(dismiss).performClick()
+
+        verify(alerts).dismiss(CoreAlert.BLUETOOTH_OFF.source, KEY)
+    }
+
+    /** A pump alert that is not critical gets 1 h too, and no Dismiss: it lasts. */
+    @Test
+    fun `a pump fault that lasts has the lengths and no Dismiss`() {
         show(alert(CoreAlert.COMMAND_FAILED))
 
         compose.onNodeWithText(oneHour).assertIsDisplayed()
         compose.onNodeWithText(dismiss).assertDoesNotExist()
-        compose.onNodeWithText(pauseAll).assertDoesNotExist()
     }
 
     @Test

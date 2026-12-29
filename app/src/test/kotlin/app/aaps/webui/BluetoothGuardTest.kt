@@ -78,4 +78,18 @@ class BluetoothGuardTest : TestBase() {
         advanceTimeBy(300_000L)
         verify(alerts, never()).raise(any())
     }
+
+    @Test
+    fun `it rings once for one time without Bluetooth, and can be dismissed`() = runTest {
+        whenever(pod.inUse()).thenReturn(true)
+        start()
+        bluetoothIs(false)
+        advanceTimeBy(61_000L)
+        bluetoothIs(false)
+        advanceTimeBy(300_000L)
+        val told = argumentCaptor<Alert>()
+        verify(alerts).raise(told.capture())
+        assertThat(told.firstValue.canDismiss).isTrue()
+        assertThat(told.firstValue.silenceMinutes).isAtLeast(12 * 60)
+    }
 }

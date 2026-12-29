@@ -135,7 +135,10 @@ class PersistentNotificationPlugin(
 ) {
 
     private val panel = HomePanel(context, homePrefs)
-    private val clock = PanelClock(context, onTime = ::updateSoon)
+    private val clock = PanelClock(context, onScreen = ::showAtOnce, onTime = ::updateSoon)
+
+    /** What the panel showed last, to show it in the other form as soon as the screen goes on or off. */
+    @Volatile private var lastContent: HomePanel.Content? = null
 
     // For Android Auto
     // Intents are not declared in manifest and not consumed, this is intentionally because actually we can't do anything with
@@ -252,6 +255,23 @@ class PersistentNotificationPlugin(
         scope?.launch { triggerNotificationUpdate() }
     }
 
+    /**
+     * The screen went on or off, or Bluetooth did. The last content is shown at once in its new form, without the database: the
+     * lock screen stood without the glucose until all was read again. The update follows.
+     */
+    private fun showAtOnce() {
+        scope?.launch {
+            lastContent?.let { content ->
+                val builder = panelBuilder()
+                panel.show(builder, content.copy(bluetoothOn = bluetoothOn()), clock.isScreenOff(), dateUtil.now())
+                post(builder)
+            }
+            triggerNotificationUpdate()
+        }
+    }
+
+    private fun bluetoothOn() = context.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled != false
+
     private suspend fun panelContent(now: Long): HomePanel.Content {
         val readings = persistenceLayer.getBgReadingsDataFromTimeToTime(now - HomePanel.SPAN_MS, now, ascending = true).filter { it.isValid && it.value > MIN_BG }
         val status = glucoseStatusProvider.glucoseStatusData
@@ -261,8 +281,7 @@ class PersistentNotificationPlugin(
         val last = readings.lastOrNull()
         clock.bookNextChange(last?.timestamp, now)
         return HomePanel.Content(
-            locked = clock.isLocked(),
-            bluetoothOn = context.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled != false,
+            bluetoothOn = bluetoothOn(),
             value = last?.let { it.value * Constants.MGDL_TO_MMOLL },
             measuredAt = last?.timestamp,
             arrow = trendCalculator.getTrendArrow(iobCobCalculator.ads),
@@ -395,15 +414,11 @@ class PersistentNotificationPlugin(
         val content = "$line1|$line2|$line3"
         if (includeAuto && content == lastAutoNotificationContent) return
         if (includeAuto) lastAutoNotificationContent = content
-        val builder = NotificationCompat.Builder(context, notificationHolder.channelID)
-        builder.setOngoing(true)
-        builder.setOnlyAlertOnce(true)
-        builder.setCategory(NotificationCompat.CATEGORY_STATUS)
-        builder.setSmallIcon(iconsProvider.getNotificationIcon())
-        builder.setContentTitle(line1)
-        if (line2 != null) builder.setContentText(line2)
-        if (line3 != null) builder.setSubText(line3)
-        panel.show(builder, panelContent(dateUtil.now()))
+        val builder = panelBuilder()
+        val panelNow = panelContent(dateUtil.now())
+        lastContent = panelNow
+        // Read last: the screen may have gone on while the content was worked out
+        panel.show(builder, panelNow, clock.isScreenOff(), dateUtil.now())
         /// Android Auto
         if (includeAuto && unreadConversationBuilder != null) {
             builder.extend(
@@ -413,6 +428,16 @@ class PersistentNotificationPlugin(
             )
         }
         /// End Android Auto
+        post(builder)
+    }
+
+    private fun panelBuilder() = NotificationCompat.Builder(context, notificationHolder.channelID)
+        .setOngoing(true)
+        .setOnlyAlertOnce(true)
+        .setCategory(NotificationCompat.CATEGORY_STATUS)
+        .setSmallIcon(iconsProvider.getNotificationIcon())
+
+    private fun post(builder: NotificationCompat.Builder) {
         builder.setContentIntent(notificationHolder.openAppIntent())
         val mNotificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as AndroidNotificationManager
         val notification = builder.build()

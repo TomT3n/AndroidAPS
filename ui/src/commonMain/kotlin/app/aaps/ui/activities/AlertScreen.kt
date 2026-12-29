@@ -1,23 +1,36 @@
 package app.aaps.ui.activities
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.TrendingDown
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
+import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.BluetoothDisabled
+import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.SensorsOff
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.vector.ImageVector
 import app.aaps.core.data.ue.Action
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.alerts.AlertLifetime
+import app.aaps.core.interfaces.alerts.AlertKind
+import app.aaps.core.interfaces.alerts.AlertSeverity
 import app.aaps.core.interfaces.alerts.Alerts
 import app.aaps.core.interfaces.alerts.BgAlert
+import app.aaps.core.interfaces.alerts.CoreAlert
 import app.aaps.core.interfaces.logging.UserEntryLogger
 import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.stringResource
+import app.aaps.ui.UiStrings
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
-import kotlin.time.Clock
 
 /** How long the host may take to show the next alarm on this screen. */
 private const val NEXT_ALARM_MS = 2_000L
@@ -43,6 +56,8 @@ private const val NEXT_ALARM_MS = 2_000L
  *
  * @param onClose the host closes itself - `finish()` on Android, dropping the overlay on iOS. Called when the user
  *   answers here and when the alert ends or is answered without this screen.
+ * @param onTurnOnBluetooth not null while Bluetooth of the phone is off. An alert that comes from that says so, and has the
+ *   button that turns it on.
  */
 @Composable
 fun AlertScreen(
@@ -51,7 +66,7 @@ fun AlertScreen(
     key: String,
     uel: UserEntryLogger,
     onClose: () -> Unit,
-    badge: (@Composable () -> Unit)? = null
+    onTurnOnBluetooth: (() -> Unit)? = null
 ) {
     val active by alerts.active.collectAsState()
     val alert = active.firstOrNull { it.source == source && it.key == key }
@@ -72,7 +87,9 @@ fun AlertScreen(
     if (alert == null) return
 
     val lasts = alert.lifetime == AlertLifetime.CONDITION
-    val text = alert.text?.let { stringResource(it) }
+    val turnOn = onTurnOnBluetooth.takeIf { alert.action == null && alert.kind in NEEDS_BLUETOOTH }
+    val plain = alert.text?.let { stringResource(it) }
+    val text = if (plain != null && turnOn != null && alert.kind == BgAlert.STALE) stringResource(UiStrings.alarm_because_bluetooth_off, plain) else plain
     // Opened again from its card while it is silenced: the screen says until when, as the card does
     val silenced = alerts.silenceNote(source, key)
 
@@ -83,6 +100,8 @@ fun AlertScreen(
             text == null     -> silenced
             else             -> stringResource(CoreUiStrings.alarm_card_silenced, text, silenced)
         },
+        icon = iconOf(alert.kind),
+        urgent = alert.severity == AlertSeverity.CRITICAL,
         // A fault that lasts has none: it is silenced, or its cause is dealt with
         onDismiss = if (alert.canDismiss) {
             {
@@ -92,9 +111,9 @@ fun AlertScreen(
             }
         } else null,
         dismissesEverywhere = remember(alert) { alerts.dismissesEverywhere(source) },
-        actionLabel = alert.action?.let { stringResource(it.label) },
+        actionLabel = alert.action?.let { stringResource(it.label) } ?: turnOn?.let { stringResource(UiStrings.alarm_turn_on_bluetooth) },
         // The screen stays until the alert ends, so a failure of the action shows here.
-        onAction = { alerts.act(source, key) },
+        onAction = { turnOn?.invoke() ?: alerts.act(source, key) },
         // A pump takes some seconds: the button is off until the action has ended
         actionRunning = (source to key) in acting,
         // One tap: silenced on this phone for that long, and closed (decided 2026-11-26)
@@ -108,16 +127,20 @@ fun AlertScreen(
             uel.log(if (lasts) Action.ERROR_DIALOG_OK else Action.ERROR_DIALOG_MUTE_5MIN, Sources.Unknown)
             alerts.silence(source, key, minutes)
             onClose()
-        },
-        // All the BG alarms for a while, from the one that rings: a pause of this phone, never urgent low
-        onPauseAll = if (lasts && alert.kind is BgAlert && !alert.kind.isProtected) {
-            {
-                uel.log(Action.ERROR_DIALOG_OK, Sources.Unknown)
-                alerts.pause(BgAlert.PAUSABLE, Clock.System.now().toEpochMilliseconds() + Alerts.PAUSE_ALL_MINUTES * 60_000L)
-                onClose()
-            }
-        } else null,
-        pauseAllMinutes = Alerts.PAUSE_ALL_MINUTES,
-        badge = badge
+        }
     )
+}
+
+/** What cannot be reached while Bluetooth is off. */
+private val NEEDS_BLUETOOTH: Set<AlertKind> = setOf(BgAlert.STALE, CoreAlert.BLUETOOTH_OFF, CoreAlert.PUMP_UNREACHABLE, CoreAlert.COMMAND_FAILED)
+
+private fun iconOf(kind: AlertKind): ImageVector = when (kind) {
+    BgAlert.URGENT_LOW, BgAlert.LOW, BgAlert.HIGH, BgAlert.PERSISTENT_HIGH -> Icons.Filled.WaterDrop
+    BgAlert.FALLING_FAST, BgAlert.PREDICTED_LOW                            -> Icons.AutoMirrored.Filled.TrendingDown
+    BgAlert.RISING_FAST                                                    -> Icons.AutoMirrored.Filled.TrendingUp
+    BgAlert.STALE                                                          -> Icons.Filled.SensorsOff
+    CoreAlert.BLUETOOTH_OFF                                                -> Icons.Filled.BluetoothDisabled
+    CoreAlert.EAT_REMINDER, CoreAlert.CARBS_REQUIRED, CoreAlert.CARBS_NOT_SAVED -> Icons.Filled.Restaurant
+    CoreAlert.AUTOMATION_ALARM                                             -> Icons.Filled.Alarm
+    else                                                                   -> Icons.Filled.Warning
 }

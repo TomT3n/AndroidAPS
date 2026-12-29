@@ -191,7 +191,11 @@ class WebUiState(
             putJsonArray("ev") { addEvents(boluses, from, givingNow = bolusProgressData.state.value != null) }
             putJsonArray("own") {
                 persistenceLayer.getFoods().filter { it.isValid }.sortedByDescending { it.id }.forEach { food ->
-                    addJsonObject { put("i", food.id); put("n", food.name); put("per", food.carbs); put("u", food.unit) }
+                    val own = OwnFood.of(food)
+                    addJsonObject {
+                        put("i", food.id); put("n", food.name); put("per", own.carbsInOne); put("u", food.unit)
+                        own.per100?.let { put("k", it); put("w", own.oneWeighs); put("vekt", own.weight); put("pk", own.pack); put("pn", own.count) }
+                    }
                 }
             }
             putJsonObject("insn") {

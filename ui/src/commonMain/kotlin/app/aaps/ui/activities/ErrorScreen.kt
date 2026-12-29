@@ -10,67 +10,73 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonColors
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsSpacing
+import app.aaps.core.ui.compose.AapsTheme
 import app.aaps.core.ui.compose.preference.SyncBadge
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.ui.UiStrings
 
+/** The sizes of the home page: its cards, its large button and its small ones. */
+private val CARD_RADIUS = 28.dp
+private val BUTTON_HEIGHT = 60.dp
+private val CHIP_HEIGHT = 48.dp
+
 /**
- * Modal-style screen rendered over a scrim when an urgent alarm fires. Displays the alarm title/status and its
- * actions, each saying what it does. Two answers, and each closes the screen in one tap (decided 2026-12-17): Dismiss, the
- * alarm goes away, a BG alarm on every paired phone; and Silence, one button per length, quiet on this phone for that
- * long. It was Silence with an "On every phone" to tick, and Mute 5 min. A fault that lasts has no Dismiss, and a BG alarm
- * has "Pause all BG alarms" too (decided 2026-11-26).
+ * The alarm screen: one card over a scrim, for every alarm. An icon and the title say what it is, the text says why, and the
+ * buttons are the answers. The design is the user's choice of 2026-12-29: the look of the home page, one filled button for
+ * the first thing to do, and quiet ones for the rest.
  *
- * Only answers to this alarm, nothing that changes a setting (decided 2026-11-27). "Silence this kind on this phone"
- * was here: a lasting change, one tap in a hurry away, and not clear next to the silence buttons. The alert settings
- * have it. "Silence all BG alarms" is "Pause all BG alarms" now, the word of the BG alarms screen: "silence" is for
- * this alarm only.
+ * Two answers, and each closes the screen in one tap (decided 2026-12-17): Dismiss, the alarm goes away, a BG alarm on every
+ * paired phone; and Snooze, one button per length, quiet on this phone for that long. A fault that lasts has no Dismiss.
+ * "Pause all BG alarms" was here until 2026-12-29. The user found it one answer too many, and the alert settings have it.
  *
- * Shared code, because iOS needs the same screen: `ErrorActivity` hosts it on Android, and the Compose host of the
- * iOS app shows it for a pump alert through [AlertScreen]. Nothing in here is platform specific any more; the one
- * thing that was - the app icon, which is a drawable id on Android - comes in as [badge] instead.
+ * Only answers to this alarm, nothing that changes a setting (decided 2026-11-27).
  *
  * It owns no audio. Every alarm is a card in the notification list and that list is the only sound owner, so this
- * screen is a view of the ringing card. It used to take an `onStart` callback for the host to begin playback with,
- * which was the second alarm path - see `_docs/PUMP_DESIGN.md`, section 8.
- *
- * @see ErrorScreenPreview
- * @see ErrorScreenShortPreview
+ * screen is a view of the ringing card.
  */
 @Composable
 fun ErrorScreen(
     title: String,
     status: String,
+    icon: ImageVector = Icons.Filled.Warning,
+    /** Red for an alarm. False: amber, for what can wait a little. */
+    urgent: Boolean = true,
     /** Dismiss: the alarm goes away. Null: no such button, for a fault that lasts. */
     onDismiss: (() -> Unit)? = null,
     /** Dismiss is for every paired phone: its button has the phone badge. */
     dismissesEverywhere: Boolean = false,
-    /** A pump alert's own step, for example "clear the alarm on the patch", shown first. Null: no such button. */
+    /** What deals with the cause, for example "clear the alarm on the patch", shown first. Null: no such button. */
     actionLabel: String? = null,
     onAction: () -> Unit = {},
     /**
@@ -80,153 +86,95 @@ fun ErrorScreen(
     actionRunning: Boolean = false,
     /**
      * The lengths its silence may have, in minutes: one button each, and one tap silences for that long and closes
-     * ([onSilenceFor], decided 2026-11-26: it was a row to pick from, then a button). Empty for an alarm whose own action is
-     * already the delay - the "time to eat" timer, where "+5 min" moves the timer instead.
+     * ([onSilenceFor]). Empty for an alarm whose own action is already the delay - the "time to eat" timer, where
+     * "+5 min" moves the timer instead.
      */
     silenceLengths: List<Int> = emptyList(),
-    onSilenceFor: (minutes: Int) -> Unit = {},
-    /** "Pause all BG alarms" for [pauseAllMinutes], on a BG alarm the user may silence. Null: no such button. */
-    onPauseAll: (() -> Unit)? = null,
-    pauseAllMinutes: Int = 0,
-    /**
-     * Drawn small over the error icon, to say which AAPS this is. Android passes its flavour launcher icon, which is
-     * a drawable id and so cannot be a parameter of shared code. Null: no badge, which is what iOS shows.
-     */
-    badge: (@Composable () -> Unit)? = null
+    onSilenceFor: (minutes: Int) -> Unit = {}
 ) {
-    // Semi-transparent background
     Box(
         modifier = Modifier
             .fillMaxSize()
             .clickable(enabled = false) { }
-            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.5f)),
+            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.55f)),
         contentAlignment = Alignment.Center
     ) {
-        // Dialog-style card
         Card(
             modifier = Modifier
-                .padding(horizontal = 24.dp)
+                .padding(horizontal = 20.dp, vertical = 24.dp)
+                .widthIn(max = 480.dp)
                 .fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(CARD_RADIUS),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest, contentColor = MaterialTheme.colorScheme.onSurface),
             elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
         ) {
+            // It scrolls when a large font needs more than the screen: no answer may be out of reach
             Column(
                 modifier = Modifier
+                    .verticalScroll(rememberScrollState())
                     .padding(24.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Error icon with app icon badge
-                Box(
-                    contentAlignment = Alignment.Center
-                ) {
-                    // Main error icon
-                    Icon(
-                        imageVector = Icons.Filled.Error,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(48.dp)
-                    )
-                    // App icon badge in bottom-right corner
-                    if (badge != null) Box(
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    val tint = if (urgent) MaterialTheme.colorScheme.error else AapsTheme.generalColors.statusWarning
+                    Box(
+                        contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .size(24.dp)
-                            .background(
-                                color = MaterialTheme.colorScheme.surface,
-                                shape = CircleShape
-                            )
-                            .padding(2.dp)
+                            .size(48.dp)
+                            .background(if (urgent) MaterialTheme.colorScheme.errorContainer else tint.copy(alpha = 0.16f), CircleShape)
                     ) {
-                        badge()
+                        Icon(icon, contentDescription = null, tint = if (urgent) MaterialTheme.colorScheme.onErrorContainer else tint, modifier = Modifier.size(26.dp))
                     }
+                    Text(title, fontSize = 22.sp, lineHeight = 27.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                if (status.isNotEmpty()) Text(status, fontSize = 16.sp, lineHeight = 23.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-                // Title
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.headlineMedium,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Spacer(Modifier.size(2.dp))
 
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Status message
-                Text(
-                    text = status,
-                    style = MaterialTheme.typography.bodyMedium,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                // A pump alert's own step: the button that acts on the alarm, not only on the sound
-                if (actionLabel != null) {
-                    Button(
-                        onClick = onAction,
-                        enabled = !actionRunning,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        if (actionRunning) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(AapsSpacing.smallIconSize),
-                                strokeWidth = AapsSpacing.extraSmall,
-                                color = LocalContentColor.current
-                            )
-                            Spacer(modifier = Modifier.width(AapsSpacing.medium))
-                        }
-                        Text(actionLabel)
+                // The button that acts on the cause, not only on the sound
+                if (actionLabel != null) WideButton(filled = true, enabled = !actionRunning, onClick = onAction) {
+                    if (actionRunning) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(AapsSpacing.smallIconSize),
+                            strokeWidth = AapsSpacing.extraSmall,
+                            color = LocalContentColor.current
+                        )
+                        Spacer(modifier = Modifier.width(AapsSpacing.medium))
                     }
-
-                    Spacer(modifier = Modifier.height(12.dp))
+                    ButtonText(actionLabel)
                 }
 
-                if (onDismiss != null) Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(CoreUiStrings.dismiss))
+                if (onDismiss != null) WideButton(filled = actionLabel == null, onClick = onDismiss) {
+                    ButtonText(stringResource(CoreUiStrings.dismiss))
                     EveryPhoneBadge(dismissesEverywhere)
                 }
 
-                if (silenceLengths.isNotEmpty()) {
-                    // Below Dismiss the buttons are quieter: there the first answer is the filled one
-                    val prominent = onDismiss == null
-                    if (onDismiss != null) Spacer(modifier = Modifier.height(12.dp))
-                    if (silenceLengths.size == 1) {
-                        val minutes = silenceLengths.first()
-                        SilenceButton(
-                            text = stringResource(CoreUiStrings.alarm_silence_for, durationText(minutes)),
-                            prominent = prominent,
-                            onClick = { onSilenceFor(minutes) },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    } else {
-                        Text(
-                            text = stringResource(CoreUiStrings.alarm_silence_for_label),
-                            style = MaterialTheme.typography.labelLarge,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Spacer(modifier = Modifier.height(AapsSpacing.medium))
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(AapsSpacing.medium),
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            silenceLengths.forEach { minutes ->
-                                SilenceButton(durationText(minutes), prominent, onClick = { onSilenceFor(minutes) }, modifier = Modifier.weight(1f))
-                            }
-                        }
+                if (silenceLengths.size == 1) {
+                    val minutes = silenceLengths.first()
+                    WideButton(filled = actionLabel == null && onDismiss == null, onClick = { onSilenceFor(minutes) }) {
+                        ButtonText(stringResource(CoreUiStrings.alarm_silence_for, durationText(minutes)))
                     }
-                }
-
-                // Leave me alone for a while: all the BG alarms, never urgent low
-                if (onPauseAll != null) {
-                    Spacer(modifier = Modifier.height(AapsSpacing.medium))
-                    OutlinedButton(onClick = onPauseAll, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(UiStrings.alarm_pause_all_bg, durationText(pauseAllMinutes)), textAlign = TextAlign.Center)
+                } else if (silenceLengths.isNotEmpty()) {
+                    Text(
+                        text = stringResource(CoreUiStrings.alarm_silence_for_label),
+                        fontSize = 15.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(AapsSpacing.medium), modifier = Modifier.fillMaxWidth()) {
+                        silenceLengths.forEach { minutes ->
+                            // Not cut on a phone 360 dp wide (2026-12-17): with a large font the text goes on in a second line
+                            Button(
+                                onClick = { onSilenceFor(minutes) },
+                                colors = quietColors(),
+                                shape = CircleShape,
+                                contentPadding = PaddingValues(AapsSpacing.medium),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = CHIP_HEIGHT)
+                            ) { ButtonText(durationText(minutes)) }
+                        }
                     }
                 }
             }
@@ -234,18 +182,23 @@ fun ErrorScreen(
     }
 }
 
-/**
- * One tap: silenced for that long, and the screen closes. At night that is all there is to do.
- *
- * Three of them share a row: with the usual 24 dp at each side "15 min" did not fit on a phone 360 dp wide, and the button
- * said "15" (2026-12-17). Where it does not fit with less, as with a large font, it goes on in a second line, never cut.
- */
 @Composable
-private fun SilenceButton(text: String, prominent: Boolean, onClick: () -> Unit, modifier: Modifier) {
-    val padding = PaddingValues(AapsSpacing.medium)
-    if (prominent) Button(onClick = onClick, contentPadding = padding, modifier = modifier) { Text(text, textAlign = TextAlign.Center) }
-    else FilledTonalButton(onClick = onClick, contentPadding = padding, modifier = modifier) { Text(text, textAlign = TextAlign.Center) }
-}
+private fun quietColors(): ButtonColors =
+    ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh, contentColor = MaterialTheme.colorScheme.onSurface)
+
+@Composable
+private fun ButtonText(text: String) = Text(text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+
+@Composable
+private fun WideButton(filled: Boolean, enabled: Boolean = true, onClick: () -> Unit, content: @Composable () -> Unit) = Button(
+    onClick = onClick,
+    enabled = enabled,
+    colors = if (filled) ButtonDefaults.buttonColors() else quietColors(),
+    shape = RoundedCornerShape(BUTTON_HEIGHT / 2),
+    modifier = Modifier
+        .fillMaxWidth()
+        .heightIn(min = BUTTON_HEIGHT)
+) { content() }
 
 /**
  * The phone badge after the label of a button that acts on every paired phone, as the settings have it after the name of one

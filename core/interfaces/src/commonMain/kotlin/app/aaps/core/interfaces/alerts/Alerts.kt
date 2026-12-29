@@ -264,9 +264,10 @@ class Alert(
     /**
      * Whether it has a Dismiss where it rings (decided 2026-12-17): an [AlertLifetime.EVENT], which is over then, and a
      * BG alarm, which then goes away on every phone. A fault of a pump or a CGM that lasts has none: the user silences it, or
-     * does something about it with its [action].
+     * does something about it with its [action]. Bluetooth off is the exception: the user knows best why it is off, the
+     * panel goes on saying so, and the alert for missing readings still comes.
      */
-    val canDismiss: Boolean get() = lifetime == AlertLifetime.EVENT || source == BgAlert.SOURCE
+    val canDismiss: Boolean get() = lifetime == AlertLifetime.EVENT || source == BgAlert.SOURCE || kind == CoreAlert.BLUETOOTH_OFF
 
     /** Its buttons on the system notification and on the watch. Android shows three at most. */
     val answers: AlertAnswers
@@ -527,9 +528,6 @@ interface Alerts {
          * (decided 2026-11-26; it was a row of five to pick from, then a button).
          */
         private val SILENCE_LENGTHS = listOf(15, 30, 60)
-
-        /** How long "Pause all BG alarms" on the alarm screen pauses them, in minutes (decided 2026-11-26). */
-        const val PAUSE_ALL_MINUTES = 60
 
         /** The silence lengths the alarm screen offers for an alert of [kind]: a protected kind only the short ones. */
         fun silenceLengths(kind: AlertKind): List<Int> =

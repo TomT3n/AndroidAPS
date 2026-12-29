@@ -11,7 +11,6 @@ import android.graphics.Path
 import android.graphics.Typeface
 import android.text.SpannableString
 import android.text.Spanned
-import android.text.TextUtils
 import android.text.style.StrikethroughSpan
 import android.view.View
 import android.widget.RemoteViews
@@ -35,14 +34,15 @@ import kotlin.math.roundToInt
 class HomePanel(private val context: Context, private val prefs: WebUiPrefs) {
 
     /** All glucose values are mmol/L. [value] is the last reading, also when it is old: then it is crossed out. [measuredAt] is the time of that reading, [cob] is null when it is not known. */
-    class Content(val locked: Boolean, val bluetoothOn: Boolean, val value: Double?, val measuredAt: Long?, val arrow: TrendArrow?, val change: Double?, val iob: Double, val cob: Double?, val basal: String, val readings: List<GV>, val doses: List<BS>, val low: Double, val high: Double, val now: Long)
+    data class Content(val bluetoothOn: Boolean, val value: Double?, val measuredAt: Long?, val arrow: TrendArrow?, val change: Double?, val iob: Double, val cob: Double?, val basal: String, val readings: List<GV>, val doses: List<BS>, val low: Double, val high: Double, val now: Long)
 
-    fun show(builder: NotificationCompat.Builder, content: Content) {
+    /** [screenOff]: only the screen that is always on can show it now. [content] may be some minutes old, so the time comes with [now]. */
+    fun show(builder: NotificationCompat.Builder, content: Content, screenOff: Boolean, now: Long) {
         val simple = prefs.panelSimple
         val value = content.value?.let { WebUiText.number(it, 1) } ?: "–"
-        val late = content.measuredAt?.let { WebUiRules.age(it, content.now) } != WebUiRules.Age.FRESH
+        val late = content.measuredAt?.let { WebUiRules.age(it, now) } != WebUiRules.Age.FRESH
         val change = content.change?.takeIf { !late }?.let { (if (it >= 0.05) "+" else "") + WebUiText.number(it, 1).replace("-0,0", "0,0").replace('-', '−') }
-        val minutes = content.measuredAt?.let { (content.now - it) / 60_000L }
+        val minutes = content.measuredAt?.let { (now - it) / 60_000L }
         val beside = when {
             !content.bluetoothOn  -> "Bluetooth er av"
             minutes == null       -> "Ingen verdier"
@@ -55,8 +55,8 @@ class HomePanel(private val context: Context, private val prefs: WebUiPrefs) {
         // The texts for a watch, a car and the reader for the blind
         builder.setContentTitle(listOfNotNull(value, content.arrow?.symbol.takeIf { degrees != null }, beside).joinToString(" ")).setContentText(active).setSubText(null)
         builder.setVisibility(if (prefs.panelOnLockScreen) Notification.VISIBILITY_PUBLIC else Notification.VISIBILITY_SECRET)
-        if (prefs.panelNumber && !content.locked && content.value != null) builder.setSmallIcon(IconCompat.createWithBitmap(number(value, late)))
-        if (content.locked && prefs.panelOnLockScreen) return lockScreen(builder, value, beside, active, content, late)
+        if (prefs.panelNumber && !(screenOff && prefs.panelOnLockScreen) && content.value != null) builder.setSmallIcon(IconCompat.createWithBitmap(number(value, late)))
+        if (screenOff && prefs.panelOnLockScreen) return alwaysOn(builder, value, beside, active, content, late)
         builder.setStyle(NotificationCompat.DecoratedCustomViewStyle())
         fun views(layout: Int) = RemoteViews(context.packageName, layout).apply {
             setTextViewText(R.id.value, value)
@@ -76,10 +76,11 @@ class HomePanel(private val context: Context, private val prefs: WebUiPrefs) {
     }
 
     /**
-     * On the lock screen, and on the screen that is always on, Android shortens every notification to its icon, but not a
-     * live update. A live update cannot have a layout of its own. The style for a number is the one that shows it large.
+     * The screen that is always on shows no notification but a live update. A live update cannot have a layout of its own, and
+     * the style for a number is the one that shows it large. Not on the lock screen: there the phone did not show it at all,
+     * and the layout of the app is seen there as in the panel.
      */
-    private fun lockScreen(builder: NotificationCompat.Builder, value: String, beside: String, active: String, content: Content, late: Boolean) {
+    private fun alwaysOn(builder: NotificationCompat.Builder, value: String, beside: String, active: String, content: Content, late: Boolean) {
         val arrow = content.arrow?.symbol?.takeIf { !late && WebUiRules.degrees(content.arrow) != null }
         val shown = if (late) crossedOut(value) else listOfNotNull(value, arrow).joinToString(" ")
         val style = NotificationCompat.MetricStyle().addMetric(NotificationCompat.Metric(NotificationCompat.Metric.FixedText(shown), if (late) beside else "mmol/L"))
@@ -88,8 +89,8 @@ class HomePanel(private val context: Context, private val prefs: WebUiPrefs) {
         if (more && prefs.panelActive) style.addMetric(NotificationCompat.Metric(NotificationCompat.Metric.FixedText("${WebUiText.number(content.iob, 1).replace('-', '−')} E"), "Aktivt insulin"))
         style.setCriticalMetric(0)
         builder.setStyle(style)
-        // For a phone without that style, and for the reader for the blind
-        builder.setContentTitle(TextUtils.concat(shown, if (late) "" else " mmol/L")).setContentText(if (late) beside else active)
+        // The title stands above the number, so it must not be the number once more
+        builder.setContentTitle("Blodsukker").setContentText(active)
         builder.setShortCriticalText(if (late) "–" else value)
         builder.setRequestPromotedOngoing(true)
     }

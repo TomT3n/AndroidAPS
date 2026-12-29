@@ -1,16 +1,16 @@
 package app.aaps.ui.activities
 
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothManager
 import android.content.Intent
 import android.media.AudioManager
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,8 +19,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.unit.dp
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
@@ -29,7 +27,6 @@ import app.aaps.core.interfaces.notifications.AlarmIntent
 import app.aaps.core.interfaces.alerts.Alerts
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.ui.AndroidActivities
-import app.aaps.core.interfaces.ui.IconsProvider
 import app.aaps.core.interfaces.ui.SnackbarHostPresence
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.BooleanKey
@@ -37,10 +34,12 @@ import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.ui.compose.AapsTheme
 import app.aaps.core.ui.compose.LocalConfig
 import app.aaps.core.ui.compose.LocalDateUtil
+import app.aaps.core.ui.compose.LocalAppFont
 import app.aaps.core.ui.compose.LocalPreferences
 import app.aaps.core.ui.compose.LocalSnackbarHostState
 import app.aaps.core.ui.compose.MetroAppCompatActivity
 import app.aaps.core.ui.compose.dialogs.GlobalSnackbarHost
+import app.aaps.ui.compose.appFont
 import dev.zacsweers.metro.Inject
 
 /**
@@ -66,13 +65,13 @@ class ErrorActivity : MetroAppCompatActivity() {
     @Inject lateinit var config: Config
     @Inject lateinit var aapsLogger: AAPSLogger
     @Inject lateinit var uel: UserEntryLogger
-    @Inject lateinit var iconsProvider: IconsProvider
     @Inject lateinit var alerts: Alerts
     @Inject lateinit var androidActivities: AndroidActivities
 
     /** Which alert is shown. Mutable because [onNewIntent] replaces it when a second alarm takes the screen. */
     private var alertSource by mutableStateOf<String?>(null)
     private var alertKey by mutableStateOf<String?>(null)
+    private var bluetoothOff by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -88,17 +87,6 @@ class ErrorActivity : MetroAppCompatActivity() {
 
         // Made again by the system, it is not a new tap
         readAlert(intent, tapped = savedInstanceState == null)
-        val appIcon = iconsProvider.getIcon()
-
-        // The flavour launcher icon, badged over the error icon. It is a drawable id, so the shared screen takes it
-        // as a slot rather than a parameter.
-        val badge: @Composable () -> Unit = {
-            Image(
-                painter = painterResource(id = appIcon),
-                contentDescription = "App icon",
-                modifier = Modifier.size(20.dp)
-            )
-        }
 
         setContent {
             val source = alertSource
@@ -108,7 +96,8 @@ class ErrorActivity : MetroAppCompatActivity() {
                 LocalPreferences provides preferences,
                 LocalDateUtil provides dateUtil,
                 LocalConfig provides config,
-                LocalSnackbarHostState provides snackbarHostState
+                LocalSnackbarHostState provides snackbarHostState,
+                LocalAppFont provides appFont
             ) {
                 AapsTheme {
                     Box(modifier = Modifier.fillMaxSize()) {
@@ -125,7 +114,7 @@ class ErrorActivity : MetroAppCompatActivity() {
                                 // already, and the end of this alert must not close it (#5703). iOS and desktop do
                                 // the same.
                                 onClose = { if (alertSource == source && alertKey == key) finish() },
-                                badge = badge
+                                onTurnOnBluetooth = if (bluetoothOff) ::turnOnBluetooth else null
                             )
                         }
                         GlobalSnackbarHost(
@@ -138,6 +127,20 @@ class ErrorActivity : MetroAppCompatActivity() {
                 }
             }
         }
+    }
+
+    /** Read here, and not once: the user comes back to this screen from the question of Android whether to turn it on. */
+    override fun onResume() {
+        super.onResume()
+        bluetoothOff = getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled == false
+    }
+
+    private fun turnOnBluetooth() = try {
+        startActivity(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+    } catch (e: RuntimeException) {
+        // Without the permission for Bluetooth, or on a phone without that question: its settings do the same
+        aapsLogger.error(LTag.CORE, "Android did not ask to turn on Bluetooth", e)
+        startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
     }
 
     override fun onNewIntent(intent: Intent) {

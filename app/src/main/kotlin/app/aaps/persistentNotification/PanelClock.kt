@@ -1,7 +1,6 @@
 package app.aaps.persistentNotification
 
 import android.app.AlarmManager
-import android.app.KeyguardManager
 import android.app.PendingIntent
 import android.bluetooth.BluetoothAdapter
 import android.content.BroadcastReceiver
@@ -13,18 +12,19 @@ import androidx.core.content.ContextCompat
 import app.aaps.webui.WebUiRules
 
 /**
- * Calls [onTime] when the panel must be drawn again although nothing happened in the app.
+ * Calls [onTime] when the panel must be drawn again although nothing happened in the app, and [onScreen] when the screen goes
+ * on or off, or Bluetooth does: then the user looks at it, and there is no time to work anything out.
  *
  * The panel follows events, and a lost sensor sends none. So the last value stood there as if it was new. While the screen
  * is on, the panel is drawn each minute, and at once when the screen goes on. While it is off, the phone wakes the app when
  * the last reading gets late and when it gets too old: the lock screen and the status bar can be seen without a touch.
  */
-class PanelClock(private val context: Context, private val onTime: () -> Unit) {
+class PanelClock(private val context: Context, private val onScreen: () -> Unit, private val onTime: () -> Unit) {
 
     private var booked = 0L
     private val alarms get() = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
     private val receiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) = onTime()
+        override fun onReceive(context: Context, intent: Intent) = if (intent.action in AT_ONCE) onScreen() else onTime()
     }
 
     @Synchronized
@@ -40,9 +40,8 @@ class PanelClock(private val context: Context, private val onTime: () -> Unit) {
         ContextCompat.registerReceiver(context, receiver, times, ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
-    /** The screen is off, or the lock screen is in front. */
-    fun isLocked(): Boolean =
-        context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true || context.getSystemService(PowerManager::class.java)?.isInteractive == false
+    /** Off, or always on: the user has not woken the phone. */
+    fun isScreenOff(): Boolean = context.getSystemService(PowerManager::class.java)?.isInteractive == false
 
     @Synchronized
     fun stop() {
@@ -70,5 +69,6 @@ class PanelClock(private val context: Context, private val onTime: () -> Unit) {
     private companion object {
 
         const val ACTION_AGE = "app.aaps.persistentNotification.AGE"
+        val AT_ONCE = setOf(Intent.ACTION_SCREEN_ON, Intent.ACTION_SCREEN_OFF, BluetoothAdapter.ACTION_STATE_CHANGED)
     }
 }

@@ -1,11 +1,13 @@
 // The sounds that come with the app
 const TONER={MARIMBA:'Marimba',BELL:'Klokke',ECHO:'Ekko',RISE:'Stigende',PULSE:'Puls',ALARM:'Standard',URGENT_ALARM:'Kraftig'};let toneK='andre';const toneN=k=>{const v=N.tone?.[k];return v?.[0]?TONER[v[0]]||v[1]:'Standard'};
 // Tab: settings, with their sheets.
+// The number of the file the user installs: aaps-test-v11.apk. Count it up for each file
+const BYGG=11;
 Object.assign(T,{
 mer(){const r=(o,i,t,u,v='')=>`<button data-open="${o}"><span class="tint">${ic(i)}</span><span class="g"><b class="bl">${t}</b>${u?`<span class="sm dim">${u}</span>`:''}</span><span class="dim r v">${v}</span>${ic('right','width:18px;height:18px;color:var(--dim)')}</button>`;sett($('mer'),`<h1>Innstillinger</h1>
 <section class="card li">${r('dosering','slider','Dosering','Faktorer, mål, basal og grenser')}${r('lyd','bell','Varsler','Lyd, vibrering og pip fra podden',N.altstille?'Lyd av':N.snd)}${r('utseende','sun','Utseende','Tema, appikon og varselpanel',{system:'Auto',light:'Lyst',dark:'Mørkt'}[N.tema])}</section>
 <section class="card li">${r('laas','lock','Lås','Fingeravtrykk ved dose',N.laas)}${r('kopi','copy','Sikkerhetskopi','')}${r('sjekk','shield','Systemsjekk','',N.sys.every(s=>s.ok)?'I orden':'Se her')}</section>
-<section class="card li">${r('mal10','cap','Veien til lukket loop','',`${N.obj.filter(o=>o.d).length} av ${N.obj.length}`)}${r('test','trash','Slett testdata','')}</section><p class="sm dim lite">Versjon ${esc(N.ver)}</p>`)}
+<section class="card li">${r('mal10','cap','Veien til lukket loop','',`${N.obj.filter(o=>o.d).length} av ${N.obj.length}`)}${r('test','trash','Slett testdata','')}</section><p class="sm dim lite">Versjon ${BYGG}. Bygget på AAPS ${esc(N.ver)}</p>`)}
 });
 const pvakt=()=>N.podvakt.for?'Forhindres':N.podvakt.tone?'Stoppes raskt':'På';
 const mins=a=>a.id==='bg.stale',chn=(a,c)=>c==='RING'&&a.o?.length===2?'Vis':CH[c];

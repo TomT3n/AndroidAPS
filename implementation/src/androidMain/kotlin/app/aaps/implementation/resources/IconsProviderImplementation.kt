@@ -21,7 +21,12 @@ class IconsProviderImplementation(private val config: Config, private val iconSw
             config.AAPSCLIENT2 -> app.aaps.core.ui.R.mipmap.ic_blueowl
             config.AAPSCLIENT1 -> app.aaps.core.ui.R.mipmap.ic_yellowowl
             config.PUMPCONTROL -> app.aaps.core.ui.R.mipmap.ic_pumpcontrol
-            else               -> app.aaps.core.ui.R.mipmap.ic_launcher
+            // Pictures, not the launcher's own icons: a notification cannot decode those, nor can Compose paint them
+            else               -> when (iconSwitcher.current()) {
+                AppIcon.NIGHT_CURVE -> R.drawable.ic_app_icon_night
+                AppIcon.DROP        -> R.drawable.ic_app_icon_drop
+                AppIcon.WAVE        -> R.drawable.ic_app_icon_wave
+            }
         }
 
     override fun getNotificationIcon(): Int =

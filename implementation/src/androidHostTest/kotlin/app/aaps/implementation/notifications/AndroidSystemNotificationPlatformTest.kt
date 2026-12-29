@@ -89,6 +89,15 @@ class AndroidSystemNotificationPlatformTest {
         alertCard = alertCard
     )
 
+    /** The panel and the alert for Bluetooth say it already: three for one thing (2026-12-29). */
+    @Test
+    fun `the notice of the queue that Bluetooth is off stays in the app`() {
+        whenever(preferences.get(BooleanKey.AlertCardsInNotificationBar)).thenReturn(true)
+        sut.show(notification(NotificationLevel.NORMAL, id = NotificationId.BLUETOOTH_NOT_ENABLED), "Info")
+
+        assertThat(shadowOf(context.getSystemService(Context.NOTIFICATION_SERVICE) as AndroidNotificationManager).size()).isEqualTo(0)
+    }
+
     @Test
     fun `an urgent alarm carrying a sound is posted silently`() {
         // The ramping audio belongs to AlarmSoundPlayer, so the tray entry must not make noise of its
