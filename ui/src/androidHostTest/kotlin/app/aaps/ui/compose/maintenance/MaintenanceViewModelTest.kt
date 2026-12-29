@@ -13,7 +13,6 @@ import app.aaps.core.interfaces.overview.OverviewData
 import app.aaps.core.interfaces.overview.graph.OverviewDataCache
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.pump.PumpSync
-import app.aaps.core.interfaces.sync.NsClient
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
 import app.aaps.shared.tests.generatedTextResolver
@@ -60,7 +59,6 @@ internal class MaintenanceViewModelTest {
     @Mock private lateinit var iobCobCalculator: IobCobCalculator
     @Mock private lateinit var overviewData: OverviewData
     @Mock private lateinit var overviewDataCache: OverviewDataCache
-    @Mock private lateinit var nsClient: NsClient
     @Mock private lateinit var dateUtil: DateUtil
 
     private lateinit var sut: MaintenanceViewModel
@@ -77,7 +75,7 @@ internal class MaintenanceViewModelTest {
         sut = MaintenanceViewModel(
             aapsLogger, generatedTextResolver(), l, maintenance, importExportPrefs, fileListProvider, cloudDirectoryManager,
             activePlugin, persistenceLayer, fabricPrivacy, uel, pumpSync,
-            iobCobCalculator, overviewData, overviewDataCache, nsClient, dateUtil
+            iobCobCalculator, overviewData, overviewDataCache, dateUtil
         )
     }
 

@@ -20,7 +20,6 @@ import app.aaps.core.interfaces.pump.defs.fillFor
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventConfigBuilderChange
-import app.aaps.core.interfaces.sync.NsClient
 import app.aaps.core.interfaces.utils.HardLimits
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
@@ -34,7 +33,6 @@ import app.aaps.plugins.configuration.setupwizard.elements.SWEditNumberWithUnits
 import app.aaps.plugins.configuration.setupwizard.elements.SWEditString
 import app.aaps.plugins.configuration.setupwizard.elements.SWHtmlLink
 import app.aaps.plugins.configuration.setupwizard.elements.SWInfoText
-import app.aaps.plugins.configuration.setupwizard.elements.SWPairingStatus
 import app.aaps.plugins.configuration.setupwizard.elements.SWPermissions
 import app.aaps.plugins.configuration.setupwizard.elements.SWPlugin
 import app.aaps.plugins.configuration.setupwizard.elements.SWRadioButton
@@ -76,7 +74,6 @@ class SWDefinitionTest {
         on { ageEntryValues() } doReturn arrayOf()
     }
     private val config: Config = mock { on { APS } doReturn true }
-    private val nsClient: NsClient = mock { on { status } doReturn "" }
 
     /** As in the app: the pump with the insulin concentration is a class of its own, not the driver. */
     private val pumpWithConcentration: PumpWithConcentration = mock()
@@ -175,7 +172,6 @@ class SWDefinitionTest {
         cryptoUtil = mock(),
         config = config,
         hardLimits = hardLimits,
-        nsClient = nsClient,
         swScreenProvider = { SWScreen(rh) },
         swEventListenerProvider = { SWEventListener(aapsLogger, rh, rxBus, preferences, passwordCheck) },
         swBreakProvider = { SWBreak(aapsLogger, rh, rxBus, preferences, passwordCheck) },
@@ -187,7 +183,6 @@ class SWDefinitionTest {
         swEditStringProvider = { SWEditString(aapsLogger, rh, rxBus, preferences, passwordCheck) },
         swHtmlLinkProvider = { SWHtmlLink(aapsLogger, rh, rxBus, preferences, passwordCheck) },
         swInfoTextProvider = { SWInfoText(aapsLogger, rh, rxBus, preferences, passwordCheck) },
-        swPairingStatusProvider = { SWPairingStatus(aapsLogger, rh, rxBus, preferences, passwordCheck, config, nsClient) },
         swPermissionsProvider = { SWPermissions(aapsLogger, rh, rxBus, preferences, passwordCheck) },
         swPluginProvider = { SWPlugin(aapsLogger, rh, rxBus, preferences, passwordCheck, activePlugin, mock()) },
         swRadioButtonProvider = { SWRadioButton(aapsLogger, rh, rxBus, preferences, passwordCheck) }

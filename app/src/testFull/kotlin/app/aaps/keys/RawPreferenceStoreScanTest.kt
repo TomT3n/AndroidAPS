@@ -53,8 +53,6 @@ class RawPreferenceStoreScanTest {
         "implementation/src/commonMain/kotlin/app/aaps/implementation/sharedPreferences/PreferencesImpl.kt" to "Preferences itself, which is what everything else is supposed to use",
         "shared/tests/src/androidMain/kotlin/app/aaps/shared/tests/SharedPreferencesMock.kt" to "the test double for the store; it lives in a main source set so tests in other modules can use it",
 
-        "plugins/source/eversense/src/androidMain/kotlin/app/aaps/plugins/eversense/di/EversenseAndroidRegistration.kt" to
-            "reads the whole legacy Eversense device store, which EversenseStateStore imports once; new state is a registered, non-exported preference",
 
         // --- Moves the whole store, not a setting ---
         // These are the import, the export and the cloud copies of them. They are SUPPOSED to see every
@@ -110,10 +108,6 @@ class RawPreferenceStoreScanTest {
      * would delete. **This map may only ever get shorter.**
      */
     private val toDo: Map<String, String> = mapOf(
-        "pump/combov2/src/main/kotlin/info/nightscout/pump/combov2/AAPSPumpStateStore.kt" to
-            "ComboV2 pump state. Deferred WITH a migration (agreed 2026-09-22) - the values are live pump state, so they have to be carried across, not abandoned. Plan 3.1.2.",
-        "pump/insight/src/main/kotlin/app/aaps/pump/insight/utils/PairingDataStorage.kt" to
-            "Insight pump pairing. Open question 6.2: moving it into registered keys would make 'restore pump configuration' work after a reinstall, but it would also put a pump secret in the export file. Needs an answer before it moves.",
         // Added with the Dexcom ONE+ / G7 driver. This file stores the driver's own sensor state: the
         // sensor identity and the pairing key, in one preference file per sensor slot. It is in this
         // list and not in `allowed` because it fits none of the reasons there: registered composed

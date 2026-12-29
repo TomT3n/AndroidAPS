@@ -63,7 +63,6 @@ class PreferencePlatformRulesTest {
         assertThat(restricted).containsExactly(
             "raise_urgent_alarms_as_android_notification", AppPlatform.ANDROID_ONLY,
             "keep_screen_on", setOf(AppPlatform.Android, AppPlatform.Ios),
-            "ns_allow_roaming", AppPlatform.ANDROID_ONLY
         )
     }
 }

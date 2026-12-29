@@ -55,12 +55,6 @@ class PreferenceComponentsTest {
     }
 
     @Test
-    fun preferenceCategory_rendersTitle() {
-        render { PreferenceCategory(title = { Text("General") }) }
-        compose.onNodeWithText("General").assertIsDisplayed()
-    }
-
-    @Test
     fun textFieldPreference_rendersTitle() {
         render {
             TextFieldPreference(
