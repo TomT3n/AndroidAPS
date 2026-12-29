@@ -54,4 +54,6 @@
     <string name="alarm_channel_pulse">Puls</string>
     <string name="alarm_channel_rise">Stigende</string>
     <string name="alarm_channel_echo">Ekko</string>
+    <string name="bluetooth_off">Bluetooth er av på telefonen</string>
+    <string name="bluetooth_off_pump">Bluetooth er av på telefonen. Slå det på: appen når ikke podden.</string>
 </resources>

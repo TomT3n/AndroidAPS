@@ -14,6 +14,7 @@ import app.aaps.core.interfaces.insulin.InsulinManager
 import app.aaps.core.interfaces.iob.GlucoseStatusProvider
 import app.aaps.core.interfaces.iob.IobCobCalculator
 import app.aaps.core.interfaces.maintenance.ImportExportPrefs
+import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationLevel
 import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.plugin.ActivePlugin
@@ -167,7 +168,8 @@ class WebUiState(
                 put("m", plan.pauseMinutes)
             }
             putJsonArray("msgs") {
-                notificationManager.notifications.value.sortedBy { it.level.priority }.forEach { message ->
+                // The page has its own line for Bluetooth, with a button that turns it on
+                notificationManager.notifications.value.filter { it.id != NotificationId.BLUETOOTH_NOT_ENABLED }.sortedBy { it.level.priority }.forEach { message ->
                     addJsonObject {
                         put("i", "${message.id.name}/${message.instanceKey}")
                         put("t", message.text)
