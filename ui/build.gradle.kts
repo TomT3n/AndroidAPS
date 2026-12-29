@@ -73,12 +73,6 @@ kotlin {
             }
         }
 
-        iosMain {
-            dependencies {
-                implementation(libs.io.ktor.client.darwin)
-            }
-        }
-
         androidMain {
             dependencies {
                 implementation(libs.androidx.activity.compose)

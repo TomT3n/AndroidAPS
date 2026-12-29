@@ -15,7 +15,6 @@ import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.plugins.dexcomg7.DexcomG7Plugin
 import app.aaps.plugins.source.DexcomSharePlugin
 import app.aaps.plugins.source.NotificationReaderPlugin
-import app.aaps.plugins.source.XdripSourcePlugin
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -24,13 +23,12 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 
-/** The four ways a Dexcom G7 value can reach the app. [key] is the name the page uses. */
+/** The three ways a Dexcom G7 value can reach the app. [key] is the name the page uses. */
 enum class WebUiSource(val key: String, val plugin: KClass<out PluginBase>) {
 
     ACCOUNT("konto", DexcomSharePlugin::class),
     DIRECT("direkte", DexcomG7Plugin::class),
-    NOTIFICATION("varsel", NotificationReaderPlugin::class),
-    XDRIP("xdrip", XdripSourcePlugin::class)
+    NOTIFICATION("varsel", NotificationReaderPlugin::class)
 }
 
 @SingleIn(AppScope::class)

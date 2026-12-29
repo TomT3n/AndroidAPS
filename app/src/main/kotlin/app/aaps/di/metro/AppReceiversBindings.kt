@@ -10,7 +10,6 @@ import app.aaps.implementation.receivers.NetworkChangeReceiver
 import app.aaps.implementation.receivers.TimeDateOrTZChangeReceiver
 import app.aaps.persistentNotification.DummyService
 import app.aaps.receivers.AutoStartReceiver
-import app.aaps.receivers.DataReceiver
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ClassKey
@@ -84,12 +83,6 @@ object AppReceiversBindings {
     @IntoMap
     @ClassKey(AutoStartReceiver::class)
     fun bindAutoStartReceiver(injector: MembersInjector<AutoStartReceiver>): MembersInjector<*> = injector
-
-    @Provides
-    @FeatureMemberInjectors
-    @IntoMap
-    @ClassKey(DataReceiver::class)
-    fun bindDataReceiver(injector: MembersInjector<DataReceiver>): MembersInjector<*> = injector
 
 
     @Provides

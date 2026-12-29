@@ -1,5 +1,3 @@
-import kotlin.math.min
-
 plugins {
     id("kmp-android-library")
     id("all-open-dependencies")
@@ -10,7 +8,7 @@ plugins {
 kotlin {
     android {
         namespace = "app.aaps.core.objects"
-        minSdk = min(Versions.minSdk, Versions.wearMinSdk)
+        minSdk = Versions.minSdk
         // This module owns no resources, but its tests read R classes from :core:interfaces and
         // :core:ui through :shared:tests. Without this the R jars never reach the test classpath and
         // every test touching one dies with NoClassDefFoundError.
@@ -43,15 +41,6 @@ kotlin {
         androidMain {
             dependencies {
                 api(libs.kotlin.stdlib.jdk8)
-            }
-        }
-        iosMain {
-            dependencies {
-                // Kotlin/Native has no javax.crypto, so the iOS side of CryptoPrimitives goes
-                // through this instead. It wraps CommonCrypto and CryptoKit rather than
-                // implementing anything, which is what is wanted in a path that protects an export.
-                implementation(libs.cryptography.core)
-                implementation(libs.cryptography.provider.optimal)
             }
         }
         commonTest {

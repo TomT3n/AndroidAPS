@@ -1,5 +1,3 @@
-import kotlin.math.min
-
 plugins {
     id("kmp-android-library")
     // The Compose COMPILER, which ships with Kotlin and compiles @Composable for every target.
@@ -14,7 +12,7 @@ registerKeyStrings("coreUi")
 kotlin {
     android {
         namespace = "app.aaps.core.ui"
-        minSdk = min(Versions.minSdk, Versions.wearMinSdk)  // Compatible with wear module
+        minSdk = Versions.minSdk
         // Off by default for a multiplatform library, unlike a plain android library. This module is
         // where most of the app's strings, drawables and raw alarm sounds live, so it must be on.
         androidResources { enable = true }

@@ -59,8 +59,6 @@ class ContributedPluginsTest {
     fun `the two sync plugins are built by Metro, once each`() {
         val root = testRoot()
 
-        assertThat(root.contributedPlugins[310]).isSameInstanceAs(root.nsClientV3Plugin)
-        assertThat(root.contributedPlugins[350]).isSameInstanceAs(root.wearPlugin)
 
         // Built for real, not handed over by a mocked leaf.
         assertThat(mockingDetails(root.contributedPlugins[310]).isMock).isFalse()
@@ -76,12 +74,6 @@ class ContributedPluginsTest {
     fun `the BG quality plugin in the list is the one the graph builds`() {
         val root = testRoot()
         assertThat(root.contributedPlugins[860]).isSameInstanceAs(root.bgQualityCheckPlugin)
-    }
-
-    @Test
-    fun `the NS client source plugin and the NSClientSource binding are the same object`() {
-        val root = testRoot()
-        assertThat(root.nsClientSource).isSameInstanceAs(root.contributedPlugins[410])
     }
 
     @Test
@@ -157,7 +149,6 @@ class ContributedPluginsTest {
     @Test
     fun `an interface-bound plugin is the SAME instance as the one in the plugin list`() {
         val root = testRoot()
-        assertThat(root.xdripSourcePlugin).isSameInstanceAs(root.contributedPlugins[400])
         assertThat(root.nsClientSourcePlugin).isSameInstanceAs(root.contributedPlugins[410])
     }
 

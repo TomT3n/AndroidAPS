@@ -82,8 +82,6 @@ fun ManageBottomSheet(
     showCancelExtendedBolus: Boolean,
     showBatteryChange: Boolean,
     showFill: Boolean,
-    showAuthorizedClients: Boolean,
-    showPairWithMaster: Boolean,
     showMutatingActions: Boolean,
     showPump: Boolean,
     // Cancel text strings
@@ -116,8 +114,6 @@ fun ManageBottomSheet(
             showCancelExtendedBolus = showCancelExtendedBolus,
             showBatteryChange = showBatteryChange,
             showFill = showFill,
-            showAuthorizedClients = showAuthorizedClients,
-            showPairWithMaster = showPairWithMaster,
             showMutatingActions = showMutatingActions,
             showPump = showPump,
             cancelTempBasalText = cancelTempBasalText,
@@ -148,8 +144,6 @@ internal fun ManageBottomSheetContent(
     showCancelExtendedBolus: Boolean,
     showBatteryChange: Boolean = false,
     showFill: Boolean = false,
-    showAuthorizedClients: Boolean = false,
-    showPairWithMaster: Boolean = false,
     showMutatingActions: Boolean = true,
     showPump: Boolean = true,
     cancelTempBasalText: String,
@@ -280,26 +274,6 @@ internal fun ManageBottomSheetContent(
                         onDismiss = onDismiss,
                         onClick = { onNavigate(NavigationRequest.Element(ElementType.CGM)) },
                         description = cgmPlugin.name,
-                        modifier = modifier
-                    )
-                }
-            }
-            if (showAuthorizedClients) {
-                add(ElementType.AUTHORIZED_CLIENTS) { modifier ->
-                    ManageGridItem(
-                        elementType = ElementType.AUTHORIZED_CLIENTS,
-                        onDismiss = onDismiss,
-                        onNavigate = onNavigate,
-                        modifier = modifier
-                    )
-                }
-            }
-            if (showPairWithMaster) {
-                add(ElementType.PAIR_WITH_MASTER) { modifier ->
-                    ManageGridItem(
-                        elementType = ElementType.PAIR_WITH_MASTER,
-                        onDismiss = onDismiss,
-                        onNavigate = onNavigate,
                         modifier = modifier
                     )
                 }

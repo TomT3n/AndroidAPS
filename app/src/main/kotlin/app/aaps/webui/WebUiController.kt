@@ -175,7 +175,7 @@ class WebUiController(
     private val refresh = MutableStateFlow(0)
 
     /** A dose that waits for the user. The dose that is given is this one, never a number from the page. */
-    private class Prepared(val id: Long, val insulin: Double, val byPod: Boolean, val action: BatchAction.Bolus, val parts: List<Double>)
+    private class Prepared(val id: Long, val at: Long, val insulin: Double, val byPod: Boolean, val action: BatchAction.Bolus, val parts: List<Double>)
 
     @Volatile private var prepared: Prepared? = null
 
@@ -361,7 +361,7 @@ class WebUiController(
                         return no(problem)
                     }
                 }
-                prepared = Prepared(result.bolusId, units, byPod, action, parts)
+                prepared = Prepared(result.bolusId, now, units, byPod, action, parts)
                 buildJsonObject { put("ok", true); put("id", result.bolusId); put("e", WebUiRules.round2(units)); putJsonArray("d") { if (parts.size > 1) parts.forEach { add(it) } } }
             }
 
@@ -394,6 +394,11 @@ class WebUiController(
         if (dose.byPod && dose.insulin > 0.0 && homePrefs.doseLock.applies(dose.insulin) && !host.confirmIdentity())
             return buildJsonObject { put("ok", false); put("retry", true); put("msg", "Dosen ble ikke bekreftet.") }
         prepared = null
+        // The glucose and the active insulin behind the dose are not those of now any more
+        if (dateUtil.now() - dose.at > PREPARED_MS) {
+            executor.discard(id)
+            return gone()
+        }
         if (dose.parts.size > 1) {
             // The whole dose was prepared only to check it against the limits. Each part is prepared when it is given
             executor.discard(id)
@@ -906,6 +911,9 @@ class WebUiController(
         const val RUNNING = "run"
         const val TICK_MS = 30_000L
         const val PACE_MS = 200L
+
+        /** A dose the user looked at longer than this is worked out again. */
+        const val PREPARED_MS = 5 * 60_000L
 
         /** The wheel of "pull to refresh" ends then. The status is still read. */
         const val READ_LIMIT_MS = 25_000L

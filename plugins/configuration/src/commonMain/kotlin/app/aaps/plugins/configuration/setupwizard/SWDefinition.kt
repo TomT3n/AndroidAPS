@@ -17,11 +17,8 @@ import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventConfigBuilderChange
 import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
 import app.aaps.core.interfaces.rx.events.EventSWRLStatus
-import app.aaps.core.interfaces.rx.events.EventSWSyncStatus
 import app.aaps.core.interfaces.rx.events.EventSWUpdate
-import app.aaps.core.interfaces.sync.NsClient
 import app.aaps.core.interfaces.utils.HardLimits
-import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.BooleanNonKey
 import app.aaps.core.keys.DoubleKey
 import app.aaps.core.keys.IntKey
@@ -32,7 +29,6 @@ import app.aaps.core.keys.interfaces.AppPlatform
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.CoreUiStrings
-import app.aaps.core.ui.compose.qrScannerAvailable
 import app.aaps.plugins.configuration.ConfigurationStrings
 import app.aaps.plugins.configuration.setupwizard.elements.SWBreak
 import app.aaps.plugins.configuration.setupwizard.elements.SWButton
@@ -43,7 +39,6 @@ import app.aaps.plugins.configuration.setupwizard.elements.SWEditNumberWithUnits
 import app.aaps.plugins.configuration.setupwizard.elements.SWEditString
 import app.aaps.plugins.configuration.setupwizard.elements.SWHtmlLink
 import app.aaps.plugins.configuration.setupwizard.elements.SWInfoText
-import app.aaps.plugins.configuration.setupwizard.elements.SWPairingStatus
 import app.aaps.plugins.configuration.setupwizard.elements.SWPermissions
 import app.aaps.plugins.configuration.setupwizard.elements.SWPlugin
 import app.aaps.plugins.configuration.setupwizard.elements.SWRadioButton
@@ -71,7 +66,6 @@ class SWDefinition(
     private val cryptoUtil: PasswordHasher,
     private val config: Config,
     private val hardLimits: HardLimits,
-    private val nsClient: NsClient,
     private val swScreenProvider: () -> SWScreen,
     private val swEventListenerProvider: () -> SWEventListener,
     private val swBreakProvider: () -> SWBreak,
@@ -83,7 +77,6 @@ class SWDefinition(
     private val swEditStringProvider: () -> SWEditString,
     private val swHtmlLinkProvider: () -> SWHtmlLink,
     private val swInfoTextProvider: () -> SWInfoText,
-    private val swPairingStatusProvider: () -> SWPairingStatus,
     private val swPermissionsProvider: () -> SWPermissions,
     private val swPluginProvider: () -> SWPlugin,
     private val swRadioButtonProvider: () -> SWRadioButton
@@ -96,9 +89,6 @@ class SWDefinition(
     var onManageInsulin: (() -> Unit)? = null
     var onManageProfile: (() -> Unit)? = null
     var onProfileSwitch: (() -> Unit)? = null
-    var onOpenAuthorizedClients: (() -> Unit)? = null
-    var onPairWithMaster: (() -> Unit)? = null
-    var onScanMasterQr: (() -> Unit)? = null
     var onRunObjectives: (() -> Unit)? = null
     var onRequestDirectoryAccess: (() -> Unit)? = null
     var onRequestPermission: ((PermissionGroup) -> Unit)? = null
@@ -116,8 +106,6 @@ class SWDefinition(
         if (screens.isEmpty()) {
             when {
                 config.APS -> swDefinitionFull()
-                config.PUMPCONTROL -> swDefinitionPumpControl()
-                config.AAPSCLIENT -> swDefinitionNSClient()
             }
             // appScope rather than a new one: the CompositeDisposable this replaces was never cleared,
             // so this subscription was already app-lifetime. Plain onEach/launchIn rather than
@@ -208,68 +196,6 @@ class SWDefinition(
                 onImportSettings?.invoke()
             })
             .visibility { fileListProvider.listPreferenceFiles().isNotEmpty() }
-
-    private val screenNsClient
-        get() = swScreenProvider().with(CoreUiStrings.configbuilder_sync)
-            .skippable(true)
-            .add(pluginOption(PluginType.SYNC, ConfigurationStrings.configbuilder_sync_description))
-            .add(swBreakProvider())
-            .add(swInfoTextProvider().label(ConfigurationStrings.syncinfotext))
-            .add(swBreakProvider())
-            .add(swEventListenerProvider().with(EventSWSyncStatus::class).label(ConfigurationStrings.status_label).initialStatus(nsClient.status))
-            .validator { nsClient.connected && nsClient.hasWritePermission }
-
-    // Master side: explain the paired client-control channel, open the pairing (Authorized clients) screen, and
-    // say what the main phone takes from Nightscout.
-    private val screenClientControl
-        get() = swScreenProvider().with(ConfigurationStrings.setupwizard_client_control_title)
-            .skippable(true)
-            .add(swInfoTextProvider().label(ConfigurationStrings.setupwizard_client_control_info))
-            .add(swPairingStatusProvider())
-            .add(swBreakProvider())
-            .add(
-                swButtonProvider()
-                    .text(CoreUiStrings.authorized_clients_manage_label)
-                    .action { onOpenAuthorizedClients?.invoke() }
-            )
-            .add(swBreakProvider())
-            .add(swInfoTextProvider().label(ConfigurationStrings.setupwizard_master_ns_info))
-
-    // Client side, before Nightscout: the master can show a QR code with the Nightscout address and the client's own
-    // token, and the pairing too. One scan does this step and the next two, so a used code finishes the wizard
-    // (AppNavGraph). Shown wherever the camera can read a code, which is what qrScannerAvailable answers - not which
-    // shell is running. Asking it that way is deliberate: AppPlatform says of itself that it is not a device
-    // capability, after a desktop build once asked for a Bluetooth permission because the question had been put that
-    // way. A device that has no camera to offer right now still reaches the step, and the scanner says so there,
-    // where there is room to explain it.
-    private val screenSetupFromMaster
-        get() = swScreenProvider().with(ConfigurationStrings.setupwizard_setup_from_master_title)
-            .skippable(true)
-            .add(swInfoTextProvider().label(ConfigurationStrings.setupwizard_setup_from_master_info))
-            .add(swBreakProvider())
-            .add(
-                swButtonProvider()
-                    .text(ConfigurationStrings.setupwizard_scan_master_qr)
-                    .action { onScanMasterQr?.invoke() }
-            )
-            .add(swBreakProvider())
-            .add(swPairingStatusProvider())
-            .visibility { qrScannerAvailable }
-
-    // Client side: explain pairing with a master and open the "Pair with master" (PIN entry) screen. After Nightscout,
-    // because the PIN offer comes through Nightscout. A pairing finishes the wizard (AppNavGraph).
-    private val screenPairWithMaster
-        get() = swScreenProvider().with(CoreUiStrings.pair_with_master_manage_label)
-            .skippable(true)
-            .add(swInfoTextProvider().label(ConfigurationStrings.setupwizard_pair_with_master_info))
-            .add(swBreakProvider())
-            .add(
-                swButtonProvider()
-                    .text(CoreUiStrings.pair_with_master_manage_label)
-                    .action { onPairWithMaster?.invoke() }
-            )
-            .add(swBreakProvider())
-            .add(swPairingStatusProvider())
 
     // Asks as a question rather than with the preference title ("Instance name"), which reads badly as
     // a wizard heading. The setting is device-local, so every role asks it.
@@ -425,8 +351,6 @@ class SWDefinition(
             .add(screenUnits)
             .add(displaySettings)
 
-            .add(screenNsClient)
-            .add(screenClientControl)
             .add(screenInstanceName)
             .add(screenAge)
             .add(screenInsulin)
@@ -438,45 +362,4 @@ class SWDefinition(
             .add(screenAps)
             .add(screenSensitivity)
             .add(getScreenObjectives)
-
-    private fun swDefinitionPumpControl() = // List all the screens here
-        add(screenSetupWizard)
-            .add(screenEula)
-            .add(screenPermissions)
-            .add(screenMasterPassword)
-            .add(screenImport)
-            .add(screenUnits)
-            .add(displaySettings)
-
-            .add(screenNsClient)
-            .add(screenInstanceName)
-            .add(screenAge)
-            .add(screenInsulin)
-            .add(screenBgSource)
-
-            .add(screenProfile)
-            .add(screenProfileSwitch)
-            .add(screenPump)
-            .add(screenSensitivity)
-
-    // A client asks only for what it owns itself. Units and the low/high marks are deliberately NOT
-    // here: they carry SyncSpec(Cold, Bidirectional), so the master's cold running-config doc
-    // overwrites whatever the user sets (applySyncedPrefs adopts with putRemote(.., 0L)) as soon as
-    // the Nightscout connection is up - pairing is not even needed for that. Asking would be wasted
-    // work, and on a re-run of the wizard an edit here would instead push to the master. They stay
-    // editable in Settings, where the sync badge says they are shared with the main phone.
-    // There is no BG source screen either: a client reads BG from Nightscout.
-    private fun swDefinitionNSClient() = // List all the screens here
-        add(screenSetupWizard)
-            .add(screenEula)
-            .add(screenPermissions)
-            .add(screenMasterPassword)
-            .add(screenImport)
-
-            .add(screenSetupFromMaster)
-            .add(screenNsClient)
-            .add(screenPairWithMaster)
-            // Last, so a QR code or a PIN pairing never shows it: they finish the wizard and the client takes the name
-            // it was added with on the master. Only a client set up by hand gets here.
-            .add(screenInstanceName)
 }

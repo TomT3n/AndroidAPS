@@ -1,5 +1,3 @@
-import kotlin.math.min
-
 plugins {
     id("kmp-android-library")
 }
@@ -7,7 +5,7 @@ plugins {
 kotlin {
     android {
         namespace = "app.aaps.shared.impl"
-        minSdk = min(Versions.minSdk, Versions.wearMinSdk)  // shared with :wear
+        minSdk = Versions.minSdk
         // Off by default for a multiplatform library. This module owns the watchface view key strings
         // and a manifest <queries> block, so it must be on.
         androidResources { enable = true }

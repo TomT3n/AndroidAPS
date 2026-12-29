@@ -51,25 +51,11 @@ val generateAppStringOwners = tasks.register<GenerateStringOwnerRegistryTask>("g
     outputDir.set(layout.buildDirectory.dir("generated/stringOwners"))
 }
 
-/** The `aapsclient` flavours link no pump driver (see the dependencies below), so they cannot import its strings. */
-val generateClientStringOwners = tasks.register<GenerateStringOwnerRegistryTask>("generateClientStringOwners") {
-    owners.set(StringOwnerModules.ALL.filterNot { it.pumpDriver })
-    packageName.set("app.aaps.di")
-    objectName.set("GeneratedStringOwners")
-    useResourceIds.set(true)
-    outputDir.set(layout.buildDirectory.dir("generated/stringOwnersClient"))
-}
-
 // AGP will not take a Provider through the SourceSet API, so the directory is attached per variant.
 // addGeneratedSourceDirectory also wires the task dependency, which a bare srcDir would not.
-// The flavours with pump drivers are the ones that get them as dependencies: full and pumpcontrol.
 androidComponents {
     onVariants { variant ->
-        val withPumps = variant.flavorName == "full" || variant.flavorName == "pumpcontrol"
-        variant.sources.kotlin?.addGeneratedSourceDirectory(
-            if (withPumps) generateAppStringOwners else generateClientStringOwners,
-            GenerateStringOwnerRegistryTask::outputDir
-        )
+        variant.sources.kotlin?.addGeneratedSourceDirectory(generateAppStringOwners, GenerateStringOwnerRegistryTask::outputDir)
     }
 }
 android {
@@ -102,38 +88,6 @@ android {
             manifestPlaceholders["appIcon"] = "@mipmap/ic_app_drop"
             manifestPlaceholders["appIconRound"] = "@mipmap/ic_app_drop"
         }
-        create("pumpcontrol") {
-            applicationId = "info.nightscout.aapspumpcontrol"
-            dimension = "standard"
-            resValue("string", "app_name", "Pumpcontrol")
-            versionName = Versions.appVersion + "-pumpcontrol"
-            manifestPlaceholders["appIcon"] = "@mipmap/ic_pumpcontrol"
-            manifestPlaceholders["appIconRound"] = "@null"
-        }
-        create("aapsclient") {
-            applicationId = "info.nightscout.aapsclient"
-            dimension = "standard"
-            resValue("string", "app_name", "AAPSClient")
-            versionName = Versions.appVersion + "-aapsclient"
-            manifestPlaceholders["appIcon"] = "@mipmap/ic_yellowowl"
-            manifestPlaceholders["appIconRound"] = "@mipmap/ic_yellowowl"
-        }
-        create("aapsclient2") {
-            applicationId = "info.nightscout.aapsclient2"
-            dimension = "standard"
-            resValue("string", "app_name", "AAPSClient2")
-            versionName = Versions.appVersion + "-aapsclient2"
-            manifestPlaceholders["appIcon"] = "@mipmap/ic_blueowl"
-            manifestPlaceholders["appIconRound"] = "@mipmap/ic_blueowl"
-        }
-        create("aapsclient3") {
-            applicationId = "info.nightscout.aapsclient3"
-            dimension = "standard"
-            resValue("string", "app_name", "AAPSClient3")
-            versionName = Versions.appVersion + "-aapsclient3"
-            manifestPlaceholders["appIcon"] = "@mipmap/ic_greenowl"
-            manifestPlaceholders["appIconRound"] = "@mipmap/ic_greenowl"
-        }
     }
 
     buildTypes {
@@ -151,39 +105,8 @@ android {
 
 
     sourceSets {
-        getByName("aapsclient2") { kotlin.directories.add("src/aapsclient/kotlin") }
-        getByName("aapsclient3") { kotlin.directories.add("src/aapsclient/kotlin") }
-
-        // Instrumented tests that drive one pump, added only where that pump is in the build. An e2e
-        // test for a Dana emulator has nothing to test without :pump:dana:danar, so it should not compile
-        // there - and before this it did not compile for a follower either, it just failed unnoticed
-        // because CI only builds `full`: :app:compileAapsclientDebugAndroidTestKotlin was red on dev
-        // with "Unresolved reference 'dana'".
-        //
-        // Keyed on the module being in settings.gradle, the same single source of truth the driver
-        // dependencies above are derived from, so removing a pump takes its tests with it. Dana R and
-        // Dana RS are separate keys so either one can be removed alone; `dana/common` holds the base
-        // class both use and needs only :pump:dana:common.
-        val pumpTestSources = mapOf(
-            ":pump:carelevo" to "src/androidTestPumps/carelevo/kotlin",
-            ":pump:dana:common" to "src/androidTestPumps/dana/common/kotlin",
-            ":pump:dana:danar" to "src/androidTestPumps/dana/danar/kotlin",
-            ":pump:dana:danars" to "src/androidTestPumps/dana/danars/kotlin",
-            ":pump:diaconn" to "src/androidTestPumps/diaconn/kotlin",
-            ":pump:equil" to "src/androidTestPumps/equil/kotlin",
-            // A CGM driver that only full and pumpcontrol link, see the dependencies below.
-            ":plugins:source:libre2" to "src/androidTestCgm/libre2/kotlin",
-            ":pump:omnipod:common" to "src/androidTestPumps/omnipod/common/kotlin",
-            ":pump:omnipod:dash" to "src/androidTestPumps/omnipod/dash/kotlin",
-            ":pump:omnipod:omnipod5" to "src/androidTestPumps/omnipod/omnipod5/kotlin"
-        )
-        listOf("androidTestFull", "androidTestPumpcontrol").forEach { name ->
-            findByName(name)?.let { set ->
-                pumpTestSources.forEach { (path, dir) ->
-                    if (rootProject.findProject(path) != null) set.kotlin.directories.add(dir)
-                }
-            }
-        }
+        // Instrumented tests that drive the pod emulator
+        findByName("androidTestFull")?.kotlin?.directories?.addAll(listOf("src/androidTestPumps/omnipod/common/kotlin", "src/androidTestPumps/omnipod/omnipod5/kotlin"))
     }
 }
 
@@ -198,7 +121,6 @@ dependencies {
     implementation(project(":core:objects"))
     implementation(project(":core:interfaces"))
     implementation(project(":core:keys"))
-    implementation(project(":core:nssdk"))
     implementation(project(":core:utils"))
     implementation(project(":core:ui"))
     implementation(project(":ui"))
@@ -211,35 +133,11 @@ dependencies {
     implementation(project(":pump:virtual"))
     implementation(project(":workflow"))
 
-    // Pump drivers — only for full + pumpcontrol flavors. Derived from the :pump:* modules included
-    // in settings.gradle (single source of truth) minus one exception:
-    //  - :pump:virtual is @AllConfigs (all flavors) and is wired above as a plain implementation,
-    //    so listing it again per flavor would declare it twice for different configurations.
-    // buildFile.exists() skips the phantom :pump:omnipod and :pump:dana containers Gradle
-    // auto-creates from the nested :pump:omnipod:* and :pump:dana:* includes (they have no build
-    // script / no consumable variant).
-    //
-    // Support modules nested under a driver (:pump:combov2:comboctl, :pump:omnipod:common,
-    // :pump:dana:common, and the :protocol and :emulator modules of carelevo, equil and the Dana
-    // drivers) need NO exception. They arrive transitively through their driver anyway, and naming
-    // the same project path twice resolves to one node in the graph rather than two copies -
-    // verified by building an APK with comboctl un-excluded. Keeping
-    // them out of this list would only be tidiness, and it is tidiness that has to be maintained by
-    // hand every time a module is added.
-    val pumpExclusions = setOf(":pump:virtual")
+    // The pump drivers in settings.gradle. :pump:virtual is wired above. buildFile.exists() skips the empty
+    // :pump:omnipod container that Gradle makes from the nested modules.
     rootProject.subprojects
-        .filter { it.path.startsWith(":pump:") && it.path !in pumpExclusions && it.buildFile.exists() }
-        .forEach {
-            "fullImplementation"(project(it.path))
-            "pumpcontrolImplementation"(project(it.path))
-        }
-
-    // The Libre 2 driver reads the sensor itself, so only a master links it. An AAPSClient gets its BG
-    // from Nightscout.
-    rootProject.findProject(":plugins:source:libre2")?.let {
-        "fullImplementation"(it)
-        "pumpcontrolImplementation"(it)
-    }
+        .filter { it.path.startsWith(":pump:") && it.path != ":pump:virtual" && it.buildFile.exists() }
+        .forEach { implementation(project(it.path)) }
 
     implementation(libs.androidx.browser)
     implementation(libs.androidx.core)

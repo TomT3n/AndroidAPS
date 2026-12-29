@@ -8,15 +8,6 @@ import app.aaps.implementation.receivers.KeepAliveWorker
 import app.aaps.implementation.scenes.SceneExpiryWorker
 import app.aaps.plugins.aps.loop.runningMode.RunningModeExpiryScheduler
 import app.aaps.plugins.aps.loop.runningMode.RunningModeExpiryWorker
-import app.aaps.plugins.sync.nsclientV3.workers.DataSyncWorker
-import app.aaps.plugins.sync.nsclientV3.workers.LoadBgWorker
-import app.aaps.plugins.sync.nsclientV3.workers.LoadDeviceStatusWorker
-import app.aaps.plugins.sync.nsclientV3.workers.LoadFoodsWorker
-import app.aaps.plugins.sync.nsclientV3.workers.LoadLastModificationWorker
-import app.aaps.plugins.sync.nsclientV3.workers.LoadProfileStoreWorker
-import app.aaps.plugins.sync.nsclientV3.workers.LoadSettingsWorker
-import app.aaps.plugins.sync.nsclientV3.workers.LoadStatusWorker
-import app.aaps.plugins.sync.nsclientV3.workers.LoadTreatmentsWorker
 import dev.zacsweers.metro.GraphExtension
 import dev.zacsweers.metro.IntoMap
 import dev.zacsweers.metro.Provides
@@ -64,49 +55,4 @@ interface AppWorkersGraph {
     fun bindApsResultExportWorker(
         f: ImportExportPrefsImpl.ApsResultExportWorker.Factory
     ): MetroWorkerCreator = f
-
-    @Provides
-    @IntoMap
-    @WorkerKey(DataSyncWorker::class)
-    fun bindDataSyncWorker(f: DataSyncWorker.Factory): MetroWorkerCreator = f
-
-    @Provides
-    @IntoMap
-    @WorkerKey(LoadBgWorker::class)
-    fun bindLoadBgWorker(f: LoadBgWorker.Factory): MetroWorkerCreator = f
-
-    @Provides
-    @IntoMap
-    @WorkerKey(LoadDeviceStatusWorker::class)
-    fun bindLoadDeviceStatusWorker(f: LoadDeviceStatusWorker.Factory): MetroWorkerCreator = f
-
-    @Provides
-    @IntoMap
-    @WorkerKey(LoadFoodsWorker::class)
-    fun bindLoadFoodsWorker(f: LoadFoodsWorker.Factory): MetroWorkerCreator = f
-
-    @Provides
-    @IntoMap
-    @WorkerKey(LoadLastModificationWorker::class)
-    fun bindLoadLastModificationWorker(f: LoadLastModificationWorker.Factory): MetroWorkerCreator = f
-
-    @Provides
-    @IntoMap
-    @WorkerKey(LoadProfileStoreWorker::class)
-    fun bindLoadProfileStoreWorker(f: LoadProfileStoreWorker.Factory): MetroWorkerCreator = f
-
-    @Provides
-    @IntoMap
-    @WorkerKey(LoadSettingsWorker::class)
-    fun bindLoadSettingsWorker(f: LoadSettingsWorker.Factory): MetroWorkerCreator = f
-
-    @Provides
-    @IntoMap
-    @WorkerKey(LoadStatusWorker::class)
-    fun bindLoadStatusWorker(f: LoadStatusWorker.Factory): MetroWorkerCreator = f
-
-    @Provides
-    @IntoMap
-    @WorkerKey(LoadTreatmentsWorker::class)
-    fun bindLoadTreatmentsWorker(f: LoadTreatmentsWorker.Factory): MetroWorkerCreator = f
 }

@@ -29,11 +29,6 @@ kotlin {
         }
     }
 
-    // Apple klibs cross compile on Windows. Only linking and running their tests need a Mac, and those
-    // tasks report SKIPPED rather than failing. The targets are what make a java.* or Android import
-    // in commonMain fail the build instead of quietly compiling.
-    iosArm64()
-    iosSimulatorArm64()
 
     // Desktop: Windows, macOS and Linux.
     jvm()

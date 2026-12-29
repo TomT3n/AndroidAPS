@@ -119,9 +119,6 @@ fun ElementType.color(c: ElementColors): Color = when (this) {
     ElementType.SCENE,
     ElementType.SCENE_MANAGEMENT        -> c.scene
 
-    ElementType.AUTHORIZED_CLIENTS,
-    ElementType.PAIR_WITH_MASTER        -> c.navigation
-
     ElementType.RUNNING_MODE            -> c.runningMode
     ElementType.USER_ENTRY              -> c.userEntry
     ElementType.LOOP                    -> c.loop
@@ -180,9 +177,6 @@ fun ElementType.icon(): ImageVector = when (this) {
     ElementType.SENSITIVITY             -> IcAs
     ElementType.SCENE,
     ElementType.SCENE_MANAGEMENT        -> IcAutomation  // TODO: create dedicated scene icon
-    ElementType.AUTHORIZED_CLIENTS,
-    ElementType.PAIR_WITH_MASTER        -> Icons.Default.Devices
-
     ElementType.RUNNING_MODE            -> IcLoopClosed
     ElementType.USER_ENTRY              -> IcUserOptions
     ElementType.LOOP                    -> IcLoopClosed
@@ -246,8 +240,6 @@ fun ElementType.label(): TextRef? = when (this) {
     ElementType.SENSITIVITY             -> CoreUiStrings.sensitivity
     ElementType.SCENE                   -> null // dynamic label
     ElementType.SCENE_MANAGEMENT        -> CoreUiStrings.scene_management
-    ElementType.AUTHORIZED_CLIENTS      -> CoreUiStrings.authorized_clients_manage_label
-    ElementType.PAIR_WITH_MASTER        -> CoreUiStrings.pair_with_master_manage_label
     ElementType.RUNNING_MODE            -> CoreUiStrings.running_mode
     ElementType.USER_ENTRY              -> CoreUiStrings.user_entry
     ElementType.LOOP                    -> CoreUiStrings.loop
@@ -295,8 +287,6 @@ fun ElementType.description(): TextRef? = when (this) {
     ElementType.SCENE                   -> CoreUiStrings.scene_desc
     ElementType.SCENE_MANAGEMENT        -> CoreUiStrings.scene_management_desc
     ElementType.AUTOMATION_MANAGEMENT   -> CoreUiStrings.automation_management_desc
-    ElementType.AUTHORIZED_CLIENTS      -> CoreUiStrings.authorized_clients_manage_desc
-    ElementType.PAIR_WITH_MASTER        -> CoreUiStrings.pair_with_master_manage_desc
     ElementType.RUNNING_MODE            -> CoreUiStrings.running_mode_desc
     ElementType.QUICK_WIZARD,
     ElementType.AUTOMATION,

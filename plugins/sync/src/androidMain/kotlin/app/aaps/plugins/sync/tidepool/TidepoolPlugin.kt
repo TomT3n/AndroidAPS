@@ -206,7 +206,6 @@ class TidepoolPlugin(
                 title = SyncStrings.connection_settings_title,
                 // The own keys show only when the switch is off (negativeDependency)
                 items = listOf(
-                    TidepoolBooleanKey.UseNsConnectionSettings,
                     TidepoolBooleanKey.UseCellular,
                     TidepoolBooleanKey.UseRoaming,
                     TidepoolBooleanKey.UseWifi,

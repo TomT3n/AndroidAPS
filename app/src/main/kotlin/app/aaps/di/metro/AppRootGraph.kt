@@ -18,7 +18,6 @@ import app.aaps.core.interfaces.bolus.WizardExecutor
 import app.aaps.core.interfaces.clientcontrol.ClientControlActionDispatcher
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.configuration.ConfigBuilder
-import app.aaps.core.interfaces.configuration.RunningConfigurationKeys
 import app.aaps.core.interfaces.constraints.ConstraintsChecker
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.db.ProcessedTbrEbData
@@ -46,9 +45,7 @@ import app.aaps.core.interfaces.maintenance.Maintenance
 import app.aaps.core.interfaces.notifications.AlarmSoundPlayer
 import app.aaps.core.interfaces.notifications.NotificationHolder
 import app.aaps.core.interfaces.notifications.NotificationManager
-import app.aaps.core.interfaces.nsclient.NSClientRepository
 import app.aaps.core.interfaces.nsclient.ProcessedDeviceStatusData
-import app.aaps.core.interfaces.nsclient.StoreDataForDb
 import app.aaps.core.interfaces.overview.LastBgData
 import app.aaps.core.interfaces.overview.OverviewData
 import app.aaps.core.interfaces.overview.graph.GraphConfigRepository
@@ -88,13 +85,11 @@ import app.aaps.core.interfaces.scenes.SceneIconResolver
 import app.aaps.core.interfaces.scenes.SceneStore
 import app.aaps.core.interfaces.scenes.Scenes
 import app.aaps.core.interfaces.sharedPreferences.KeyValueStore
-import app.aaps.core.interfaces.source.NSClientSource
 import app.aaps.core.interfaces.stats.DexcomTirCalculator
 import app.aaps.core.interfaces.stats.TddCalculator
 import app.aaps.core.interfaces.stats.TirCalculator
 import app.aaps.core.interfaces.storage.Storage
 import app.aaps.core.interfaces.sync.NsClient
-import app.aaps.core.interfaces.sync.XDripBroadcast
 import app.aaps.core.interfaces.ui.IconsProvider
 import app.aaps.core.interfaces.ui.AndroidActivities
 import app.aaps.core.interfaces.ui.UiInteraction
@@ -112,7 +107,6 @@ import app.aaps.core.interfaces.workflow.CalculationSignalsEmitter
 import app.aaps.core.interfaces.workflow.CalculationWorkflow
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.VisibilityContext
-import app.aaps.core.nssdk.interfaces.RunningConfiguration
 import app.aaps.core.objects.crypto.CryptoUtil
 import app.aaps.core.objects.di.CoreObjectsGraph
 import app.aaps.core.objects.runningMode.RunningModeGuard
@@ -146,18 +140,7 @@ import app.aaps.plugins.constraints.dstHelper.DstHelperPlugin
 import app.aaps.plugins.constraints.objectives.ObjectivesPlugin
 import app.aaps.plugins.constraints.objectives.objectives.Objective
 import app.aaps.plugins.constraints.signatureVerifier.SignatureVerifierPlugin
-import app.aaps.plugins.source.NSClientSourcePlugin
-import app.aaps.plugins.source.XdripSourcePlugin
 import app.aaps.plugins.source.di.SourceMetroGraph
-import app.aaps.plugins.sync.nsclientV3.NSClientV3Plugin
-import app.aaps.plugins.sync.nsclientV3.NsIncomingDataProcessor
-import app.aaps.plugins.sync.nsclientV3.ReceiverDelegate
-import app.aaps.plugins.sync.nsclientV3.clientcontrol.AuthorizedClientsRepository
-import app.aaps.plugins.sync.nsclientV3.clientcontrol.ClientControlPublisher
-import app.aaps.plugins.sync.nsclientV3.clientcontrol.ClientPairingRepository
-import app.aaps.plugins.sync.nsclientV3.clientcontrol.PairingOfferFetcher
-import app.aaps.plugins.sync.nsclientV3.clientcontrol.PairingOfferPublisher
-import app.aaps.plugins.sync.wear.WearPlugin
 import app.aaps.plugins.sync.tidepool.auth.AuthFlowOut
 import app.aaps.plugins.sync.tidepool.comm.TidepoolUploader
 import app.aaps.plugins.sync.tidepool.compose.TidepoolRepository
@@ -330,7 +313,6 @@ interface AppRootGraph : MetroViewModelMultibindings {
     val sceneIconResolver: SceneIconResolver
     val processedDeviceStatusData: ProcessedDeviceStatusData
     val lastLocationDataContainer: LastLocationDataContainer
-    val storeDataForDb: StoreDataForDb
     val sceneExecutor: SceneExecutor
     val dataInbox: DataInbox
     val autosensData: AutosensData
@@ -346,7 +328,6 @@ interface AppRootGraph : MetroViewModelMultibindings {
     val appRepository: AppRepository
     val cloudStorageProviders: Set<CloudStorageProvider>
     val constraintsChecker: ConstraintsChecker
-    val nsClientRepository: NSClientRepository
     val builtInSearchables: BuiltInSearchables
 
     /** The one application scope. */
@@ -358,12 +339,9 @@ interface AppRootGraph : MetroViewModelMultibindings {
     val pumpEnactResult: PumpEnactResult
     val profileSwitchSilentGate: ProfileSwitchSilentGate
     val uiRestart: UiRestart
-    val runningConfiguration: RunningConfiguration
-    val runningConfigurationKeys: RunningConfigurationKeys
     val activePlugin: ActivePlugin
     val pluginPermissions: PluginPermissions
     val pluginStore: PluginStore
-    val xDripBroadcast: XDripBroadcast
     val maintenance: Maintenance
     val fileListProvider: FileListProvider
     val lastBgData: LastBgData
@@ -413,15 +391,6 @@ interface AppRootGraph : MetroViewModelMultibindings {
     val decimalFormatter: DecimalFormatter
     val profileUtil: ProfileUtil
     val hardLimits: HardLimits
-    val nsIncomingDataProcessor: NsIncomingDataProcessor
-    val wearPlugin: WearPlugin
-    val pairingOfferPublisher: PairingOfferPublisher
-    val pairingOfferFetcher: PairingOfferFetcher
-    val clientPairingRepository: ClientPairingRepository
-    val clientControlPublisher: ClientControlPublisher
-    val authorizedClientsRepository: AuthorizedClientsRepository
-    val receiverDelegate: ReceiverDelegate
-    val nsClientV3Plugin: NSClientV3Plugin
     val rateLimit: RateLimit
     val tidepoolRepository: TidepoolRepository
     val tidepoolUploader: TidepoolUploader
@@ -489,14 +458,6 @@ interface AppRootGraph : MetroViewModelMultibindings {
     val deltaCalculator: DeltaCalculator
     val signatureVerifierPlugin: SignatureVerifierPlugin
 
-    /**
-     * Source plugins that are also bound to an interface for other callers.
-     *
-     * Built here, so nothing constructs a second copy.
-     */
-    val xdripSourcePlugin: XdripSourcePlugin
-    val nsClientSourcePlugin: NSClientSourcePlugin
-    val nsClientSource: NSClientSource
 
     val sourceGraph: SourceMetroGraph
 

@@ -39,7 +39,6 @@ import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.scenes.Scenes
 import app.aaps.core.interfaces.sharedPreferences.KeyValueStore
-import app.aaps.core.interfaces.source.XDripSource
 import app.aaps.core.interfaces.storage.Storage
 import app.aaps.core.interfaces.ui.IconsProvider
 import app.aaps.core.interfaces.ui.AndroidActivities
@@ -68,7 +67,6 @@ import app.aaps.plugins.aps.openAPSSMB.DetermineBasalSMB
 import app.aaps.plugins.constraints.objectives.ObjectivesPlugin
 import app.aaps.plugins.constraints.signatureVerifier.SignatureVerifierPlugin
 import app.aaps.plugins.source.di.SourceMetroGraph
-import app.aaps.plugins.sync.nsclientV3.NsIncomingDataProcessor
 import dev.zacsweers.metro.MembersInjector
 import dev.zacsweers.metro.createGraphFactory
 import dev.zacsweers.metrox.viewmodel.MetroViewModelFactory
@@ -105,7 +103,7 @@ class MetroGraphs(
     val runningModeExpiryScheduler: RunningModeExpiryScheduler get() = workers.runningModeExpiryScheduler
 
     fun workerCreators(): Map<String, MetroWorkerCreator> =
-        (workers.workerCreators + source.workerCreators)
+        workers.workerCreators
             .mapKeys { (klass, _) -> klass.java.name }
 
     /**
@@ -231,13 +229,11 @@ class MetroGraphs(
      *
      * wrong otherwise.
      */
-    val xDripSource: XDripSource get() = root.xdripSourcePlugin
     val bgQualityCheck: BgQualityCheck get() = root.bgQualityCheckPlugin
     val objectives: Objectives get() = root.objectivesPlugin
 
     val profileFunction: ProfileFunction get() = root.profileFunction
     val versionCheckerUtils: VersionCheckerUtils get() = root.versionCheckerUtils
-    val nsIncomingDataProcessor: NsIncomingDataProcessor get() = root.nsIncomingDataProcessor
     val automation: Automation get() = root.automation
 
     /** Same plugin as [objectives], by class. The instrumented tests ask for the concrete type. */

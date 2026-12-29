@@ -122,11 +122,12 @@ class SplitDose(
     }
 
     private suspend fun follow(startedAt: Long) {
-        val lock = context.getSystemService(PowerManager::class.java)?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AAPS:SplitDose")
-        lock?.acquire(LONGEST_MS)
+        val lock = context.getSystemService(PowerManager::class.java)?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AAPS:SplitDose")?.apply { setReferenceCounted(false) }
         var partStart = startedAt
         try {
             while (true) {
+                // Again for each part: a plan of many parts with long pauses must not outlive it
+                lock?.acquire(LONGEST_PART_MS)
                 val now = current.value ?: return
                 waitUntilGiven()
                 val given = givenSince(partStart)
@@ -260,7 +261,7 @@ class SplitDose(
         private const val POLL_MS = 1000L
         private const val QUEUE_MS = 3000L
         private const val HOLD_MS = 30 * 60_000L
-        private const val LONGEST_MS = 3 * 3_600_000L
+        private const val LONGEST_PART_MS = 2 * 3_600_000L
         private const val HALF_PULSE = 0.026
         private const val EXACT = 1e-6
     }

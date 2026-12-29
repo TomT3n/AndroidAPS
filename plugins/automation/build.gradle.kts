@@ -53,12 +53,6 @@ kotlin {
             }
         }
 
-        iosTest {
-            dependencies {
-                implementation(kotlin("test"))
-            }
-        }
-
         androidMain {
             dependencies {
                 api(libs.com.google.android.gms.playservices.location)

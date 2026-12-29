@@ -4,15 +4,6 @@ import app.aaps.implementation.maintenance.ImportExportPrefsImpl
 import app.aaps.implementation.receivers.KeepAliveWorker
 import app.aaps.implementation.scenes.SceneExpiryWorker
 import app.aaps.plugins.aps.loop.runningMode.RunningModeExpiryWorker
-import app.aaps.plugins.sync.nsclientV3.workers.DataSyncWorker
-import app.aaps.plugins.sync.nsclientV3.workers.LoadBgWorker
-import app.aaps.plugins.sync.nsclientV3.workers.LoadDeviceStatusWorker
-import app.aaps.plugins.sync.nsclientV3.workers.LoadFoodsWorker
-import app.aaps.plugins.sync.nsclientV3.workers.LoadLastModificationWorker
-import app.aaps.plugins.sync.nsclientV3.workers.LoadProfileStoreWorker
-import app.aaps.plugins.sync.nsclientV3.workers.LoadSettingsWorker
-import app.aaps.plugins.sync.nsclientV3.workers.LoadStatusWorker
-import app.aaps.plugins.sync.nsclientV3.workers.LoadTreatmentsWorker
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
 
@@ -22,7 +13,6 @@ import org.junit.jupiter.api.Test
  * `@AssistedFactory` - so nothing central lists them any more, and this is the only place that states
  * which ones exist. Note the contribution targets `AppScope` while this map lives on a graph extension:
  * that it arrives here at all is the thing worth asserting.
- * Same shape as `SourceGraphTest` does for the twelve source workers.
  */
 class AppWorkersGraphTest {
 
@@ -34,16 +24,6 @@ class AppWorkersGraphTest {
             SceneExpiryWorker::class,
             ImportExportPrefsImpl.CsvExportWorker::class,
             ImportExportPrefsImpl.ApsResultExportWorker::class,
-            // :plugins:sync - the nine nsclientV3 loaders.
-            DataSyncWorker::class,
-            LoadBgWorker::class,
-            LoadDeviceStatusWorker::class,
-            LoadFoodsWorker::class,
-            LoadLastModificationWorker::class,
-            LoadProfileStoreWorker::class,
-            LoadSettingsWorker::class,
-            LoadStatusWorker::class,
-            LoadTreatmentsWorker::class,
         )
     }
 }

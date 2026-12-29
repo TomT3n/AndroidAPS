@@ -56,13 +56,6 @@ kotlin {
             }
         }
 
-        // The bundled driver is what actually opens the database on a phone, so iOS needs it too.
-        iosMain {
-            dependencies {
-                implementation(libs.androidx.sqlite.bundled)
-            }
-        }
-
         // And desktop, which opens the same file with the same engine.
         jvmMain {
             dependencies {
@@ -134,8 +127,6 @@ dependencies {
     // Room generates the database initialiser per target, so its processor runs for every target the
     // @Database class is compiled for.
     add("kspAndroid", libs.androidx.room.compiler)
-    add("kspIosArm64", libs.androidx.room.compiler)
-    add("kspIosSimulatorArm64", libs.androidx.room.compiler)
     // The JVM one was missing, and nothing said so until the desktop app ran: without it the target
     // compiles perfectly and then throws "AppDatabase_Impl does not exist" the first time anything
     // touches the database. A missing processor is invisible to the compiler - the generated class is

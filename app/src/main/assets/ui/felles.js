@@ -31,7 +31,7 @@ const podv=()=>{const p=P0();return p.alarm?['',alarm(p.alarm)]:!p.on?null:p.sus
 
 // ---------- sensor ----------
 const Sh=()=>N.sen.start?(naa()-N.sen.start)/36e5:null,varm=()=>N.sen.start&&naa()-N.sen.start<30*6e4;
-const KILDE={konto:['Dexcom-konto','Henter tallet over nett'],direkte:['Direkte fra sensoren','Bluetooth, uten Dexcom-appen'],varsel:['Dexcom-appen','Leser tallet fra varselet'],xdrip:['xDrip+','Tallet kommer fra xDrip+']};
+const KILDE={konto:['Dexcom-konto','Henter tallet over nett'],direkte:['Direkte fra sensoren','Bluetooth, uten Dexcom-appen'],varsel:['Dexcom-appen','Leser tallet fra varselet']};
 
 // ---------- logg ----------
 const dosE=e=>e.k==='bolus'||e.k==='sprøyte',enhet=e=>e.k==='mat'?e.a+' g':e.k==='måling'?f(e.a):dosE(e)?(e.bedt?e2(e.a)+' av '+e2(e.bedt)+' E':e2(e.a)+' E'):e.k==='trening'?e.a+' min':'',ENAVN={mat:'Mat',sprøyte:'Sprøyte',notat:'Notat',trening:'Trening',måling:'Fingerstikk',pod:'Ny pod',sensor:'Ny sensor',bolus:'Bolus fra pod'},EIKON={mat:'food',sprøyte:'pen',notat:'note',trening:'run',pod:'pod',sensor:'cgm'},slot=t=>Math.round((T0()-t)/M5);

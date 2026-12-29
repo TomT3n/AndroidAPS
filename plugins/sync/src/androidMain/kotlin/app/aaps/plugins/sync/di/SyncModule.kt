@@ -9,11 +9,7 @@ import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.SingleIn
 
 /**
- * This module's own wiring.
- *
- * `NSClientV3Plugin` and `ClientControlRoundTrip` carry their own
- * contributions, so Metro binds those interfaces directly and `:app` reads them back off the graph.
- * Only what cannot be contributed from the class itself is left here.
+ * This module's own wiring: what cannot be contributed from the class itself.
  */
 @ContributesTo(AppScope::class)
 @BindingContainer

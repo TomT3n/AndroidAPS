@@ -63,17 +63,6 @@ kotlin {
             }
         }
 
-        // Only the iOS SecureEncrypt needs this - AES-GCM and SHA-256 through the same library the
-        // client-control crypto already uses, so both platforms share one vetted implementation.
-        iosMain {
-            dependencies {
-                implementation(libs.cryptography.core)
-                implementation(libs.cryptography.provider.optimal)
-                // Darwin runs on NSURLSession, which is what an iOS build wants.
-                implementation(libs.io.ktor.client.darwin)
-            }
-        }
-
         jvmMain {
             dependencies {
                 // The desktop's Ktor engine. OkHttp rather than CIO because :core:nssdk already
@@ -91,13 +80,6 @@ kotlin {
                 implementation(libs.kotlinx.coroutines.test)
                 // Ktor's own engine for tests: the Drive calls are checked against scripted replies,
                 // so they run on every platform with no network and no Google account.
-                implementation(libs.io.ktor.client.mock)
-            }
-        }
-
-        iosTest {
-            dependencies {
-                implementation(kotlin("test"))
                 implementation(libs.io.ktor.client.mock)
             }
         }

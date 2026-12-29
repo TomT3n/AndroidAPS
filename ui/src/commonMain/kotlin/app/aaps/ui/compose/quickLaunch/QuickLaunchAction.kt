@@ -91,7 +91,6 @@ sealed class QuickLaunchAction {
         val AutomationManagement = StaticAction(ElementType.AUTOMATION_MANAGEMENT)
         val FoodManagement = StaticAction(ElementType.FOOD_MANAGEMENT)
         val RunningMode = StaticAction(ElementType.RUNNING_MODE)
-        val AuthorizedClients = StaticAction(ElementType.AUTHORIZED_CLIENTS)
         val BgCheck = StaticAction(ElementType.BG_CHECK)
         val Note = StaticAction(ElementType.NOTE)
         val Exercise = StaticAction(ElementType.EXERCISE)
@@ -110,16 +109,14 @@ sealed class QuickLaunchAction {
          *
          * The management block follows the order of the Manage sheet, so the two lists read the same
          * way, with `RUNNING_MODE` after it - that one is a management screen too, but the sheet does
-         * not list it because the navigation bar already leads there. Two of the sheet's entries are
-         * deliberately absent: `SCENE`, which starts a scene
-         * rather than opening a screen and already has one [SceneAction] per scene, and
-         * `PAIR_WITH_MASTER`, which is a one time setup step and not something to keep on a toolbar.
+         * not list it because the navigation bar already leads there. `SCENE` is
+         * deliberately absent: it starts a scene rather than opening a screen, and each scene already
+         * has its own [SceneAction].
          */
         val staticActions: List<QuickLaunchAction> = listOf(
             Insulin, Carbs, Wizard, Treatment, Cgm, Calibration,
             ProfileSwitch, InsulinManagement, TempTargetManagement, QuickWizardManagement,
             SceneManagement, AutomationManagement, FoodManagement, RunningMode,
-            AuthorizedClients,
             BgCheck, Note, Exercise, Question, Announcement,
             SensorInsert, BatteryChange, CannulaChange, Fill, PatchChange, SiteRotation
         )

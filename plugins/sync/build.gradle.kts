@@ -15,44 +15,14 @@ kotlin {
             isIncludeAndroidResources = true
             isReturnDefaultValues = true
         }
-        // The instrumented Garmin tests, in src/androidDeviceTest. Without the runner named here the
+        // The instrumented tests, in src/androidDeviceTest. Without the runner named here the
         // device test builds but has nothing to run it.
         withDeviceTest {
             instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         }
     }
 
-    // Most of this module stays on Android for now - okhttp, retrofit, appauth, Play Services and
-    // Garmin have no Apple artifacts. The client-control screens are what needs to move: :appshell
-    // routes to them.
-
-    // Android and desktop share the socket.io client. Applied explicitly, because the manual
-    // dependsOn below would otherwise switch the automatic hierarchy off and silently unwire iosMain.
-    applyDefaultHierarchyTemplate()
-
     sourceSets {
-        val jvmSharedMain = create("jvmSharedMain") { dependsOn(commonMain.get()) }
-        androidMain.get().dependsOn(jvmSharedMain)
-        jvmMain.get().dependsOn(jvmSharedMain)
-
-        // socket.io is a Java library, so the Nightscout websocket client is the same code on a
-        // phone and on a desktop. Only the JSON implementation under it differs - see jvmMain.
-        jvmSharedMain.dependencies {
-            implementation(libs.io.socket.client)
-            // The client set-up QR code on the master (and the SMS Communicator OTP code on Android). Plain Java, so
-            // the same on a desktop.
-            implementation(libs.com.google.zxing.core)
-        }
-
-        // Tests of shared code belong here, not in a per-target set: NsWsPayloadTest lived in
-        // iosTest, which only runs on a simulator, so a bug in commonMain code went unnoticed on
-        // every other machine until a desktop run hit it.
-        commonTest {
-            dependencies {
-                implementation(kotlin("test"))
-            }
-        }
-
         commonMain {
             dependencies {
                 implementation(project(":core:data"))
@@ -61,7 +31,6 @@ kotlin {
                 implementation(project(":core:objects"))
                 implementation(project(":core:ui"))
                 implementation(project(":core:utils"))
-                implementation(project(":core:nssdk"))
 
                 api(libs.jetbrains.compose.runtime)
                 api(libs.jetbrains.compose.foundation)
@@ -77,15 +46,6 @@ kotlin {
             }
         }
 
-        // Tests for the iOS websocket implementation. They run on the simulator, which is the only
-        // place the Kotlin/Native behaviour is actually exercised.
-        iosTest {
-            dependencies {
-                implementation(kotlin("test"))
-                implementation(libs.kotlinx.coroutines.test)
-            }
-        }
-
         androidMain {
             dependencies {
                 implementation(project(":shared:impl"))
@@ -96,8 +56,7 @@ kotlin {
                 api(libs.jetbrains.compose.ui.tooling.preview)
                 implementation(libs.jetbrains.compose.ui.tooling)
 
-                // NSClient, Tidepool
-                api(libs.io.socket.client)
+                // Tidepool
                 api(libs.com.squareup.okhttp3.okhttp)
                 api(libs.com.squareup.retrofit2.retrofit)
                 implementation(libs.androidx.browser)
@@ -105,9 +64,6 @@ kotlin {
                 implementation(libs.com.squareup.retrofit2.converter.gson)
                 api(libs.com.google.code.gson)
                 api(libs.net.openid.appauth)
-
-                // DataLayerListenerService
-                api(libs.com.google.android.gms.playservices.wearable)
 
                 // The camera of a client reading the master's set-up QR code
                 implementation(libs.androidx.camera.camera2)
@@ -162,13 +118,6 @@ kotlin {
             }
         }
     }
-}
-
-// The Garmin SDK ships as an aar and needs the artifact type spelled out. The source-set dependency
-// DSL has no overload taking a configuration closure, so it is declared by configuration name here.
-dependencies {
-    "androidMainApi"(libs.com.garmin.connectiq) { artifact { type = "aar" } }
-    "androidDeviceTestImplementation"(libs.com.garmin.connectiq) { artifact { type = "aar" } }
 }
 
 // :shared:tests carries JUnit 5 for the host tests, and it reaches the device test through

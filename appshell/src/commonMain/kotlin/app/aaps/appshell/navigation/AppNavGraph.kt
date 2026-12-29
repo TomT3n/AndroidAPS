@@ -72,9 +72,6 @@ import app.aaps.plugins.automation.AutomationRuntime
 import app.aaps.plugins.configuration.setupwizard.SWDefinition
 import app.aaps.plugins.configuration.setupwizard.SetupWizardScreen
 import app.aaps.plugins.main.MainStrings
-import app.aaps.plugins.sync.nsclientV3.clientcontrol.compose.AuthorizedClientsScreen
-import app.aaps.plugins.sync.nsclientV3.clientcontrol.compose.PairWithMasterScreen
-import app.aaps.plugins.sync.nsclientV3.clientcontrol.compose.ScanMasterQrScreen
 import app.aaps.ui.compose.calibrationDialog.CalibrationDialogScreen
 import app.aaps.ui.compose.carbsDialog.CarbsDialogScreen
 import app.aaps.ui.compose.careDialog.CareDialogScreen
@@ -621,43 +618,6 @@ fun NavGraphBuilder.appNavGraph(
         )
     }
 
-    composable(AppRoute.AuthorizedClients.route) {
-        AuthorizedClientsScreen(
-            onNavigateBack = { navController.popBackStack() }
-        )
-    }
-
-    // Opened from the setup wizard, a pairing (or a used QR code) finishes the wizard: the steps after it would only
-    // show what it did. Marked processed like the wizard's own Finish, and back to the screen under the wizard.
-    val finishSetupWizard: () -> Unit = {
-        preferences.put(BooleanNonKey.GeneralSetupWizardProcessed, true)
-        navController.popBackStack(AppRoute.SetupWizard.route, inclusive = true)
-    }
-    val goBack: () -> Unit = { navController.popBackStack() }
-
-    composable(
-        AppRoute.PairWithMaster.route,
-        arguments = listOf(navArgument("wizard") { type = NavType.BoolType; defaultValue = false })
-    ) { backStackEntry ->
-        val fromSetupWizard = backStackEntry.booleanArg("wizard")
-        PairWithMasterScreen(
-            onNavigateBack = goBack,
-            onPaired = if (fromSetupWizard) finishSetupWizard else goBack,
-            onScanQr = { navController.navigate(AppRoute.ScanMasterQr.createRoute(fromSetupWizard)) }
-        )
-    }
-
-    composable(
-        AppRoute.ScanMasterQr.route,
-        arguments = listOf(navArgument("wizard") { type = NavType.BoolType; defaultValue = false })
-    ) { backStackEntry ->
-        val fromSetupWizard = backStackEntry.booleanArg("wizard")
-        ScanMasterQrScreen(
-            onNavigateBack = goBack,
-            onDone = if (fromSetupWizard) finishSetupWizard else goBack
-        )
-    }
-
     composable(AppRoute.SceneWizard.route) {
         SceneWizardScreen(
             onFinished = { navController.popBackStack() },
@@ -826,9 +786,6 @@ fun NavGraphBuilder.appNavGraph(
             onManageInsulin = { navController.navigate(AppRoute.InsulinManagement.createRoute()) },
             onManageProfile = { navController.navigate(AppRoute.Profile.createRoute()) },
             onProfileSwitch = { navController.navigate(AppRoute.ProfileActivation.createRoute(0)) },
-            onOpenAuthorizedClients = { navController.navigate(AppRoute.AuthorizedClients.route) },
-            onPairWithMaster = { navController.navigate(AppRoute.PairWithMaster.createRoute(fromSetupWizard = true)) },
-            onScanMasterQr = { navController.navigate(AppRoute.ScanMasterQr.createRoute(fromSetupWizard = true)) },
             onRunObjectives = {
                 val index = activePlugin.getPluginsList().indexOfFirst { it is Objectives }
                 if (index >= 0) navController.navigate(AppRoute.PluginContent.createRoute(index))

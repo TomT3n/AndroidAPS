@@ -1,5 +1,3 @@
-import kotlin.math.min
-
 plugins {
     id("kmp-android-library")
 }
@@ -7,7 +5,7 @@ plugins {
 kotlin {
     android {
         namespace = "app.aaps.core.utils"
-        minSdk = min(Versions.minSdk, Versions.wearMinSdk)  // Compatible with wear module
+        minSdk = Versions.minSdk
         // Creates the androidHostTest compilation, which also pulls in commonTest.
         withHostTest { }
     }

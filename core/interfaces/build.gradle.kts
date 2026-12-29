@@ -1,5 +1,3 @@
-import kotlin.math.min
-
 plugins {
     id("kmp-android-library")
     alias(libs.plugins.metro)
@@ -15,7 +13,7 @@ registerKeyStrings("interfaces")
 kotlin {
     android {
         namespace = "app.aaps.core.interfaces"
-        minSdk = min(Versions.minSdk, Versions.wearMinSdk)  // Compatible with wear module
+        minSdk = Versions.minSdk
         // Off by default for a multiplatform library, unlike a plain android library.
         androidResources { enable = true }
         // Creates the androidHostTest compilation, which also pulls in commonTest.
@@ -58,14 +56,6 @@ kotlin {
                 // ImageVector and friends live here, not in the runtime. Several interfaces in this
                 // module carry an icon, so without this they could not be common.
                 api(libs.jetbrains.compose.ui)
-            }
-        }
-
-        // The iOS notification delegate is the one thing here with logic worth testing: it owns the
-        // single delegate slot iOS gives an app, and routing between handlers is easy to get wrong.
-        iosTest {
-            dependencies {
-                implementation(kotlin("test"))
             }
         }
 

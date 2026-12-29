@@ -5,7 +5,6 @@ import app.aaps.implementation.alerts.EatReminderReceiver
 import app.aaps.persistentNotification.DummyService
 import app.aaps.plugins.automation.services.LocationService
 import app.aaps.receivers.AutoStartReceiver
-import app.aaps.receivers.DataReceiver
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
 
@@ -27,7 +26,6 @@ class ReceiverInjectorsTest {
     fun `the three app receivers have injectors`() {
         assertThat(injectors.keys).containsAtLeast(
             AutoStartReceiver::class,
-            DataReceiver::class,
         )
     }
 

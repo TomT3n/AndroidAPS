@@ -7,10 +7,6 @@ plugins {
 kotlin {
     jvm()
 
-    // Real Apple targets. Kotlin/Native cross compiles klibs for them from any host, so these do
-    // build on Windows - only linking, cinterop and running their tests need a Mac.
-    iosArm64()
-    iosSimulatorArm64()
 
 
 

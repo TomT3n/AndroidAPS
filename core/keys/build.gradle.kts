@@ -1,5 +1,3 @@
-import kotlin.math.min
-
 plugins {
     id("kmp-android-library")
 }
@@ -12,7 +10,7 @@ kotlin {
     // the always English lookup the search index needs.
     android {
         namespace = "app.aaps.core.keys"
-        minSdk = min(Versions.minSdk, Versions.wearMinSdk)  // Compatible with wear module
+        minSdk = Versions.minSdk
         // Off by default for a multiplatform library, unlike a plain android library.
         androidResources { enable = true }
         // Creates the androidHostTest compilation, which also pulls in commonTest.

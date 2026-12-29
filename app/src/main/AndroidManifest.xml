@@ -30,12 +30,6 @@
     <!-- ComposeMainActivity hides the overlays of other apps, so they cannot trick a tap (tapjacking). -->
     <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
 
-    <!-- To receive data from xdrip. -->
-    <uses-permission android:name="com.eveningoutpost.dexdrip.permissions.RECEIVE_BG_ESTIMATE" />
-
-    <!-- To receive data from Aidex -->
-    <uses-permission android:name="com.microtechmd.cgms.aidex.permissions.RECEIVE_BG_ESTIMATE" />
-
     <application
         android:name="app.aaps.MainApp"
         android:allowBackup="false"
@@ -110,17 +104,6 @@
         <receiver
             android:name="app.aaps.implementation.alerts.AlertAnswerReceiver"
             android:exported="false" />
-
-        <!-- Receive new BG readings from other local apps -->
-        <receiver
-            android:name="app.aaps.receivers.DataReceiver"
-            android:enabled="true"
-            android:exported="true">
-            <intent-filter>
-                <!-- Receiver from xDrip -->
-                <action android:name="com.eveningoutpost.dexdrip.BgEstimate" />
-            </intent-filter>
-        </receiver>
 
         <!-- Auto start -->
         <receiver

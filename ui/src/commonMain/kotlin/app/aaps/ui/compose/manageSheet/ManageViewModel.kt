@@ -190,8 +190,6 @@ class ManageViewModel(
                     showHistoryBrowser = profile != null,
                     showBatteryChange = pumpDescription.isBatteryReplaceable || pump.isBatteryChangeLoggingEnabled(),
                     showFill = pumpDescription.isRefillingCapable && isInitialized,
-                    showAuthorizedClients = !config.AAPSCLIENT,
-                    showPairWithMaster = config.AAPSCLIENT,
                     showMutatingActions = !config.AAPSCLIENT || nsClient.masterOrPairedClientFlow.value,
                     // General gate: PUMP declares its own visibility (!isClient → full + pumpcontrol, not aapsclient).
                     showPump = ElementType.PUMP.isAvailable(visibilityContext),

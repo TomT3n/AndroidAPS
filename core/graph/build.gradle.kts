@@ -1,5 +1,3 @@
-import kotlin.math.min
-
 plugins {
     id("kmp-android-library")
     alias(libs.plugins.compose.compiler)
@@ -9,7 +7,7 @@ plugins {
 kotlin {
     android {
         namespace = "app.aaps.core.graph"
-        minSdk = min(Versions.minSdk, Versions.wearMinSdk)
+        minSdk = Versions.minSdk
         androidResources { enable = true }
         // isIncludeAndroidResources is what makes Robolectric work - see :core:ui for the detail.
         withHostTest {

@@ -28,7 +28,6 @@ import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.plugin.OwnDatabasePlugin
 import app.aaps.core.interfaces.pump.PumpSync
 import app.aaps.core.interfaces.resources.TextResolver
-import app.aaps.core.interfaces.sync.NsClient
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
 import app.aaps.core.keys.interfaces.TextRef
@@ -78,7 +77,6 @@ class MaintenanceViewModel(
     private val iobCobCalculator: IobCobCalculator,
     private val overviewData: OverviewData,
     private val overviewDataCache: OverviewDataCache,
-    private val nsClient: NsClient,
     private val dateUtil: DateUtil
 ) : ViewModel() {
 
@@ -248,7 +246,6 @@ class MaintenanceViewModel(
                 for (plugin in activePlugin.getSpecificPluginsListByInterface(OwnDatabasePlugin::class)) {
                     (plugin as OwnDatabasePlugin).clearAllTables()
                 }
-                nsClient.dataSyncSelector.resetToNextFullSync()
                 pumpSync.connectNewPump()
                 overviewDataCache.reset()
                 iobCobCalculator.ads.reset()

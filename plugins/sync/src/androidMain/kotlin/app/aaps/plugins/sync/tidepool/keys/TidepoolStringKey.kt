@@ -16,10 +16,9 @@ enum class TidepoolStringKey(
     override val isPin: Boolean = false,
 ) : StringPreferenceKey {
 
-    // Used only when TidepoolBooleanKey.UseNsConnectionSettings is off
     WifiSsids(
         "tidepool_wifi_ssids", "", title = KeysStrings.ns_wifi_ssids, summary = KeysStrings.ns_wifi_ssids_summary,
-        dependency = TidepoolBooleanKey.UseWifi, negativeDependency = TidepoolBooleanKey.UseNsConnectionSettings
+        dependency = TidepoolBooleanKey.UseWifi
     ),
     ;
 }
