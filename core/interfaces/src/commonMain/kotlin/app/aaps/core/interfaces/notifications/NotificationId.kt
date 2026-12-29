@@ -223,5 +223,10 @@ enum class NotificationId(
 
     // The transmitter's firmware version, once per version. Information, not an event: the transmitter's alarms are
     // alerts (`EversenseAlertKind`).
-    EVERSENSE_FIRMWARE(INFO, CGM)
+    EVERSENSE_FIRMWARE(INFO, CGM),
+
+    // The settings file cannot be written, so settings and pump data are in memory only, and a restart goes back
+    // to the old ones (#5828). It removes itself once a save works. IMPORTANT, not URGENT: AAPS and the pump work
+    // until then.
+    SETTINGS_NOT_SAVED(IMPORTANT, SYSTEM)
 }

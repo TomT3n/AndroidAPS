@@ -25,4 +25,5 @@
     <string name="settings_unreadable_notification">AAPS kjører ikke. Åpne AAPS for å se hva du skal gjøre.</string>
     <string name="car_tile">Blodsukker</string>
     <string name="password_reset_confirm">Nullstill hovedpassordet</string>
+    <string name="settings_not_saved">AAPS får ikke lagret innstillinger og pod-data. Hvis appen eller telefonen starter på nytt nå, går de siste endringene tapt, for eksempel en ny pod. Sjekk ledig plass på telefonen. Meldingen forsvinner når lagringen virker igjen.</string>
 </resources>
