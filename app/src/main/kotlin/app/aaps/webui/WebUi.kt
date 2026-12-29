@@ -57,7 +57,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonPrimitive
 import java.io.ByteArrayInputStream
 
-private const val HOST = "home.invalid"
+internal const val HOST = "home.invalid"
 private const val START = "https://$HOST/index.html"
 
 /** Lower than this, in the pixels of the page, there is no room for anything. */
@@ -252,7 +252,7 @@ private class Bridge(
 /** As a text in JavaScript. Two line characters are allowed in JSON, but not in every script. */
 internal fun asText(json: String): String = JsonPrimitive(json).toString().replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
 
-private class LocalPageClient(private val onGone: () -> Unit) : WebViewClient() {
+internal open class LocalPageClient(private val onGone: () -> Unit) : WebViewClient() {
 
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = true
 

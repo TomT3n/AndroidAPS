@@ -160,6 +160,8 @@ home_panel_number|WebUiBooleanKey|true
 home_panel_simple|WebUiBooleanKey|true
 home_pen_step|WebUiDoubleKey|true
 home_pod_site|WebUiStringKey|false
+home_report_born|WebUiStringKey|true
+home_report_name|WebUiStringKey|true
 home_reverse_correction|WebUiBooleanKey|true
 home_split_doses|WebUiBooleanKey|true
 home_split_part|WebUiDoubleKey|true

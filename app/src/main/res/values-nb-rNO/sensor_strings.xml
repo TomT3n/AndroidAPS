@@ -210,4 +210,6 @@
     <string name="cgm_driver_log_empty">Ingenting ennå.</string>
     <string name="cgm_driver_log_count">%1$d linjer</string>
     <string name="cgm_driver_log_open">Logg</string>
+    <string name="report_close">Lukk</string>
+    <string name="report_save">Lagre som PDF</string>
 </resources>

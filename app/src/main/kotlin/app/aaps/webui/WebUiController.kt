@@ -107,6 +107,8 @@ import kotlinx.serialization.json.long
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
+import java.time.ZoneId
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
@@ -137,6 +139,7 @@ class WebUiController(
     private val alertSettings: WebUiAlerts,
     private val sources: WebUiSources,
     private val foodTable: FoodTable,
+    private val reports: Reports,
     private val insulinManager: InsulinManager,
     private val importExportPrefs: ImportExportPrefs,
     private val iconSwitcher: AppIconSwitcher,
@@ -167,10 +170,23 @@ class WebUiController(
         suspend fun pickSound(): AlertSound?
         fun setTheme()
 
+        /** The files the user chose, with their names. */
+        suspend fun pickFiles(): List<PickedFile>
+
+        /** Shows the report, with a button that makes a PDF of it. */
+        fun showReport(report: String)
+
         /** The button of a message whose answer is another screen. */
         fun followMessage(id: NotificationId)
     }
 
+    /** [pages]: the text of a PDF, page by page. Null for another file. */
+    class PickedFile(val name: String, val content: ByteArray, val pages: List<String>?)
+
+    /** What the calculator said last, to keep it with the dose that comes of it. */
+    private class Calculated(val at: Long, val carbs: Int, val byPod: Boolean, val total: Double, val meal: Double, val correction: Double, val active: Double)
+
+    @Volatile private var calculated: Calculated? = null
     private val pod = podControls.firstOrNull()
     private val job = MutableStateFlow<PodJob?>(null)
     private val refresh = MutableStateFlow(0)
@@ -179,6 +195,7 @@ class WebUiController(
     private class Prepared(val id: Long, val at: Long, val insulin: Double, val byPod: Boolean, val action: BatchAction.Bolus, val parts: List<Double>)
 
     @Volatile private var prepared: Prepared? = null
+    @Volatile private var monthsKept = 0L
 
     /** The page as text, now and after each change. */
     @OptIn(FlowPreview::class)
@@ -192,9 +209,20 @@ class WebUiController(
         rxBus.toFlow(EventLoopUpdateGui::class).map { },
         bolusProgressData.state.map { }, splitDose.plan.map { }, notificationManager.notifications.map { }, alerts.choices.map { }, alerts.pauses.map { }, alerts.sounds.map { },
         profileRepository.revision.map { }, job.map { }, refresh.map { }, sources.bluetoothChanges()
-    ).onStart { aapsLogger.quietly("first values") { takeControllerLimits(); alertSettings.takeNewDefaults() } }.sample(PACE_MS.milliseconds).conflate().mapNotNull { aapsLogger.quietly("state") { WebUiRules.validJson(state.build(job.value).toString()) } }
+    ).onStart { aapsLogger.quietly("first values") { takeControllerLimits(); alertSettings.takeNewDefaults() }; keepMonths() }.sample(PACE_MS.milliseconds).conflate().mapNotNull { aapsLogger.quietly("state") { WebUiRules.validJson(state.build(job.value).toString()) } }
 
     private fun changed() { refresh.value++ }
+
+    /** The database forgets after six months, and the report shows a year. Once a day is enough. */
+    private fun keepMonths() {
+        val now = dateUtil.now()
+        if (now - monthsKept < T.days(1).msecs()) return
+        monthsKept = now
+        appScope.launch(Dispatchers.Default) {
+            delay(MONTHS_WAIT_MS)
+            aapsLogger.quietly("months of the report") { reports.keepMonths() }
+        }
+    }
 
     suspend fun call(method: String, arguments: String, host: Host): String = withContext(Dispatchers.Default) {
         try {
@@ -237,6 +265,7 @@ class WebUiController(
         "pod"      -> pod(a)
         "foods"    -> foods(a)
         "mattlag"  -> saveFood(a)
+        "rapport"  -> report(a, host)
         "stats"    -> stats()
         "kilde"    -> chooseSource(a.text("v"))
         "byttsensor" -> switchToSecondSensor()
@@ -303,6 +332,10 @@ class WebUiController(
             useTT = useTarget, useTrend = false, useAlarm = false
         )
         val dose = if (bySyringe) WebUiRules.downToStep(wizard.calculatedTotalInsulin, homePrefs.penStep) else wizard.insulinAfterConstraints
+        calculated = Calculated(
+            now, a.int("g"), !bySyringe, WebUiRules.round2(dose), WebUiRules.round2(wizard.insulinFromCarbs * percent / 100), WebUiRules.round2(wizard.insulinFromBG * percent / 100),
+            WebUiRules.round2(wizard.insulinFromBolusIOB + wizard.insulinFromBasalIOB)
+        )
         return buildJsonObject {
             put("ok", true)
             put("sum", WebUiRules.round2(dose))
@@ -403,6 +436,7 @@ class WebUiController(
             executor.discard(id)
             return onAppScope { splitDose.start(dose.action, dose.parts, homePrefs.splitPause.roundToInt().coerceIn(SPLIT_PAUSE))?.let { no(it) } ?: ok() }
         }
+        keepSuggestion(dose)
         if (dose.byPod && dose.insulin > 0.0) homePrefs.askedDoses += WebUiRules.Asked(dateUtil.now(), dose.insulin)
         // Its own scope: a page that closes must not cut the dose in two
         return onAppScope {
@@ -414,6 +448,14 @@ class WebUiController(
                 MasterActionExecutor.ConfirmResult.Cancelled  -> no(failure ?: "Dosen ble avbrutt. Ingenting er gitt.")
             }
         }
+    }
+
+    /** For the report only. In its own coroutine, so the dose never waits for it and no fault of it reaches the dose. */
+    private fun keepSuggestion(dose: Prepared) {
+        val from = calculated?.takeIf { it.byPod == dose.byPod && it.carbs == dose.action.carbs && dateUtil.now() - it.at < SUGGESTION_MS } ?: return
+        if (dose.insulin <= 0.0) return
+        val at = if (dose.byPod) dateUtil.now() else dose.action.timestamp
+        appScope.launch { aapsLogger.quietly("suggestion") { reports.keep(GlookoExport.Suggestion(at, dose.insulin, from.total, from.meal, from.correction, from.active)) } }
     }
 
     private fun gone() = buildJsonObject { put("ok", false); put("gone", true); put("msg", "Dosen er for gammel. Se over den på nytt.") }
@@ -756,6 +798,75 @@ class WebUiController(
 
     // endregion
 
+    // region the report for the clinic
+
+    private suspend fun report(a: JsonObject, host: Host): JsonObject = when (a.text("do")) {
+        "status" -> reportStatus()
+        "hent"   -> importGlooko(host)
+        "slett"  -> { reports.forgetImported(); reportStatus() }
+        "lag"    -> {
+            homePrefs.reportName = a.text("navn").trim()
+            homePrefs.reportBorn = a.text("fdt").trim()
+            val target = state.storedProfile()?.let { stored -> WebUiRules.targetSegments(stored.target).firstOrNull()?.value?.let { if (stored.mgdl) it * Constants.MGDL_TO_MMOLL else it } } ?: DEFAULT_TARGET
+            val report = reports.build(homePrefs.reportName, homePrefs.reportBorn, reportSettings(), WebUiRules.round1(target))
+            if (report.getValue("cgm").jsonArray.isEmpty()) no("Det finnes ingen blodsukkerverdier for de siste 30 dagene.")
+            else { withContext(Dispatchers.Main) { host.showReport(WebUiRules.validJson(report.toString())) }; ok() }
+        }
+
+        else     -> no("Ukjent valg.")
+    }
+
+    private suspend fun reportStatus(): JsonObject {
+        val glooko = reports.imported()
+        return ok {
+            put("navn", homePrefs.reportName)
+            put("fdt", homePrefs.reportBorn)
+            putJsonArray("glooko") { glooko.periods.forEach { addJsonObject { put("fra", it.from); put("til", it.to - 1) } } }
+            put("forslag", glooko.suggestions.size)
+        }
+    }
+
+    private suspend fun importGlooko(host: Host): JsonObject {
+        val files = host.pickFiles().ifEmpty { return reportStatus() }
+        val zone = ZoneId.systemDefault()
+        return try {
+            val (printed, exported) = files.partition { it.pages != null }
+            val texts = exported.flatMap { GlookoExport.unpack(it.name, it.content) }
+            val suggestions = printed.flatMap { GlookoExport.readPdf(it.pages.orEmpty(), zone) }
+            if (texts.isEmpty() && suggestions.isEmpty()) return no("Fant ingen data fra Glooko i filen. Velg zip-filen fra «Eksporter», og gjerne PDF-rapporten i tillegg.")
+            var data = GlookoExport.Data(suggestions = suggestions)
+            if (texts.isNotEmpty()) data += GlookoExport.readCsv(texts, zone)
+            reports.add(data)
+            reportStatus()
+        } catch (e: GlookoExport.NotReadable) {
+            no(e.message.orEmpty())
+        }
+    }
+
+    private suspend fun reportSettings(): List<Pair<String, List<Pair<String, String>>>> {
+        val stored = state.storedProfile() ?: return emptyList()
+        val factor = if (stored.mgdl) Constants.MGDL_TO_MMOLL else 1.0
+        fun rows(list: List<WebUiRules.Segment>, unit: String, scale: Double = 1.0, decimals: Int = 1) =
+            list.map { "%02d:%02d".format(Locale.ENGLISH, it.fromMinute / 60, it.fromMinute % 60) to "%.${decimals}f %s".format(Locale.ENGLISH, it.value * scale, unit) }
+
+        val basal = WebUiRules.segments(stored.basal)
+        val total = basal.mapIndexed { i, part -> part.value * ((basal.getOrNull(i + 1)?.fromMinute ?: (24 * 60)) - part.fromMinute) / 60 }.sum()
+        val insulin = profileFunction.getProfile()?.iCfg ?: insulinManager.insulins.firstOrNull()
+        return listOf(
+            "General" to listOfNotNull("Pump" to "Omnipod 5", "CGM" to "Dexcom G7", "Controlled by" to "AndroidAPS", insulin?.let { "Insulin" to it.insulinLabel }, insulin?.let { "Duration of insulin action" to "%.1f h".format(Locale.ENGLISH, it.dia) }),
+            "Bolus" to listOf(
+                "Max Bolus" to "%.1f U".format(Locale.ENGLISH, preferences.get(DoubleKey.SafetyMaxBolus)), "Min BG for Bolus Calc" to "%.1f mmol/L".format(Locale.ENGLISH, homePrefs.lowestForDose),
+                "Reverse Correction" to if (homePrefs.reverseCorrection) "ON" else "OFF"
+            ),
+            "Basal" to rows(basal, "U/h", decimals = 2) + listOf("Total" to "%.2f U".format(Locale.ENGLISH, total), "Max Basal Rate" to "%.1f U/h".format(Locale.ENGLISH, preferences.get(DoubleKey.ApsMaxBasal))),
+            "Insulin to Carb Ratio" to rows(WebUiRules.segments(stored.ic), "g/U"),
+            "Sensitivity (ISF, correction)" to rows(WebUiRules.segments(stored.isf), "mmol/L", factor),
+            "BG Target" to rows(WebUiRules.targetSegments(stored.target), "mmol/L", factor)
+        )
+    }
+
+    // endregion
+
     // region food and numbers
 
     private suspend fun saveFood(a: JsonObject): JsonObject {
@@ -920,8 +1031,13 @@ class WebUiController(
         const val TICK_MS = 30_000L
         const val PACE_MS = 200L
 
+        /** The start of the app has enough to do. */
+        const val MONTHS_WAIT_MS = 120_000L
+
         /** A dose the user looked at longer than this is worked out again. */
         const val PREPARED_MS = 5 * 60_000L
+        const val SUGGESTION_MS = 10 * 60_000L
+        const val DEFAULT_TARGET = 6.0
 
         /** The wheel of "pull to refresh" ends then. The status is still read. */
         const val READ_LIMIT_MS = 25_000L

@@ -20,7 +20,11 @@ enum class WebUiStringKey(override val key: String, override val defaultValue: S
     SplitPlan("home_split_plan", exportable = false),
 
     /** The last doses the user asked the pod for: see [WebUiRules.writeAsked]. */
-    AskedDoses("home_asked_doses", exportable = false)
+    AskedDoses("home_asked_doses", exportable = false),
+
+    /** What stands on the report for the clinic. */
+    ReportName("home_report_name"),
+    ReportBorn("home_report_born")
 }
 
 enum class WebUiBooleanKey(override val key: String, override val defaultValue: Boolean = true, override val exportable: Boolean = true) : BooleanNonPreferenceKey {

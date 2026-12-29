@@ -64,6 +64,14 @@ class WebUiPrefs(private val preferences: Preferences) {
         get() = WebUiRules.readAsked(preferences.get(WebUiStringKey.AskedDoses))
         set(value) = preferences.put(WebUiStringKey.AskedDoses, WebUiRules.writeAsked(value))
 
+    var reportName: String
+        get() = preferences.get(WebUiStringKey.ReportName)
+        set(value) = preferences.put(WebUiStringKey.ReportName, value)
+
+    var reportBorn: String
+        get() = preferences.get(WebUiStringKey.ReportBorn)
+        set(value) = preferences.put(WebUiStringKey.ReportBorn, value)
+
     var splitDoses: Boolean
         get() = preferences.get(WebUiBooleanKey.SplitDoses)
         set(value) = preferences.put(WebUiBooleanKey.SplitDoses, value)

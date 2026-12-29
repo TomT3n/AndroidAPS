@@ -17,4 +17,6 @@
 
     <string name="home_page_missing">The home page did not come up.</string>
     <string name="home_page_again">Try again</string>
+    <string name="report_close">Close</string>
+    <string name="report_save">Save as PDF</string>
 </resources>

@@ -5,9 +5,12 @@ import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.graphics.pdf.PdfRenderer
 import android.media.RingtoneManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.OpenableColumns
 import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
@@ -150,6 +153,7 @@ import app.aaps.ui.compose.treatmentsSheet.TreatmentViewModel
 import app.aaps.ui.search.BuiltInSearchables
 import app.aaps.ui.search.SearchIndexEntry
 import app.aaps.ui.search.SearchViewModel
+import app.aaps.webui.ReportActivity
 import app.aaps.webui.SplitDose
 import app.aaps.webui.WebUi
 import app.aaps.webui.WebUiController
@@ -582,6 +586,28 @@ class ComposeMainActivity : MetroAppCompatActivity() {
         pickedSound = null
     }
 
+    private var pickedFiles: CompletableDeferred<List<Uri>>? = null
+    private val filePicker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { files ->
+        pickedFiles?.complete(files)
+        pickedFiles = null
+    }
+
+    private fun readPicked(uri: Uri): WebUiController.PickedFile {
+        val name = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }.orEmpty()
+        if (contentResolver.getType(uri) == "application/pdf" || name.endsWith(".pdf", ignoreCase = true)) {
+            // Android can read the text of a PDF from version 15 on
+            val pages = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) emptyList()
+            else contentResolver.openFileDescriptor(uri, "r")?.use { file ->
+                PdfRenderer(file).use { pdf -> (0 until pdf.pageCount).map { index -> pdf.openPage(index).use { page -> page.textContents.joinToString("\n") { it.text } } } }
+            }.orEmpty()
+            return WebUiController.PickedFile(name, ByteArray(0), pages)
+        }
+        // Some apps give a file without a name
+        val content = contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: ByteArray(0)
+        val zipped = content.size > 1 && content[0] == 'P'.code.toByte() && content[1] == 'K'.code.toByte()
+        return WebUiController.PickedFile(if (zipped) "export.zip" else name, content, pages = null)
+    }
+
     /** What the home page asks this activity to do: a fingerprint, another screen, a permission. */
     private fun webUiHost(navController: NavHostController) = object : WebUiController.Host {
 
@@ -634,6 +660,18 @@ class ComposeMainActivity : MetroAppCompatActivity() {
             )
             answer.await()
         }
+
+        override suspend fun pickFiles(): List<WebUiController.PickedFile> {
+            val answer = CompletableDeferred<List<Uri>>()
+            withContext(Dispatchers.Main) {
+                pickedFiles?.complete(emptyList())
+                pickedFiles = answer
+                filePicker.launch(arrayOf("*/*"))
+            }
+            return answer.await().let { files -> withContext(Dispatchers.IO) { files.map(::readPicked) } }
+        }
+
+        override fun showReport(report: String) = ReportActivity.show(this@ComposeMainActivity, report)
 
         override fun turnBluetoothOn() = startActivity(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
 
