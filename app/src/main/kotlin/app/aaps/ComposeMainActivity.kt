@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
@@ -43,6 +44,7 @@ import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.core.app.ActivityCompat
+import androidx.core.content.IntentCompat
 import androidx.core.net.toUri
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ViewModelProvider
@@ -61,6 +63,7 @@ import app.aaps.appshell.navigation.handleNotificationAction
 import app.aaps.appshell.navigation.handleQuickLaunchAction
 import app.aaps.appshell.navigation.handleSearchResultClick
 import app.aaps.appshell.navigation.openAlertKinds
+import app.aaps.core.interfaces.alerts.AlertSound
 import app.aaps.core.interfaces.bgQualityCheck.BgQualityCheck
 import app.aaps.core.interfaces.clientcontrol.ClientControlActionDispatcher
 import app.aaps.core.interfaces.configuration.Config
@@ -159,6 +162,7 @@ import com.google.firebase.crashlytics.FirebaseCrashlytics
 import dev.zacsweers.metro.Inject
 import io.reactivex.rxjava3.disposables.CompositeDisposable
 import kotlin.coroutines.resume
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
@@ -575,6 +579,13 @@ class ComposeMainActivity : MetroAppCompatActivity() {
 
     private var homePage: WebUiPage? = null
 
+    private var pickedSound: CompletableDeferred<AlertSound?>? = null
+    private val soundPicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val uri = result.data?.let { IntentCompat.getParcelableExtra(it, RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java) }
+        pickedSound?.complete(uri?.let { AlertSound.Ringtone(it.toString(), RingtoneManager.getRingtone(this, it)?.getTitle(this) ?: "Lyd fra telefonen") })
+        pickedSound = null
+    }
+
     /** The font of the home page, for all other screens. */
     @OptIn(ExperimentalTextApi::class)
     private val geist = FontFamily(
@@ -622,6 +633,19 @@ class ComposeMainActivity : MetroAppCompatActivity() {
         }
 
         override fun requestNotificationAccess() = startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+
+        override suspend fun pickSound(): AlertSound? = withContext(Dispatchers.Main) {
+            val answer = CompletableDeferred<AlertSound?>()
+            pickedSound?.complete(null)
+            pickedSound = answer
+            soundPicker.launch(
+                Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
+                    .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALL)
+                    .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                    .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, false)
+            )
+            answer.await()
+        }
 
         override fun turnBluetoothOn() = startActivity(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
 

@@ -239,5 +239,10 @@ class IosAlarmSoundPlayer(
         AlarmSound.ERROR        -> "error"
         AlarmSound.BOLUS_ERROR  -> "boluserror"
         AlarmSound.EAT_REMINDER -> "eatreminder"
+        AlarmSound.BELL -> "alarm_bell"
+        AlarmSound.MARIMBA -> "alarm_marimba"
+        AlarmSound.PULSE -> "alarm_pulse"
+        AlarmSound.RISE -> "alarm_rise"
+        AlarmSound.ECHO -> "alarm_echo"
     }
 }

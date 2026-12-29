@@ -398,8 +398,8 @@ enum class IntKey(
     MaintenanceLogsAmount(key = "maintenance_logs_amount", defaultValue = 2, min = 1, max = 10, title = KeysStrings.pref_title_logs_amount, defaultedBySM = true),
     AlertsStaleDataThreshold(
         key = "missed_bg_readings_threshold",
-        defaultValue = 20,
-        min = 15,
+        defaultValue = 10,
+        min = 10,
         max = 10000,
         title = KeysStrings.pref_title_stale_data_threshold,
         defaultedBySM = true,

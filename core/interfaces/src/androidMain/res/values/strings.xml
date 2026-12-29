@@ -184,6 +184,8 @@
     <string name="alert_kind_bolus_failed" comment="Name of a kind of alarm in the alert settings, and the title of its alarm: insulin the user asked for was not given">Bolus failed</string>
     <string name="alert_kind_bolus_cancelled" comment="Name of a kind of alert in the alert settings, and the title of its card: a bolus was stopped before all of it was given">Bolus stopped</string>
     <string name="alert_kind_carbs_not_saved" comment="Name of a kind of alert in the alert settings, and the title of its card: the bolus was given, but the carbs entered with it were not saved">Carbs not saved</string>
+    <string name="alert_kind_bluetooth_off">Bluetooth is off</string>
+    <string name="alert_bluetooth_off_text">The app cannot reach the pump and the sensor.</string>
     <string name="alert_kind_pump_unreachable" comment="Name of a kind of alarm in the alert settings, and the title of its alarm: the app has not reached the pump for a long time">Pump unreachable</string>
     <string name="alert_kind_pump_driver_not_responding" comment="Name of a kind of alarm in the alert settings, and the title of its alarm: a command to the pump has not ended for a long time, so no other command can run">Pump driver not responding</string>
     <string name="alert_kind_pod_stopped_by_app">Pod stopped by the app</string>
@@ -214,6 +216,11 @@
     <string name="alarm_channel_error">General error</string>
     <string name="alarm_channel_urgent">Urgent alarm</string>
     <string name="alarm_channel_eat_reminder">Time to eat</string>
+    <string name="alarm_channel_bell">Bell</string>
+    <string name="alarm_channel_marimba">Marimba</string>
+    <string name="alarm_channel_pulse">Pulse</string>
+    <string name="alarm_channel_rise">Rising</string>
+    <string name="alarm_channel_echo">Echo</string>
     <string name="alert_kind_bg_persistent_high" comment="Name of a kind of glucose alarm, and the title of its alarm: glucose high for a long time and not coming down">Persistent high</string>
     <string name="alert_kind_bg_falling_fast" comment="Name of a kind of glucose alarm, and the title of its alarm: glucose going down quickly">Falling fast</string>
     <string name="alert_kind_bg_rising_fast" comment="Name of a kind of glucose alarm, and the title of its alarm: glucose going up quickly">Rising fast</string>

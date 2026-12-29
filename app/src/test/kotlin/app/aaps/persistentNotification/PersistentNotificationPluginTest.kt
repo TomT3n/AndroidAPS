@@ -27,7 +27,7 @@ class PersistentNotificationPluginTest : TestBase() {
     fun prepare() {
         sut = PersistentNotificationPlugin(
             aapsLogger, mock(), mock(), mock(), mock(), mock(), mock(), mock(), rxBus, mock(), mock(), mock(),
-            mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock()
+            mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock()
         )
     }
 
@@ -61,11 +61,11 @@ class PersistentNotificationPluginTest : TestBase() {
     fun `a burst after a BG gives one update`() = runTest {
         val updates = countUpdates()
 
-        // The calculation finishes twice and the overview is refreshed, within a second
+        // The calculation finishes twice and the overview is refreshed, within the wait
         rxBus.send(EventAutosensCalculationFinished(triggeredByNewBG = true))
-        advanceTimeBy(300.milliseconds)
+        advanceTimeBy(100.milliseconds)
         rxBus.send(EventRefreshOverview("test"))
-        advanceTimeBy(300.milliseconds)
+        advanceTimeBy(100.milliseconds)
         rxBus.send(EventAutosensCalculationFinished(triggeredByNewBG = false))
         advanceTimeBy(5.seconds)
         runCurrent()
@@ -74,11 +74,11 @@ class PersistentNotificationPluginTest : TestBase() {
     }
 
     @Test
-    fun `one event updates after the debounce time and separate events update separately`() = runTest {
+    fun `one event updates after the wait and separate events update separately`() = runTest {
         val updates = countUpdates()
 
         rxBus.send(EventRefreshOverview("test"))
-        advanceTimeBy(PersistentNotificationPlugin.UPDATE_DEBOUNCE - 100.milliseconds)
+        advanceTimeBy(PersistentNotificationPlugin.UPDATE_WAIT - 100.milliseconds)
         runCurrent()
         assertThat(updates()).isEqualTo(0)
         advanceTimeBy(200.milliseconds)

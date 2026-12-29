@@ -61,7 +61,7 @@ class AlertGroupTest {
         assertEquals(
             setOf(
                 CoreAlert.COMMAND_FAILED, CoreAlert.PROFILE_UPDATE_FAILED, CoreAlert.BASAL_FAR_FROM_PROFILE, CoreAlert.BOLUS_CANCELLED,
-                CoreAlert.PUMP_UNREACHABLE, CoreAlert.PUMP_DRIVER_NOT_RESPONDING
+                CoreAlert.PUMP_UNREACHABLE, CoreAlert.BLUETOOTH_OFF, CoreAlert.PUMP_DRIVER_NOT_RESPONDING
             ),
             CoreAlert.entries.filter { it.group == AlertGroup.PUMP_ACTION }.toSet()
         )

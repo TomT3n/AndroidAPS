@@ -10,6 +10,7 @@ import app.aaps.core.data.time.T
 import app.aaps.core.data.ue.Action
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.alerts.AlertChoice
+import app.aaps.core.interfaces.alerts.AlertSound
 import app.aaps.core.interfaces.alerts.Alerts
 import app.aaps.core.interfaces.aps.Loop
 import app.aaps.core.interfaces.bolus.BatchAction
@@ -22,6 +23,7 @@ import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.logging.UserEntryLogger
 import app.aaps.core.interfaces.maintenance.ImportExportPrefs
+import app.aaps.core.interfaces.notifications.AlarmSound
 import app.aaps.core.interfaces.notifications.NotificationHandle
 import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationManager
@@ -159,6 +161,9 @@ class WebUiController(
         fun requestPermission(index: Int)
         fun requestNotificationAccess()
         fun turnBluetoothOn()
+
+        /** A sound of the phone, or null when the user chose none. */
+        suspend fun pickSound(): AlertSound?
         fun setTheme()
 
         /** The button of a message whose answer is another screen. */
@@ -184,9 +189,9 @@ class WebUiController(
         rxBus.toFlow(EventPumpStatusChanged::class).map { },
         rxBus.toFlow(EventQueueChanged::class).map { },
         rxBus.toFlow(EventLoopUpdateGui::class).map { },
-        bolusProgressData.state.map { }, splitDose.plan.map { }, notificationManager.notifications.map { }, alerts.choices.map { }, alerts.pauses.map { },
+        bolusProgressData.state.map { }, splitDose.plan.map { }, notificationManager.notifications.map { }, alerts.choices.map { }, alerts.pauses.map { }, alerts.sounds.map { },
         profileRepository.revision.map { }, job.map { }, refresh.map { }, sources.bluetoothChanges()
-    ).onStart { takeControllerLimits() }.sample(PACE_MS.milliseconds).conflate().map { state.build(job.value).toString() }
+    ).onStart { takeControllerLimits(); alertSettings.takeNewDefaults() }.sample(PACE_MS.milliseconds).conflate().map { state.build(job.value).toString() }
 
     private fun changed() { refresh.value++ }
 
@@ -256,6 +261,12 @@ class WebUiController(
 
         "revers"   -> { homePrefs.reverseCorrection = a.getValue("v").jsonPrimitive.boolean; ok() }
         "varsel"   -> saveAlert(a)
+        "tone"     -> {
+            val chosen = if (a.text("v") == "telefon") host.pickSound() else AlarmSound.entries.firstOrNull { it.name == a.text("v") }?.let { AlertSound.Bundled(it) }
+            chosen?.let { alertSettings.setSound(lows = a.text("k") == "lav", it) }
+            ok()
+        }
+
         "varslene" -> { alertSettings.saveAll(a.getValue("ids").jsonArray.map { it.jsonPrimitive.content }, AlertChoice.valueOf(a.text("c"))); ok() }
         "melding"  -> message(a.text("i"), a.int("j"), host)
         "tema"     -> { useOwnSettings(); preferences.put(StringKey.GeneralDarkMode, a.text("v")); host.setTheme(); ok() }

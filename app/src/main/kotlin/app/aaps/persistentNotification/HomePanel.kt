@@ -55,8 +55,8 @@ class HomePanel(private val context: Context, private val prefs: WebUiPrefs) {
         // The texts for a watch, a car and the reader for the blind
         builder.setContentTitle(listOfNotNull(value, content.arrow?.symbol.takeIf { degrees != null }, beside).joinToString(" ")).setContentText(active).setSubText(null)
         builder.setVisibility(if (prefs.panelOnLockScreen) Notification.VISIBILITY_PUBLIC else Notification.VISIBILITY_SECRET)
-        if (prefs.panelNumber && content.value != null) builder.setSmallIcon(IconCompat.createWithBitmap(number(value, late)))
-        if (content.locked && prefs.panelOnLockScreen) return lockScreen(builder, value, beside, active, degrees, late, minutes)
+        if (prefs.panelNumber && !content.locked && content.value != null) builder.setSmallIcon(IconCompat.createWithBitmap(number(value, late)))
+        if (content.locked && prefs.panelOnLockScreen) return lockScreen(builder, value, beside, active, content, late)
         builder.setStyle(NotificationCompat.DecoratedCustomViewStyle())
         fun views(layout: Int) = RemoteViews(context.packageName, layout).apply {
             setTextViewText(R.id.value, value)
@@ -76,15 +76,20 @@ class HomePanel(private val context: Context, private val prefs: WebUiPrefs) {
     }
 
     /**
-     * On the lock screen a phone can shorten every notification to its icon, and a number alone says nothing. A live update
-     * keeps its card there. It must have the plain layout of Android, so the own layout is used only while the phone is open.
+     * On the lock screen, and on the screen that is always on, Android shortens every notification to its icon, but not a
+     * live update. A live update cannot have a layout of its own. The style for a number is the one that shows it large.
      */
-    private fun lockScreen(builder: NotificationCompat.Builder, value: String, beside: String, active: String, degrees: Int?, late: Boolean, minutes: Long?) {
-        builder.setSmallIcon(R.drawable.ic_panel_drop)
-        builder.setContentTitle(if (late) TextUtils.concat("Blodsukker ", crossedOut(value)) else "Blodsukker $value mmol/L")
-        val time = minutes?.let { if (it < 1) "nå" else "for $it min siden" }
-        builder.setContentText(if (late) beside else listOfNotNull(beside.takeIf { it != "mmol/L" }, active.takeUnless { prefs.panelSimple || !prefs.panelActive } ?: time).joinToString("  ·  "))
-        if (degrees != null) builder.setLargeIcon(arrow(degrees))
+    private fun lockScreen(builder: NotificationCompat.Builder, value: String, beside: String, active: String, content: Content, late: Boolean) {
+        val arrow = content.arrow?.symbol?.takeIf { !late && WebUiRules.degrees(content.arrow) != null }
+        val shown = if (late) crossedOut(value) else listOfNotNull(value, arrow).joinToString(" ")
+        val style = NotificationCompat.MetricStyle().addMetric(NotificationCompat.Metric(NotificationCompat.Metric.FixedText(shown), if (late) beside else "mmol/L"))
+        val more = !prefs.panelSimple && !late
+        if (more && prefs.panelChange && beside != "mmol/L") style.addMetric(NotificationCompat.Metric(NotificationCompat.Metric.FixedText(beside), "Endring"))
+        if (more && prefs.panelActive) style.addMetric(NotificationCompat.Metric(NotificationCompat.Metric.FixedText("${WebUiText.number(content.iob, 1).replace('-', '−')} E"), "Aktivt insulin"))
+        style.setCriticalMetric(0)
+        builder.setStyle(style)
+        // For a phone without that style, and for the reader for the blind
+        builder.setContentTitle(TextUtils.concat(shown, if (late) "" else " mmol/L")).setContentText(if (late) beside else active)
         builder.setShortCriticalText(if (late) "–" else value)
         builder.setRequestPromotedOngoing(true)
     }

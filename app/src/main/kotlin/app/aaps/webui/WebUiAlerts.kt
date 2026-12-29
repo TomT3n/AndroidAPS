@@ -3,11 +3,14 @@ package app.aaps.webui
 import app.aaps.core.data.configuration.Constants
 import app.aaps.core.interfaces.alerts.ALL_KINDS
 import app.aaps.core.interfaces.alerts.AlertChoice
+import app.aaps.core.interfaces.alerts.AlertGroup
 import app.aaps.core.interfaces.alerts.AlertKind
 import app.aaps.core.interfaces.alerts.AlertKindCatalogue
 import app.aaps.core.interfaces.alerts.AlertOrigin
 import app.aaps.core.interfaces.alerts.AlertSection
+import app.aaps.core.interfaces.alerts.AlertSetting
 import app.aaps.core.interfaces.alerts.AlertSeverity
+import app.aaps.core.interfaces.alerts.AlertSound
 import app.aaps.core.interfaces.alerts.Alerts
 import app.aaps.core.interfaces.alerts.BgAlarmRule
 import app.aaps.core.interfaces.alerts.BgAlarmRules
@@ -16,6 +19,7 @@ import app.aaps.core.interfaces.alerts.BgDirection
 import app.aaps.core.interfaces.alerts.BgRuleType
 import app.aaps.core.interfaces.alerts.CoreAlert
 import app.aaps.core.interfaces.alerts.chosenFor
+import app.aaps.core.interfaces.notifications.AlarmSound
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.keys.IntKey
 import app.aaps.core.keys.UnitDoubleKey
@@ -178,6 +182,33 @@ class WebUiAlerts(
         }
     }
 
+    /** The settings that have a sound: the lows by themselves, or all the others. */
+    private fun soundSettings(lows: Boolean): List<AlertSetting> =
+        kinds().filter { it.makesSound }.map { it.group ?: it }.distinctBy { it.id }.filter { (it.id == AlertGroup.BG_LOWS.id || it.id == BgAlert.URGENT_LOW.id) == lows }
+
+    /** The name of the bundled sound, or the title of a sound of the phone. Null: each alert has its own. */
+    fun sound(lows: Boolean): Pair<String, String>? = soundSettings(lows).firstNotNullOfOrNull { alerts.sounds.value[it.id] }?.let { sound ->
+        when (sound) {
+            is AlertSound.Bundled  -> sound.sound.name to rh.gs(sound.sound.title)
+            is AlertSound.Ringtone -> sound.uri to sound.title
+        }
+    }
+
+    /** Uses [sound] for the lows or for all others, and plays it once. */
+    fun setSound(lows: Boolean, sound: AlertSound, play: Boolean = true) {
+        soundSettings(lows).forEach { alerts.setSound(it, sound) }
+        if (play) alerts.test(if (lows) BgAlert.LOW else BgAlert.STALE, AlertSeverity.WARNING)
+    }
+
+    /** Once: the signal loss rings after two missed readings, and not after 20 minutes, and the alerts get softer sounds. */
+    fun takeNewDefaults() {
+        if (homePrefs.alertDefaultsTaken) return
+        if (preferences.get(IntKey.AlertsStaleDataThreshold) == OLD_STALE_MINUTES) useOwnThreshold(IntKey.AlertsStaleDataThreshold.defaultValue)
+        if (sound(lows = true) == null) setSound(lows = true, AlertSound.Bundled(AlarmSound.PULSE), play = false)
+        if (sound(lows = false) == null) setSound(lows = false, AlertSound.Bundled(AlarmSound.MARIMBA), play = false)
+        homePrefs.alertDefaultsTaken = true
+    }
+
     private fun mmol(mgdl: Double): Double = WebUiRules.round1(mgdl * Constants.MGDL_TO_MMOLL)
 
     private companion object {
@@ -187,6 +218,7 @@ class WebUiAlerts(
         const val SILENT = "Stille"
         const val MIXED = "Tilpasset"
         const val MAX_STALE_MINUTES = 120
+        const val OLD_STALE_MINUTES = 20
         const val LOW_RESERVOIR = "low_reservoir"
 
         /** The rule holds mg/dL a minute. The page shows the change in 5 minutes, as the arrow and the graph do. */

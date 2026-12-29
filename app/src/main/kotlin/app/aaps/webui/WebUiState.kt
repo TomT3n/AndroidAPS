@@ -184,6 +184,7 @@ class WebUiState(
             putJsonObject("podvakt") { put("tone", homePrefs.stopTone); put("for", homePrefs.stopBeforeAlarm) }
             putJsonObject("pip") { pod?.takeIf { it.inUse() }?.beeps()?.forEach { (beep, on) -> put(beep.name, on) } }
             put("rev", homePrefs.reverseCorrection)
+            putJsonObject("tone") { listOf("lav" to true, "andre" to false).forEach { (name, lows) -> putJsonArray(name) { alertSettings.sound(lows)?.toList()?.forEach { add(it) } } } }
             putJsonArray("al") { alertSettings.rows().forEach { row -> addJsonObject { row.write(this) } } }
             putJsonArray("ev") { addEvents(boluses, from, givingNow = bolusProgressData.state.value != null) }
             putJsonArray("own") {
@@ -326,6 +327,7 @@ class WebUiState(
                 put("p", second.phase.name)
                 put("r", second.readyAtMs)
                 put("o", second.switchOffer?.takeIf { second.switchedByUser }?.name)
+                put("t", second.lastValueAtMs)
                 put("v", second.lastValueMgdl?.let { WebUiRules.round1(it * Constants.MGDL_TO_MMOLL) })
             }
         }

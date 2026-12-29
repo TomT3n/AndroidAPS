@@ -1,6 +1,8 @@
 package app.aaps.persistentNotification
 
 import android.bluetooth.BluetoothManager
+import app.aaps.core.data.model.GV
+import app.aaps.webui.BluetoothGuard
 import app.aaps.webui.PodGuard
 import app.aaps.webui.SplitDose
 import app.aaps.webui.WebUiPrefs
@@ -10,6 +12,9 @@ import app.aaps.core.data.configuration.Constants
 import app.aaps.core.keys.UnitDoubleKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.objects.extensions.convertedToAbsolute
+import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import android.app.Notification
 import android.app.PendingIntent
@@ -116,6 +121,7 @@ class PersistentNotificationPlugin(
     homePrefs: WebUiPrefs,
     private val podGuard: PodGuard,
     private val splitDose: SplitDose,
+    private val bluetoothGuard: BluetoothGuard,
     notificationManager: NotificationManager
 ) : PluginBase(
     PluginDescription()
@@ -155,6 +161,10 @@ class PersistentNotificationPlugin(
         clock.start()
         podGuard.start()
         newScope.launch { splitDose.tellInterrupted() }
+        newScope.launch { bluetoothGuard.watch() }
+        // A new reading is shown as soon as it is stored. Its arrow and its change follow when they are worked out
+        persistenceLayer.observeChanges(GV::class).map { }
+            .collectResilient(newScope, aapsLogger, LTag.CORE) { triggerNotificationUpdate() }
         frequentUpdates(newScope)
             .collectResilient(newScope, aapsLogger, LTag.CORE) { triggerNotificationUpdate() }
         /// Android Auto - debounced to prevent rapid pop-ups
@@ -225,7 +235,14 @@ class PersistentNotificationPlugin(
             .collectResilient(scope, aapsLogger, LTag.CORE, start = CoroutineStart.UNDISPATCHED) { requests.trySend(Unit) }
         rxBus.toFlow(EventAutosensCalculationFinished::class)
             .collectResilient(scope, aapsLogger, LTag.CORE, start = CoroutineStart.UNDISPATCHED) { requests.trySend(Unit) }
-        return requests.receiveAsFlow().debounce(UPDATE_DEBOUNCE)
+        return flow {
+            for (request in requests) {
+                // Counted from the first event. It was counted from the last one, so a long burst held the update back
+                delay(UPDATE_WAIT)
+                requests.tryReceive()
+                emit(Unit)
+            }
+        }
     }
 
     /** After a change of what the panel shows. */
@@ -273,7 +290,9 @@ class PersistentNotificationPlugin(
         var line2: String? = null
         var line3: String? = null
         var unreadConversationBuilder: NotificationCompat.CarExtender.UnreadConversation.Builder? = null
-        if (profileFunction.isProfileValid("Notification")) {
+        // Only the car reads these lines. The panel has its own content, and working them out each time made it slow
+        if (!includeAuto) line1 = null
+        else if (profileFunction.isProfileValid("Notification")) {
             val lastBG = iobCobCalculator.ads.lastBg()
             val glucoseStatus = glucoseStatusProvider.glucoseStatusData
             val units = profileFunction.getUnits()
@@ -402,7 +421,7 @@ class PersistentNotificationPlugin(
     internal companion object {
 
         /** Short, so the notification shows a new BG at once, but long enough for one BG's burst. */
-        val UPDATE_DEBOUNCE = 1.seconds
+        val UPDATE_WAIT = 400.milliseconds
         private const val MIN_BG = 38.0
     }
 }

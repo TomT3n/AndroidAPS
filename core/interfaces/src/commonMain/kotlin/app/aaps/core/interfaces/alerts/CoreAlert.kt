@@ -57,6 +57,9 @@ enum class CoreAlert(
     /** The pump was not reached for longer than the setting allows. Optional: the user turns it on. */
     PUMP_UNREACHABLE("pump_unreachable", InterfacesStrings.alert_kind_pump_unreachable, isProtected = false, AlertSeverity.CRITICAL, AlertGroup.PUMP_ACTION),
 
+    /** Bluetooth of the phone is off while a pod or a sensor needs it: no dose, no stop and no new glucose. */
+    BLUETOOTH_OFF("bluetooth_off", InterfacesStrings.alert_kind_bluetooth_off, isProtected = false, AlertSeverity.WARNING, AlertGroup.PUMP_ACTION),
+
     /** A command has not ended for a long time, so the queue waits: no bolus, no temp basal until it ends. */
     PUMP_DRIVER_NOT_RESPONDING("pump_driver_not_responding", InterfacesStrings.alert_kind_pump_driver_not_responding, isProtected = false, AlertSeverity.CRITICAL, AlertGroup.PUMP_ACTION),
 

@@ -16,7 +16,7 @@ import app.aaps.core.keys.interfaces.TextRef
  *   extra, and a resource id is a build specific number - the same value means something else in
  *   the next build. The stable [name] travels instead.
  *
- * Deliberately a closed set: the sound files live in `:core:ui/res/raw` and there are five of them.
+ * Deliberately a closed set: the sound files live in `:core:ui/res/raw`.
  * Adding one means adding an entry here, which makes the `when` in the Android resolver stop
  * compiling until it is handled.
  *
@@ -37,5 +37,12 @@ enum class AlarmSound(val title: TextRef) {
     BOLUS_ERROR(InterfacesStrings.alarm_channel_bolus_error),
 
     /** The "time to eat" timer. A soft kitchen timer, so it is not taken for a warning. */
-    EAT_REMINDER(InterfacesStrings.alarm_channel_eat_reminder)
+    EAT_REMINDER(InterfacesStrings.alarm_channel_eat_reminder),
+
+    // The user chooses among these. No alert has one of them as its own sound.
+    BELL(InterfacesStrings.alarm_channel_bell),
+    MARIMBA(InterfacesStrings.alarm_channel_marimba),
+    PULSE(InterfacesStrings.alarm_channel_pulse),
+    RISE(InterfacesStrings.alarm_channel_rise),
+    ECHO(InterfacesStrings.alarm_channel_echo)
 }

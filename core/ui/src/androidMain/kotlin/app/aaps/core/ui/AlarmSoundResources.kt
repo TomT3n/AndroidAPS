@@ -19,4 +19,9 @@ val AlarmSound.rawRes: Int
         AlarmSound.ERROR        -> R.raw.error
         AlarmSound.BOLUS_ERROR  -> R.raw.boluserror
         AlarmSound.EAT_REMINDER -> R.raw.eatreminder
+        AlarmSound.BELL -> R.raw.alarm_bell
+        AlarmSound.MARIMBA -> R.raw.alarm_marimba
+        AlarmSound.PULSE -> R.raw.alarm_pulse
+        AlarmSound.RISE -> R.raw.alarm_rise
+        AlarmSound.ECHO -> R.raw.alarm_echo
     }

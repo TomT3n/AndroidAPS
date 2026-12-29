@@ -98,8 +98,9 @@ android {
             dimension = "standard"
             resValue("string", "app_name", "AAPS")
             versionName = Versions.appVersion
-            manifestPlaceholders["appIcon"] = "@mipmap/ic_app_night"
-            manifestPlaceholders["appIconRound"] = "@mipmap/ic_app_night"
+            // The panel of Android shows this one, whatever the user chose on the home screen: an app cannot change it
+            manifestPlaceholders["appIcon"] = "@mipmap/ic_app_drop"
+            manifestPlaceholders["appIconRound"] = "@mipmap/ic_app_drop"
         }
         create("pumpcontrol") {
             applicationId = "info.nightscout.aapspumpcontrol"

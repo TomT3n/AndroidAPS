@@ -48,7 +48,10 @@ enum class WebUiBooleanKey(override val key: String, override val defaultValue: 
     SplitDoses("home_split_doses", false),
 
     /** The limits of the Omnipod 5 controller were taken over once. After that the user's own values count. */
-    ControllerLimitsTaken("home_controller_limits_taken", false, exportable = false)
+    ControllerLimitsTaken("home_controller_limits_taken", false, exportable = false),
+
+    /** The new time of the signal loss and the new sounds were taken once. */
+    AlertDefaultsTaken("home_alert_defaults_taken", false, exportable = false)
 }
 
 enum class WebUiDoubleKey(override val key: String, override val defaultValue: Double, override val exportable: Boolean = true) : DoubleNonPreferenceKey {

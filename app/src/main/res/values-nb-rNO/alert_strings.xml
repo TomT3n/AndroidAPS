@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Norwegian texts of the alerts, for the same reason as in sensor_strings.xml. -->
+<resources>
+    <string name="alert_kind_command_failed">Kommandoen mislyktes</string>
+    <string name="alert_kind_insulin_change_failed">Insulinbyttet mislyktes</string>
+    <string name="alert_kind_eat_reminder">På tide å spise</string>
+    <string name="alert_kind_automation_alarm">Alarm fra automatisk regel</string>
+    <string name="alert_kind_profile_update_failed">Doseringen ble ikke lagret i podden</string>
+    <string name="alert_kind_basal_far_from_profile">Basalen avviker fra doseringen</string>
+    <string name="alert_kind_bolus_failed">Dosen ble ikke gitt</string>
+    <string name="alert_kind_bolus_cancelled">Dosen ble avbrutt</string>
+    <string name="alert_kind_carbs_not_saved">Karbohydratene ble ikke lagret</string>
+    <string name="alert_kind_pump_unreachable">Podden svarer ikke</string>
+    <string name="alert_kind_bluetooth_off">Bluetooth er av</string>
+    <string name="alert_bluetooth_off_text">Appen har ikke kontakt med pod og sensor.</string>
+    <string name="alert_kind_pump_driver_not_responding">Kommandoen henger</string>
+    <string name="alert_kind_pod_stopped_by_app">Appen har stoppet podden</string>
+    <string name="alert_kind_zero_delivery_not_set">Insulinet ble ikke stanset</string>
+    <string name="alert_kind_carbs_required">Karbohydrater anbefales</string>
+    <string name="alert_kind_bg_urgent_low">Svært lavt blodsukker</string>
+    <string name="alert_kind_bg_low">Lavt blodsukker</string>
+    <string name="alert_kind_bg_high">Høyt blodsukker</string>
+    <string name="alert_kind_bg_stale">Mangler nye verdier</string>
+    <string name="alert_kind_bg_persistent_high">Vedvarende høyt blodsukker</string>
+    <string name="alert_kind_bg_falling_fast">Faller raskt</string>
+    <string name="alert_kind_bg_rising_fast">Stiger raskt</string>
+    <string name="alert_kind_bg_predicted_low">Forventet lavt blodsukker</string>
+    <string name="bg_alarm_stale_text">Ingen verdi fra sensoren siden %1$s</string>
+    <string name="bg_alarm_text">Blodsukker %1$s</string>
+    <string name="bg_alarm_rate_text">Blodsukker %1$s, %2$s %3$s per minutt</string>
+    <string name="bg_alarm_predicted_text">Lavt ventes kl. %1$s: %2$s</string>
+    <string name="bg_alarm_text_and_others">%1$s. Også: %2$s</string>
+    <string name="pump_unreachable">Podden svarer ikke</string>
+    <string name="alarm_silence_for">Stille i %1$s</string>
+    <string name="alarm_silence_time_first">%1$s stille</string>
+    <string name="alarm_silence_for_label">Stille i</string>
+    <string name="alert_test_text">Slik høres varselet ut.</string>
+    <string name="alarm_silenced_until">Stille til %1$s</string>
+    <string name="pump_alert_action_failed">Podden bekreftet ikke. Prøv igjen.</string>
+    <string name="omnipod_common_alert_kind_occlusion">Podden er tilstoppet</string>
+    <string name="omnipod_common_alert_kind_empty_reservoir">Podden er tom</string>
+    <string name="omnipod_common_alert_kind_pod_expired">Podden er utløpt</string>
+    <string name="omnipod_common_alert_kind_pod_shut_off">Podden har stoppet</string>
+    <string name="omnipod_common_alert_kind_pod_error">Podfeil</string>
+    <string name="omnipod_common_alert_kind_pod_shuts_off_soon">Podden stopper snart. Bytt nå</string>
+    <string name="omnipod_common_alert_kind_expiry_reminder">Påminnelse om podbytte</string>
+    <string name="omnipod_common_alert_kind_delivery_not_confirmed">Dosen er ikke bekreftet</string>
+    <string name="omnipod_common_alert_kind_time_difference">Klokken i podden er feil</string>
+    <string name="omnipod_common_alert_kind_certificate_missing">Pod-sertifikatet mangler</string>
+    <string name="omnipod_common_alert_action_silence">Stopp varselet på podden</string>
+    <string name="omnipod_common_alert_delivery_suspended">Insulinet er stoppet</string>
+    <string name="alarm_channel_bell">Klokke</string>
+    <string name="alarm_channel_marimba">Marimba</string>
+    <string name="alarm_channel_pulse">Puls</string>
+    <string name="alarm_channel_rise">Stigende</string>
+    <string name="alarm_channel_echo">Ekko</string>
+</resources>

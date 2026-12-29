@@ -44,6 +44,10 @@ class WebUiPrefs(private val preferences: Preferences) {
         get() = preferences.get(WebUiBooleanKey.ControllerLimitsTaken)
         set(value) = preferences.put(WebUiBooleanKey.ControllerLimitsTaken, value)
 
+    var alertDefaultsTaken: Boolean
+        get() = preferences.get(WebUiBooleanKey.AlertDefaultsTaken)
+        set(value) = preferences.put(WebUiBooleanKey.AlertDefaultsTaken, value)
+
     var lowestForDose: Double
         get() = preferences.get(WebUiDoubleKey.LowestForDose)
         set(value) = preferences.put(WebUiDoubleKey.LowestForDose, value)

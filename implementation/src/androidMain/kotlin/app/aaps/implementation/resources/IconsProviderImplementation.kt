@@ -1,6 +1,8 @@
 package app.aaps.implementation.resources
 
 import app.aaps.core.interfaces.configuration.Config
+import app.aaps.core.interfaces.ui.AppIcon
+import app.aaps.core.interfaces.ui.AppIconSwitcher
 import app.aaps.core.interfaces.ui.IconsProvider
 import app.aaps.implementation.R
 import dev.zacsweers.metro.AppScope
@@ -11,7 +13,7 @@ import dev.zacsweers.metro.SingleIn
 @ContributesBinding(AppScope::class)
 @SingleIn(AppScope::class)
 @Inject
-class IconsProviderImplementation(private val config: Config) : IconsProvider {
+class IconsProviderImplementation(private val config: Config, private val iconSwitcher: AppIconSwitcher) : IconsProvider {
 
     override fun getIcon(): Int =
         when {
@@ -26,6 +28,10 @@ class IconsProviderImplementation(private val config: Config) : IconsProvider {
         when {
             config.AAPSCLIENT  -> R.drawable.ic_notif_nsclient
             config.PUMPCONTROL -> R.drawable.ic_notif_pumpcontrol
-            else               -> app.aaps.core.ui.R.drawable.ic_notif_aaps
+            else               -> when (iconSwitcher.current()) {
+                AppIcon.NIGHT_CURVE -> app.aaps.core.ui.R.drawable.ic_notif_aaps
+                AppIcon.DROP        -> app.aaps.core.ui.R.drawable.ic_notif_drop
+                AppIcon.WAVE        -> app.aaps.core.ui.R.drawable.ic_notif_wave
+            }
         }
 }

@@ -143,7 +143,12 @@ class AlarmNotificationManager(
             AlarmSound.BOLUS_ERROR to "boluserror",
             AlarmSound.ERROR to "error",
             AlarmSound.URGENT_ALARM to "urgentalarm",
-            AlarmSound.EAT_REMINDER to "eatreminder"
+            AlarmSound.EAT_REMINDER to "eatreminder",
+            AlarmSound.BELL to "bell",
+            AlarmSound.MARIMBA to "marimba",
+            AlarmSound.PULSE to "pulse",
+            AlarmSound.RISE to "rise",
+            AlarmSound.ECHO to "echo"
         )
     }
 
