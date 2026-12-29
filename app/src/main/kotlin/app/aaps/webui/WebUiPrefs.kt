@@ -60,6 +60,22 @@ class WebUiPrefs(private val preferences: Preferences) {
         get() = WebUiRules.readAsked(preferences.get(WebUiStringKey.AskedDoses))
         set(value) = preferences.put(WebUiStringKey.AskedDoses, WebUiRules.writeAsked(value))
 
+    var splitDoses: Boolean
+        get() = preferences.get(WebUiBooleanKey.SplitDoses)
+        set(value) = preferences.put(WebUiBooleanKey.SplitDoses, value)
+
+    var splitPart: Double
+        get() = preferences.get(WebUiDoubleKey.SplitPart)
+        set(value) = preferences.put(WebUiDoubleKey.SplitPart, value)
+
+    var splitPause: Double
+        get() = preferences.get(WebUiDoubleKey.SplitPause)
+        set(value) = preferences.put(WebUiDoubleKey.SplitPause, value)
+
+    var splitPlan: String
+        get() = preferences.get(WebUiStringKey.SplitPlan)
+        set(value) = preferences.put(WebUiStringKey.SplitPlan, value)
+
     var stopTone: Boolean
         get() = preferences.get(WebUiBooleanKey.StopPodTone)
         set(value) = preferences.put(WebUiBooleanKey.StopPodTone, value)

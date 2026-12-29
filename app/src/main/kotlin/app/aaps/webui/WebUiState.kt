@@ -67,6 +67,7 @@ class WebUiState(
     private val activePlugin: ActivePlugin,
     private val commandQueue: CommandQueue,
     private val bolusProgressData: BolusProgressData,
+    private val splitDose: SplitDose,
     private val notificationManager: NotificationManager,
     private val alertSettings: WebUiAlerts,
     private val insulinManager: InsulinManager,
@@ -150,6 +151,17 @@ class WebUiState(
                 put("g", if (done && !progress.stopPressed) progress.insulin else progress.delivered.cU.coerceAtMost(progress.insulin))
                 put("stop", progress.stopPressed)
                 put("ferdig", done)
+            }
+            putJsonObject("del") { put("on", homePrefs.splitDoses); put("e", homePrefs.splitPart); put("m", homePrefs.splitPause) }
+            putOrNull("plan", splitDose.plan.value) { plan ->
+                putJsonArray("d") { plan.parts.forEach { add(it) } }
+                put("a", plan.total)
+                put("i", plan.index)
+                put("g", plan.given)
+                put("s", plan.state.name)
+                put("n", plan.nextAt)
+                put("w", plan.why)
+                put("m", plan.pauseMinutes)
             }
             putJsonArray("msgs") {
                 notificationManager.notifications.value.sortedBy { it.level.priority }.forEach { message ->

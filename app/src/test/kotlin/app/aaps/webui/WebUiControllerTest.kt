@@ -32,6 +32,7 @@ import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import kotlinx.serialization.json.jsonArray
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
@@ -49,6 +50,8 @@ class WebUiControllerTest : TestBase() {
     private val host: WebUiController.Host = mock()
     private val queue: CommandQueue = mock()
     private val insulin = ICfg("Test", 75, 5.0, 1.0)
+    private val plan = MutableStateFlow<SplitDose.Plan?>(null)
+    private val split: SplitDose = mock()
     private lateinit var sut: WebUiController
 
     @BeforeEach
@@ -58,12 +61,13 @@ class WebUiControllerTest : TestBase() {
         whenever(prefs.askedDoses).thenReturn(emptyList())
         whenever(profiles.getRunningOrRequestedICfg()).thenReturn(insulin)
         whenever(executor.confirm(any(), any(), any(), any(), any(), anyOrNull(), any())).thenReturn(MasterActionExecutor.ConfirmResult.Delivered)
+        whenever(split.plan).thenReturn(plan)
         sut = controller(emptySet())
     }
 
     private fun controller(pods: Set<PodControl>) = WebUiController(
         state = mock(), executor = executor, bolusWizard = { mock() }, persistenceLayer = persistence, iobCobCalculator = mock(), profileFunction = profiles, profileRepository = mock(), profileUtil = mock(),
-        loop = mock(), commandQueue = queue, bolusProgressData = progress, activePlugin = mock(), notificationManager = mock(), alerts = mock(), alertSettings = mock(),
+        loop = mock(), commandQueue = queue, bolusProgressData = progress, splitDose = split, activePlugin = mock(), notificationManager = mock(), alerts = mock(), alertSettings = mock(),
         sources = mock(), foodTable = mock(), insulinManager = mock(), importExportPrefs = mock(), iconSwitcher = mock(), homePrefs = prefs, tddCalculator = mock(), uel = mock(),
         panel = mock(), podGuard = mock(), preferences = mock(), rxBus = mock(), dateUtil = dateUtil, aapsLogger = aapsLogger, appScope = CoroutineScope(Dispatchers.Default), podControls = pods
     )
@@ -97,6 +101,40 @@ class WebUiControllerTest : TestBase() {
         assertThat(call("commit", """{"id":7}""").isOk()).isFalse()
         confirmed(times = 1)
         Unit
+    }
+
+    @Test
+    fun `a dose in parts is handed over as parts and not given at once`() = runBlocking {
+        whenever(prefs.splitPart).thenReturn(5.0)
+        whenever(prefs.splitPause).thenReturn(5.0)
+        whenever(split.isAllowed()).thenReturn(true)
+        prepared(12.0)
+        val asked = dose(units = 12.0).dropLast(1) + ""","del":true}"""
+
+        assertThat(call("prepare", asked).getValue("d").jsonArray.map { it.jsonPrimitive.double }).containsExactly(4.0, 4.0, 4.0)
+        assertThat(call("commit", """{"id":7}""").isOk()).isTrue()
+        verify(split).start(any(), eq(listOf(4.0, 4.0, 4.0)), eq(5))
+        verify(executor).discard(7L)
+        confirmed(times = 0)
+        Unit
+    }
+
+    @Test
+    fun `no other dose is prepared while parts are still to come`() = runBlocking {
+        plan.value = SplitDose.Plan(listOf(4.0, 4.0), 5, 1L, 1, 4.0, SplitDose.State.WAITING, 2L)
+        prepared(1.0)
+
+        assertThat(call("prepare", dose(units = 1.0)).isOk()).isFalse()
+        verify(executor, never()).prepareBatch(any(), anyOrNull())
+        Unit
+    }
+
+    @Test
+    fun `the choice for doses in parts is stored, and is not a deletion in the log`() = runBlocking {
+        assertThat(call("delvalg", """{"on":true,"e":4,"m":10}""").isOk()).isTrue()
+        verify(prefs).splitDoses = true
+        verify(prefs).splitPart = 4.0
+        verify(prefs).splitPause = 10.0
     }
 
     @Test

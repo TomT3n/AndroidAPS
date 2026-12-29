@@ -16,6 +16,9 @@ enum class WebUiStringKey(override val key: String, override val defaultValue: S
     /** The ids of the alerts that the quick choice "vibrate" changed, with a comma between them. */
     Vibrating("home_vibrating_alerts", exportable = false),
 
+    /** The start and the size of the dose in parts that runs now, to tell the user when the app was stopped during it. */
+    SplitPlan("home_split_plan", exportable = false),
+
     /** The last doses the user asked the pod for: see [WebUiRules.writeAsked]. */
     AskedDoses("home_asked_doses", exportable = false)
 }
@@ -41,6 +44,9 @@ enum class WebUiBooleanKey(override val key: String, override val defaultValue: 
     /** The app stops a working pod just before it would start its alarm. */
     StopPodBeforeAlarm("home_stop_pod_before_alarm", false),
 
+    /** The last choice for a large dose: in parts, or at once. */
+    SplitDoses("home_split_doses", false),
+
     /** The limits of the Omnipod 5 controller were taken over once. After that the user's own values count. */
     ControllerLimitsTaken("home_controller_limits_taken", false, exportable = false)
 }
@@ -49,6 +55,10 @@ enum class WebUiDoubleKey(override val key: String, override val defaultValue: D
 
     /** The smallest step of the user's syringe or pen, in units. */
     PenStep("home_pen_step", 0.5),
+
+    /** The largest part of a dose in parts, in units, and the minutes between two of them. */
+    SplitPart("home_split_part", 5.0),
+    SplitPause("home_split_pause", 5.0),
 
     /** Under this glucose, in mmol/L, no dose is worked out. */
     LowestForDose("home_lowest_for_dose", 2.8)

@@ -147,9 +147,11 @@ class WebUiStateTest : TestBase() {
         whenever(pod.info()).thenReturn(PodInfo(true, now - 38 * hour, null, now - minute, null, false, PodStep.COMPLETE, null, true, true, false))
         val dateUtil: DateUtil = mock()
         whenever(dateUtil.now()).thenReturn(now)
+        val split: SplitDose = mock()
+        whenever(split.plan).thenReturn(MutableStateFlow(null))
         val sut = WebUiState(
             persistenceLayer = persistence, iobCobCalculator = iob, glucoseStatusProvider = mock(), trendCalculator = mock(), profileFunction = profiles, profileRepository = repository, loop = loop,
-            activePlugin = active, commandQueue = mock(), bolusProgressData = progress, notificationManager = messages, alertSettings = alertRows, insulinManager = insulins, importExportPrefs = mock(),
+            activePlugin = active, commandQueue = mock(), bolusProgressData = progress, splitDose = split, notificationManager = messages, alertSettings = alertRows, insulinManager = insulins, importExportPrefs = mock(),
             pluginPermissions = permissions, objectives = objectives, iconSwitcher = icons, homePrefs = home, sources = sources, hardLimits = limits, preferences = preferences, config = config,
             dateUtil = dateUtil, rh = mock(), podControls = setOf(pod)
         )
@@ -174,7 +176,7 @@ class WebUiStateTest : TestBase() {
         assertThat(ratios.map { it.jsonArray[0].jsonPrimitive.int }).containsExactly(0, 360).inOrder()
         assertThat(state.getValue("pod").jsonObject.getValue("res")).isEqualTo(JsonNull)
         assertThat(state.getValue("pct").jsonPrimitive.int).isEqualTo(100)
-        listOf("bolus", "tt", "tb").forEach { assertThat(state.getValue(it)).isEqualTo(JsonNull) }
+        listOf("bolus", "tt", "tb", "plan").forEach { assertThat(state.getValue(it)).isEqualTo(JsonNull) }
 
         // What runs now has to reach the page. In v6 it did not: a null was written over each of these
         dose.value = BolusProgressState(

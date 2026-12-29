@@ -160,6 +160,10 @@ home_panel_simple|WebUiBooleanKey|true
 home_pen_step|WebUiDoubleKey|true
 home_pod_site|WebUiStringKey|false
 home_reverse_correction|WebUiBooleanKey|true
+home_split_doses|WebUiBooleanKey|true
+home_split_part|WebUiDoubleKey|true
+home_split_pause|WebUiDoubleKey|true
+home_split_plan|WebUiStringKey|false
 home_stop_pod_before_alarm|WebUiBooleanKey|true
 home_stop_pod_tone|WebUiBooleanKey|true
 home_vibrating_alerts|WebUiStringKey|false

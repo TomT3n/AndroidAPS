@@ -112,6 +112,11 @@ class WebUiAlerts(
         return true
     }
 
+    /** One choice for kinds that belong together. A kind that only shows a card is shown or off. */
+    fun saveAll(ids: List<String>, choice: AlertChoice) = kinds().filter { it.id in ids }.forEach { kind ->
+        save(kind.id, if (kind.makesSound || choice == AlertChoice.OFF) choice else AlertChoice.RING, null)
+    }
+
     private fun useOwnThreshold(minutes: Int) = preferences.put(IntKey.AlertsStaleDataThreshold, minutes.coerceIn(IntKey.AlertsStaleDataThreshold.min, MAX_STALE_MINUTES))
 
     private fun saveRule(template: BgAlarmRule, value: Double?, on: Boolean) {

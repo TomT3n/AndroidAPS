@@ -123,6 +123,7 @@ class WebUiController(
     private val loop: Loop,
     private val commandQueue: CommandQueue,
     private val bolusProgressData: BolusProgressData,
+    private val splitDose: SplitDose,
     private val activePlugin: ActivePlugin,
     private val notificationManager: NotificationManager,
     private val alerts: Alerts,
@@ -164,7 +165,7 @@ class WebUiController(
     private val refresh = MutableStateFlow(0)
 
     /** A dose that waits for the user. The dose that is given is this one, never a number from the page. */
-    private class Prepared(val id: Long, val insulin: Double, val byPod: Boolean)
+    private class Prepared(val id: Long, val insulin: Double, val byPod: Boolean, val action: BatchAction.Bolus, val parts: List<Double>)
 
     @Volatile private var prepared: Prepared? = null
 
@@ -178,7 +179,7 @@ class WebUiController(
         rxBus.toFlow(EventPumpStatusChanged::class).map { },
         rxBus.toFlow(EventQueueChanged::class).map { },
         rxBus.toFlow(EventLoopUpdateGui::class).map { },
-        bolusProgressData.state.map { }, notificationManager.notifications.map { }, alerts.choices.map { }, alerts.pauses.map { },
+        bolusProgressData.state.map { }, splitDose.plan.map { }, notificationManager.notifications.map { }, alerts.choices.map { }, alerts.pauses.map { },
         profileRepository.revision.map { }, job.map { }, refresh.map { }
     ).onStart { takeControllerLimits() }.sample(PACE_MS.milliseconds).conflate().map { state.build(job.value).toString() }
 
@@ -205,6 +206,7 @@ class WebUiController(
         "commit"   -> commit(a.getValue("id").jsonPrimitive.long, host)
         "discard"  -> { executor.discard(a.getValue("id").jsonPrimitive.long); prepared = null; ok() }
         "stopp"    -> stopDose()
+        "fortsett" -> { splitDose.resume(); ok() }
         "oppdater" -> readPump()
         "modus"    -> mode(a)
         "behov"    -> apply(BatchAction.ProfileSwitch(percentage = a.int("p"), timeShiftHours = 0, durationMinutes = a.int("t")), Sources.ProfileSwitchDialog)
@@ -239,8 +241,16 @@ class WebUiController(
         }
 
         "pip"      -> PodBeep.entries.firstOrNull { it.name == a.text("k") }?.let { pod?.setBeep(it, a.getValue("v").jsonPrimitive.boolean); ok() } ?: no("Ukjent lyd.")
+        "delvalg"  -> {
+            homePrefs.splitDoses = a.getValue("on").jsonPrimitive.boolean
+            homePrefs.splitPart = a.getValue("e").jsonPrimitive.double.coerceIn(SPLIT_PART)
+            homePrefs.splitPause = a.getValue("m").jsonPrimitive.double.coerceIn(SPLIT_PAUSE.first.toDouble(), SPLIT_PAUSE.last.toDouble())
+            ok()
+        }
+
         "revers"   -> { homePrefs.reverseCorrection = a.getValue("v").jsonPrimitive.boolean; ok() }
         "varsel"   -> saveAlert(a)
+        "varslene" -> { alertSettings.saveAll(a.getValue("ids").jsonArray.map { it.jsonPrimitive.content }, AlertChoice.valueOf(a.text("c"))); ok() }
         "melding"  -> message(a.text("i"), a.int("j"), host)
         "tema"     -> { useOwnSettings(); preferences.put(StringKey.GeneralDarkMode, a.text("v")); host.setTheme(); ok() }
         "ikon"     -> AppIcon.entries.firstOrNull { it.name == a.text("v") }?.let { iconSwitcher.choose(it); ok() } ?: no("Ukjent ikon.")
@@ -257,6 +267,7 @@ class WebUiController(
     private suspend fun calculate(a: JsonObject): JsonObject {
         val profile = profileFunction.getProfile() ?: return no("Ingen aktiv dosering. Velg en profil først.")
         val now = dateUtil.now()
+        partsToCome()?.let { return no(it) }
         if (usesOldReading(a, now)) return no(OLD_READING)
         val bg = a["bg"]?.jsonPrimitive?.doubleOrNull
         val bySyringe = a.text("way") != POD
@@ -295,6 +306,7 @@ class WebUiController(
         val byPod = a.text("way") == POD
         val insulin = WebUiRules.round2(a.getValue("e").jsonPrimitive.double)
         val now = dateUtil.now()
+        partsToCome()?.let { return no(it) }
         if (usesOldReading(a, now)) return no(OLD_READING)
         // The pod is stopped with a little left in it, so a dose must not take that
         val left = pod?.info()?.reservoir?.takeIf { byPod && homePrefs.stopBeforeAlarm }?.let { WebUiRules.round2(it - WebUiRules.POD_LAST_UNITS) }
@@ -319,8 +331,21 @@ class WebUiController(
                     executor.discard(result.bolusId)
                     return no("Dosen kunne ikke kontrolleres. Prøv igjen.")
                 }
-                prepared = Prepared(result.bolusId, units, byPod)
-                buildJsonObject { put("ok", true); put("id", result.bolusId); put("e", WebUiRules.round2(units)) }
+                val parts = if (byPod && a["del"]?.jsonPrimitive?.booleanOrNull == true) WebUiRules.split(units, homePrefs.splitPart) else listOf(units)
+                if (parts.size > 1) {
+                    val problem = when {
+                        !splitDose.isAllowed()                                -> "En dose kan ikke deles når appen styrer insulinet selv."
+                        parts.size > MOST_PARTS                               -> "Dosen blir i ${parts.size} deler. Velg større deler, høyst $MOST_PARTS."
+                        pod?.info()?.reservoir?.let { units > it } == true    -> "Det er ikke nok insulin i podden til hele dosen."
+                        else                                                  -> null
+                    }
+                    if (problem != null) {
+                        executor.discard(result.bolusId)
+                        return no(problem)
+                    }
+                }
+                prepared = Prepared(result.bolusId, units, byPod, action, parts)
+                buildJsonObject { put("ok", true); put("id", result.bolusId); put("e", WebUiRules.round2(units)); putJsonArray("d") { if (parts.size > 1) parts.forEach { add(it) } } }
             }
 
             is MasterActionExecutor.PrepareResult.Error   -> no(result.message)
@@ -335,7 +360,12 @@ class WebUiController(
         return WebUiRules.age(newest.timestamp, now) == WebUiRules.Age.OLD
     }
 
+    /** The insulin still to come is not in the active insulin, so no other dose is worked out or given before that is over. */
+    private fun partsToCome(): String? =
+        splitDose.plan.value?.let { "En delt dose er i gang. ${WebUiText.number(it.total - it.given, 2)} E gjenstår. Vent til den er ferdig, eller stopp den." }
+
     private fun stopDose(): JsonObject {
+        splitDose.stop()
         commandQueue.cancelAllBoluses(null)
         val asked = homePrefs.askedDoses
         asked.lastOrNull()?.takeIf { dateUtil.now() - it.at < STOP_BELONGS_MS }?.let { homePrefs.askedDoses = asked.dropLast(1) + it.copy(stopped = true) }
@@ -347,6 +377,11 @@ class WebUiController(
         if (dose.byPod && dose.insulin > 0.0 && homePrefs.doseLock.applies(dose.insulin) && !host.confirmIdentity())
             return buildJsonObject { put("ok", false); put("retry", true); put("msg", "Dosen ble ikke bekreftet.") }
         prepared = null
+        if (dose.parts.size > 1) {
+            // The whole dose was prepared only to check it against the limits. Each part is prepared when it is given
+            executor.discard(id)
+            return onAppScope { splitDose.start(dose.action, dose.parts, homePrefs.splitPause.roundToInt().coerceIn(SPLIT_PAUSE))?.let { no(it) } ?: ok() }
+        }
         if (dose.byPod && dose.insulin > 0.0) homePrefs.askedDoses += WebUiRules.Asked(dateUtil.now(), dose.insulin)
         // Its own scope: a page that closes must not cut the dose in two
         return onAppScope {
@@ -403,7 +438,7 @@ class WebUiController(
 
     private suspend fun mode(a: JsonObject): JsonObject {
         val mode = RM.Mode.entries.firstOrNull { it.name == a.text("m") } ?: return no("Ukjent valg.")
-        if (mode == RM.Mode.DISCONNECTED_PUMP && bolusProgressData.state.value != null) return no("Vent til dosen er gitt.")
+        if (mode == RM.Mode.DISCONNECTED_PUMP && (bolusProgressData.state.value != null || splitDose.plan.value != null)) return no("Vent til dosen er gitt.")
         return apply(BatchAction.RunningMode(mode, a.int("t")), Sources.LoopDialog)
     }
 
@@ -625,7 +660,7 @@ class WebUiController(
      */
     private suspend fun forgetTestData(): JsonObject {
         if (pod?.info()?.let { it.active || it.step == PodStep.PRIMING || it.step == PodStep.PRIMED } == true) return no("Stopp podden først.")
-        if (bolusProgressData.state.value != null || commandQueue.performing() != null) return no("Vent til podden er ferdig.")
+        if (bolusProgressData.state.value != null || splitDose.plan.value != null || commandQueue.performing() != null) return no("Vent til podden er ferdig.")
         return onAppScope {
             val source = Sources.Treatments
             persistenceLayer.getBolusesFromTime(0, ascending = true).filter { it.isValid }.forEach { persistenceLayer.invalidateBolus(it.id, Action.BOLUS_REMOVED, source, listValues = emptyList()) }
@@ -845,6 +880,10 @@ class WebUiController(
 
         /** The wheel of "pull to refresh" ends then. The status is still read. */
         const val READ_LIMIT_MS = 25_000L
+
+        val SPLIT_PART = 2.0..10.0
+        val SPLIT_PAUSE = 3..30
+        const val MOST_PARTS = 6
 
         /** What the pod can do. */
         val TEMP_BASAL_MINUTES = 30..720

@@ -69,6 +69,14 @@ object WebUiRules {
         else                                           -> null
     }
 
+    /** [total] in the fewest equal parts of at most [largest], in whole pulses of the pod. Together they are exactly [total]. */
+    fun split(total: Double, largest: Double): List<Double> {
+        val pulses = (total / POD_STEP).roundToInt()
+        val most = (largest / POD_STEP).roundToInt().coerceAtLeast(1)
+        val count = ((pulses + most - 1) / most).coerceAtLeast(1)
+        return List(count) { round2((pulses / count + if (it < pulses % count) 1 else 0) * POD_STEP) }
+    }
+
     /** The pod gives no more insulin after this time. */
     const val POD_END_MS = 80 * 3_600_000L
 

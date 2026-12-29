@@ -117,4 +117,17 @@ class WebUiRulesTest {
         assertThat(WebUiRules.stepsUntilGone(listOf(0.0, 0.0), 0.005)).isEqualTo(0)
         assertThat(WebUiRules.stepsUntilGone(listOf(1.0, 0.5), 0.005)).isNull()
     }
+
+    @Test
+    fun `a large dose is split in the fewest equal parts, and nothing is lost`() {
+        assertThat(WebUiRules.split(12.0, 5.0)).containsExactly(4.0, 4.0, 4.0)
+        assertThat(WebUiRules.split(5.0, 5.0)).containsExactly(5.0)
+        for (pulses in 1..600) for (largest in listOf(2.0, 3.0, 5.0, 7.0, 10.0)) {
+            val total = pulses * 0.05
+            val parts = WebUiRules.split(total, largest)
+            assertThat(parts.sum()).isWithin(1e-6).of(total)
+            assertThat(parts.max()).isAtMost(largest + 1e-9)
+            assertThat(parts.max() - parts.min()).isLessThan(0.051)
+        }
+    }
 }

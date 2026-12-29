@@ -1,6 +1,7 @@
 package app.aaps.persistentNotification
 
 import app.aaps.webui.PodGuard
+import app.aaps.webui.SplitDose
 import app.aaps.webui.WebUiPrefs
 import app.aaps.webui.WebUiRules
 import app.aaps.webui.WebUiText
@@ -113,6 +114,7 @@ class PersistentNotificationPlugin(
     private val preferences: Preferences,
     homePrefs: WebUiPrefs,
     private val podGuard: PodGuard,
+    private val splitDose: SplitDose,
     notificationManager: NotificationManager
 ) : PluginBase(
     PluginDescription()
@@ -151,6 +153,7 @@ class PersistentNotificationPlugin(
             .collectResilient(newScope, aapsLogger, LTag.CORE, start = CoroutineStart.UNDISPATCHED) { triggerNotificationUpdate() }
         clock.start()
         podGuard.start()
+        newScope.launch { splitDose.tellInterrupted() }
         frequentUpdates(newScope)
             .collectResilient(newScope, aapsLogger, LTag.CORE) { triggerNotificationUpdate() }
         /// Android Auto - debounced to prevent rapid pop-ups
