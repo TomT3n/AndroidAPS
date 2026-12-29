@@ -7,6 +7,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.isSpecified
@@ -123,6 +124,27 @@ fun Typography.withoutFontPadding(): Typography {
         labelSmall = labelSmall.noPad(),
     )
 }
+
+/** Every style in [font]. Null keeps the font of the system. */
+fun Typography.withFont(font: FontFamily?): Typography =
+    if (font == null) this
+    else copy(
+        displayLarge = displayLarge.copy(fontFamily = font),
+        displayMedium = displayMedium.copy(fontFamily = font),
+        displaySmall = displaySmall.copy(fontFamily = font),
+        headlineLarge = headlineLarge.copy(fontFamily = font),
+        headlineMedium = headlineMedium.copy(fontFamily = font),
+        headlineSmall = headlineSmall.copy(fontFamily = font),
+        titleLarge = titleLarge.copy(fontFamily = font),
+        titleMedium = titleMedium.copy(fontFamily = font),
+        titleSmall = titleSmall.copy(fontFamily = font),
+        bodyLarge = bodyLarge.copy(fontFamily = font),
+        bodyMedium = bodyMedium.copy(fontFamily = font),
+        bodySmall = bodySmall.copy(fontFamily = font),
+        labelLarge = labelLarge.copy(fontFamily = font),
+        labelMedium = labelMedium.copy(fontFamily = font),
+        labelSmall = labelSmall.copy(fontFamily = font)
+    )
 
 fun Typography.scaled(scale: Float): Typography {
     if (scale == 1f) return this

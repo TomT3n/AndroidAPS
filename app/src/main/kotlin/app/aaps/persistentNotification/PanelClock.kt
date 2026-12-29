@@ -1,11 +1,14 @@
 package app.aaps.persistentNotification
 
 import android.app.AlarmManager
+import android.app.KeyguardManager
 import android.app.PendingIntent
+import android.bluetooth.BluetoothAdapter
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.PowerManager
 import androidx.core.content.ContextCompat
 import app.aaps.webui.WebUiRules
 
@@ -29,10 +32,17 @@ class PanelClock(private val context: Context, private val onTime: () -> Unit) {
         val times = IntentFilter().apply {
             addAction(Intent.ACTION_TIME_TICK)
             addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_USER_PRESENT)
+            addAction(BluetoothAdapter.ACTION_STATE_CHANGED)
             addAction(ACTION_AGE)
         }
         ContextCompat.registerReceiver(context, receiver, times, ContextCompat.RECEIVER_NOT_EXPORTED)
     }
+
+    /** The screen is off, or the lock screen is in front. */
+    fun isLocked(): Boolean =
+        context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true || context.getSystemService(PowerManager::class.java)?.isInteractive == false
 
     @Synchronized
     fun stop() {

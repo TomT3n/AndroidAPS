@@ -3,12 +3,9 @@ package app.aaps.core.ui.compose.pump
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -16,7 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -37,6 +34,8 @@ data class WizardButton(
     val enabled: Boolean = true,
     val loading: Boolean = false
 )
+
+private val BUTTON_HEIGHT = 58.dp
 
 @Composable
 fun WizardStepLayout(
@@ -69,28 +68,14 @@ fun WizardStepLayout(
             // usable, so the user knows the step is ready. A plain Row does not merge, so a pane
             // title is safe here.
             val readyButton = primaryButton?.takeIf { it.enabled && !it.loading }?.text
-            // Both buttons get the height of the taller one, and a label on two lines stays centred.
-            // A long label wraps in some languages ("Aplikátor odstraněn" in Czech), and without this
-            // the two buttons had different heights and the wrapped text was aligned to the left.
-            Row(
+            // The main answer first, over the whole width, and the other one below it.
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .then(if (readyButton != null) Modifier.announceWhenShown(readyButton) else Modifier)
-                    .padding(vertical = AapsSpacing.extraLarge)
-                    .height(IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.spacedBy(AapsSpacing.large)
+                    .padding(vertical = AapsSpacing.extraLarge),
+                verticalArrangement = Arrangement.spacedBy(AapsSpacing.medium)
             ) {
-                secondaryButton?.let { btn ->
-                    OutlinedButton(
-                        onClick = btn.onClick,
-                        enabled = btn.enabled && !btn.loading,
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                    ) {
-                        Text(btn.text, textAlign = TextAlign.Center)
-                    }
-                }
                 primaryButton?.let { btn ->
                     // While busy only a spinner is drawn, so a screen reader heard "Button, disabled"
                     // with no name. It keeps its name and says it is busy.
@@ -99,8 +84,8 @@ fun WizardStepLayout(
                         onClick = btn.onClick,
                         enabled = btn.enabled && !btn.loading,
                         modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
+                            .fillMaxWidth()
+                            .heightIn(min = BUTTON_HEIGHT)
                             .then(
                                 if (btn.loading) Modifier.semantics {
                                     contentDescription = btn.text
@@ -118,6 +103,17 @@ fun WizardStepLayout(
                         } else {
                             Text(btn.text, textAlign = TextAlign.Center)
                         }
+                    }
+                }
+                secondaryButton?.let { btn ->
+                    FilledTonalButton(
+                        onClick = btn.onClick,
+                        enabled = btn.enabled && !btn.loading,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = BUTTON_HEIGHT)
+                    ) {
+                        Text(btn.text, textAlign = TextAlign.Center)
                     }
                 }
             }

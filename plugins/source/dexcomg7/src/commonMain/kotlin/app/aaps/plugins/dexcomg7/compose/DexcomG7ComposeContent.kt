@@ -69,7 +69,10 @@ internal class DexcomG7ComposeContent(
             return
         }
         val start: DexcomG7StartViewModel = metroViewModel()
+        // Opened from another screen for a new sensor: the wizard is all there is to see, and that screen comes back after it
+        var onlyWizard by remember { mutableStateOf(start.openIfRequested()) }
         val wizard by start.state.collectAsState()
+        LaunchedEffect(wizard == null) { if (onlyWizard && wizard == null) onNavigateBack() }
         // Whichever way the wizard closes from here on, the tab of the sensor that was started is under it.
         LaunchedEffect(wizard?.step) {
             wizard?.takeIf { it.step == DexcomG7StartViewModel.Step.CONNECT }
@@ -80,11 +83,15 @@ internal class DexcomG7ComposeContent(
                 viewModel = start,
                 applicatorScanner = remember { g7ApplicatorScanner() },
                 requestPermission = rememberG7PermissionRequest(onAnswer = start::recheck),
-                onShowPresoak = { tabs.select(TAB_PRESOAK) },
+                onShowPresoak = {
+                    onlyWizard = false
+                    tabs.select(TAB_PRESOAK)
+                },
                 setToolbarConfig = setToolbarConfig,
             )
             return
         }
+        if (onlyWizard) return
         val viewModel: DexcomG7StatusViewModel = metroViewModel()
         val hasPresoak by viewModel.hasPresoak.collectAsState()
         val actions = remember(viewModel, start, tabs) {

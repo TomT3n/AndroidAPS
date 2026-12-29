@@ -25,6 +25,7 @@ import app.aaps.core.interfaces.profile.SingleProfile
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.TextResolver
+import app.aaps.core.interfaces.source.CgmDriver
 import app.aaps.core.interfaces.ui.AppIconSwitcher
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.HardLimits
@@ -35,6 +36,7 @@ import app.aaps.core.keys.IntKey
 import app.aaps.core.keys.StringKey
 import app.aaps.core.keys.UnitDoubleKey
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.plugins.dexcomg7.DexcomG7Home
 import app.aaps.plugins.source.DexcomSharePlugin
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -104,6 +106,7 @@ class WebUiState(
         val basalIob = iobCobCalculator.calculateIobFromTempBasalsIncludingConvertedExtended()
         return buildJsonObject {
             put("t0", t0)
+            put("bt", sources.bluetoothOn())
             put("sein", WebUiRules.LATE_MS)
             put("gammel", WebUiRules.OLD_MS)
             put("ver", config.VERSION_NAME)
@@ -313,6 +316,19 @@ class WebUiState(
         put("user", share?.user.orEmpty())
         put("reg", share?.region?.name.orEmpty())
         put("lytter", sources.mayReadNotifications())
+        val direct = sources.plugin(WebUiSource.DIRECT)?.takeIf { sources.current() == WebUiSource.DIRECT }
+        val facts = (direct as? DexcomG7Home)?.sensorFacts() ?: return@putJsonObject
+        put("id", facts.deviceName.orEmpty())
+        put("kode", facts.pairingCode.orEmpty())
+        put("kont", facts.lastConnectAtMs)
+        (direct as? CgmDriver)?.sensorState?.value?.secondSensor?.let { second ->
+            putJsonObject("pre") {
+                put("p", second.phase.name)
+                put("r", second.readyAtMs)
+                put("o", second.switchOffer?.takeIf { second.switchedByUser }?.name)
+                put("v", second.lastValueMgdl?.let { WebUiRules.round1(it * Constants.MGDL_TO_MMOLL) })
+            }
+        }
     }
 
     private suspend fun JsonObjectBuilder.putSuggestion(mode: RM.Mode, now: Long) {

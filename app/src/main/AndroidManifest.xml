@@ -72,6 +72,7 @@
 
         <activity
             android:name="app.aaps.ComposeMainActivity"
+            android:screenOrientation="portrait"
             android:exported="true"
             android:launchMode="singleTask"
             android:theme="@style/AppTheme.NoActionBar">

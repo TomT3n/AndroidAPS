@@ -8,9 +8,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
@@ -74,7 +77,6 @@ import app.aaps.core.ui.compose.preference.LocalCheckPassword
 import app.aaps.core.ui.compose.preference.LocalClearExportPasswordStore
 import app.aaps.core.ui.compose.preference.LocalHashPassword
 import app.aaps.core.ui.compose.preference.LocalVisibilityContext
-import app.aaps.core.ui.compose.pump.PumpCommunicationStatus
 import app.aaps.core.ui.compose.rememberSafeUriHandler
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.ui.compose.clientcontrol.ClientControlPendingDialog
@@ -121,7 +123,6 @@ fun AapsAppRoot(
     clientControlActionDispatcher: ClientControlActionDispatcher,
     bolusProgressData: BolusProgressData,
     commandQueue: CommandQueue,
-    pumpCommunicationStatus: PumpCommunicationStatus,
     appIcon: @Composable (Modifier) -> Unit,
     splashLogo: @Composable (Modifier) -> Unit,
     onNavControllerReady: (NavHostController) -> Unit,
@@ -137,6 +138,8 @@ fun AapsAppRoot(
     suppressSetupWizard: Boolean = false,
     /** The home page shows a running bolus with its Stop button, so no dialog is laid over it. */
     homeShowsBolus: Boolean = false,
+    /** Called with the Stop button of a bolus, before the bolus itself is stopped. */
+    onStopBolus: () -> Unit = {},
     content: @Composable (NavHostController) -> Unit
 ) {
     val navController = rememberNavController().also(onNavControllerReady)
@@ -144,8 +147,6 @@ fun AapsAppRoot(
     val masterControlAllowed by nsClient.masterControlAllowed.collectAsStateWithLifecycle()
     val clientRole by nsClient.clientRole.collectAsStateWithLifecycle()
     val bolusState by bolusProgressData.state.collectAsStateWithLifecycle()
-    val pumpStatusBanner by pumpCommunicationStatus.statusBannerFlow.collectAsStateWithLifecycle()
-    val pumpQueueStatus by pumpCommunicationStatus.queueStatusFlow.collectAsStateWithLifecycle()
 
     // Global self-heal — event-driven, NOT a poll (a timer would keep the CPU awake). Probe once when
     // we go offline, and again on each navigation while offline, so any screen/dialog the user opens
@@ -206,45 +207,31 @@ fun AapsAppRoot(
                 }
 
                 Box(modifier = Modifier.fillMaxSize()) {
-                    AnimatedVisibility(
-                        visible = !initProgress.done,
-                        exit = fadeOut()
-                    ) {
-                        LaunchedEffect(Unit) {
-                            config.initSnackbarFlow.collect { message ->
-                                rootSnackbarHostState.showSnackbar(message)
-                            }
-                        }
-                        SplashScreen(initProgress, splashLogo, onClose)
-                    }
-
-                    AnimatedVisibility(
-                        visible = initProgress.done,
-                        enter = fadeIn()
-                    ) {
-                        content(navController)
-                    }
-
-                    // The home page shows the dose and its Stop button itself
+                    // The home page shows the dose and its Stop button itself. Under every other screen lies a strip with them
                     val route = navController.currentBackStackEntryAsState().value?.destination?.route
-                    BolusProgressOverlay(
-                        bolusState = bolusState.takeUnless { homeShowsBolus && route == AppRoute.Main.route },
-                        pumpStatus = pumpStatusBanner?.text ?: "",
-                        queueStatus = pumpQueueStatus,
-                        onStop = {
-                            // A client does not own the pump: ask the master to abort and show the press
-                            // locally. Only a master talks to its own queue.
-                            if (config.AAPSCLIENT) {
-                                clientControlActionDispatcher.stopBolus()
-                                bolusProgressData.stopPressed()
-                            } else {
-                                commandQueue.cancelAllBoluses(null)
-                            }
-                        },
-                        // Only reachable from the stalled-state Dismiss button on a client: hides the
-                        // local mirror. Delivery belongs to the master, so this touches no pump.
-                        onDismiss = { bolusProgressData.clear() }
-                    )
+                    val dose = bolusState?.takeUnless { it.isSMB || homeShowsBolus && (route == null || route == AppRoute.Main.route) }
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        Box(modifier = Modifier.weight(1f).then(if (dose != null) Modifier.consumeWindowInsets(WindowInsets.navigationBars) else Modifier)) {
+                            SplashThenApp(config, initProgress, rootSnackbarHostState, splashLogo, onClose) { content(navController) }
+                        }
+                        BolusProgressOverlay(
+                            bolusState = dose,
+                            onStop = {
+                                // A client does not own the pump: ask the master to abort and show the press
+                                // locally. Only a master talks to its own queue.
+                                if (config.AAPSCLIENT) {
+                                    clientControlActionDispatcher.stopBolus()
+                                    bolusProgressData.stopPressed()
+                                } else {
+                                    onStopBolus()
+                                    commandQueue.cancelAllBoluses(null)
+                                }
+                            },
+                            // Only reachable from the stalled-state Dismiss button on a client: hides the
+                            // local mirror. Delivery belongs to the master, so this touches no pump.
+                            onDismiss = { bolusProgressData.clear() }
+                        )
+                    }
 
                     // Root-level snackbar host — subscribes to EventShowSnackbar
                     // and is the single visible SnackbarHost across every screen.
@@ -362,4 +349,23 @@ private fun SplashScreen(
             }
         }
     }
+}
+
+/** The splash until the app is ready, and then the app. On its own, because in a column `AnimatedVisibility` is another function. */
+@Composable
+private fun SplashThenApp(
+    config: Config,
+    progress: InitProgress,
+    snackbar: SnackbarHostState,
+    splashLogo: @Composable (Modifier) -> Unit,
+    onClose: () -> Unit,
+    app: @Composable () -> Unit
+) {
+    AnimatedVisibility(visible = !progress.done, exit = fadeOut()) {
+        LaunchedEffect(Unit) {
+            config.initSnackbarFlow.collect { message -> snackbar.showSnackbar(message) }
+        }
+        SplashScreen(progress, splashLogo, onClose)
+    }
+    AnimatedVisibility(visible = progress.done, enter = fadeIn()) { app() }
 }

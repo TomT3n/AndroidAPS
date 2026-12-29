@@ -18,7 +18,7 @@ object WebUiRules {
     private const val MAX_ASKED = 60
 
     /** A sensor sends every 5 minutes. After this time one reading is missing: the value is shown with its age, without an arrow. */
-    const val LATE_MS = 7 * MINUTE_MS
+    const val LATE_MS = 6 * MINUTE_MS
 
     /** After this time two readings are missing: the value is not shown as the glucose of now, and no dose is worked out from it. */
     const val OLD_MS = 12 * MINUTE_MS
@@ -30,6 +30,13 @@ object WebUiRules {
         now - reading >= OLD_MS  -> Age.OLD
         now - reading >= LATE_MS -> Age.LATE
         else                     -> Age.FRESH
+    }
+
+    /** Doses whose labels would meet share one: the place in the middle and the sum. [doses] is place to units, in order. */
+    fun together(doses: List<Pair<Float, Double>>, width: Float): List<Pair<Float, Double>> {
+        val groups = mutableListOf<MutableList<Pair<Float, Double>>>()
+        doses.forEach { dose -> groups.lastOrNull()?.takeIf { dose.first - it.first().first < width }?.add(dose) ?: groups.add(mutableListOf(dose)) }
+        return groups.map { group -> (group.first().first + group.last().first) / 2 to round2(group.sumOf { it.second }) }
     }
 
     /** When [age] changes next, or null when it does not change any more. */

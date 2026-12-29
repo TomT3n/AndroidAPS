@@ -90,11 +90,11 @@ class WebUiRulesTest {
     @Test
     fun `a reading is late after one missing reading and old after two`() {
         val minute = 60_000L
-        assertThat(WebUiRules.age(0L, 6 * minute)).isEqualTo(WebUiRules.Age.FRESH)
-        assertThat(WebUiRules.age(0L, 7 * minute)).isEqualTo(WebUiRules.Age.LATE)
+        assertThat(WebUiRules.age(0L, 5 * minute)).isEqualTo(WebUiRules.Age.FRESH)
+        assertThat(WebUiRules.age(0L, 6 * minute)).isEqualTo(WebUiRules.Age.LATE)
         assertThat(WebUiRules.age(0L, 12 * minute)).isEqualTo(WebUiRules.Age.OLD)
-        assertThat(WebUiRules.nextAgeChange(0L, 2 * minute)).isEqualTo(7 * minute)
-        assertThat(WebUiRules.nextAgeChange(0L, 7 * minute)).isEqualTo(12 * minute)
+        assertThat(WebUiRules.nextAgeChange(0L, 2 * minute)).isEqualTo(6 * minute)
+        assertThat(WebUiRules.nextAgeChange(0L, 6 * minute)).isEqualTo(12 * minute)
         assertThat(WebUiRules.nextAgeChange(0L, 12 * minute)).isNull()
     }
 
@@ -129,5 +129,11 @@ class WebUiRulesTest {
             assertThat(parts.max()).isAtMost(largest + 1e-9)
             assertThat(parts.max() - parts.min()).isLessThan(0.051)
         }
+    }
+
+    @Test
+    fun `doses whose labels would meet share one with the sum`() {
+        assertThat(WebUiRules.together(listOf(10f to 0.5, 20f to 0.75, 300f to 4.25, 340f to 4.25, 380f to 0.65), 120f)).containsExactly(15f to 1.25, 340f to 9.15).inOrder()
+        assertThat(WebUiRules.together(emptyList(), 120f)).isEmpty()
     }
 }

@@ -2,6 +2,7 @@ package app.aaps
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.bluetooth.BluetoothAdapter
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -27,12 +28,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.core.app.ActivityCompat
@@ -95,10 +102,10 @@ import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.VisibilityContext
 import app.aaps.core.objects.crypto.CryptoUtil
 import app.aaps.core.ui.compose.FallbackViewModelFactory
+import app.aaps.core.ui.compose.LocalAppFont
 import app.aaps.core.ui.compose.MetroAppCompatActivity
 import app.aaps.core.ui.compose.MetroViewModelFactoryOwner
 import app.aaps.core.ui.compose.navigation.NavigationRequest
-import app.aaps.core.ui.compose.pump.PumpCommunicationStatus
 import app.aaps.core.utils.isRunningRealPumpTest
 import app.aaps.implementation.alerts.AndroidAlertPlatform
 import app.aaps.implementation.plugin.PluginPermissionsImpl
@@ -106,6 +113,7 @@ import app.aaps.implementation.protection.BiometricCheck
 import app.aaps.plugins.automation.AutomationRuntime
 import app.aaps.plugins.configuration.setupwizard.SWDefinition
 import app.aaps.plugins.constraints.objectives.ObjectivesPlugin
+import app.aaps.plugins.dexcomg7.DexcomG7Home
 import app.aaps.plugins.dexcomg7.DexcomG7Plugin
 import app.aaps.plugins.sync.tidepool.TidepoolPlugin
 import app.aaps.settingsstore.AndroidStorage
@@ -143,6 +151,7 @@ import app.aaps.ui.compose.treatmentsSheet.TreatmentViewModel
 import app.aaps.ui.search.BuiltInSearchables
 import app.aaps.ui.search.SearchIndexEntry
 import app.aaps.ui.search.SearchViewModel
+import app.aaps.webui.SplitDose
 import app.aaps.webui.WebUi
 import app.aaps.webui.WebUiController
 import app.aaps.webui.WebUiPage
@@ -197,6 +206,7 @@ class ComposeMainActivity : MetroAppCompatActivity() {
     @Inject lateinit var chipsViewModelFactory: ChipsViewModel.Factory
     @Inject lateinit var overviewDataCache: OverviewDataCache
     @Inject lateinit var webUiController: WebUiController
+    @Inject lateinit var splitDose: SplitDose
 
     private var accessTree: ActivityResultLauncher<Uri?>? = null
     private var requestMultiplePermissions: ActivityResultLauncher<Array<String>>? = null
@@ -247,9 +257,6 @@ class ComposeMainActivity : MetroAppCompatActivity() {
     private val configurationViewModel: ConfigurationViewModel by viewModels()
     private val siteRotationManagementViewModel: SiteRotationManagementViewModel by viewModels()
 
-    private val pumpCommunicationStatus by lazy {
-        PumpCommunicationStatus(rxBus, commandQueue, rh, lifecycleScope)
-    }
     private var navController: NavHostController? = null
     private val _autoShowNotifications = mutableStateOf(false)
     private val disposable = CompositeDisposable()
@@ -328,6 +335,7 @@ class ComposeMainActivity : MetroAppCompatActivity() {
         // `as? FragmentActivity` is null - and then the biometric prompt cannot be shown at all.
         // Read here so the prompt lambdas below can capture it; the shared host no longer takes one.
         val activity = LocalActivity.current as? FragmentActivity
+        CompositionLocalProvider(LocalAppFont provides geist) {
         AapsAppRoot(
             config = config,
             preferences = preferences,
@@ -352,7 +360,6 @@ class ComposeMainActivity : MetroAppCompatActivity() {
             clientControlActionDispatcher = clientControlActionDispatcher,
             bolusProgressData = bolusProgressData,
             commandQueue = commandQueue,
-            pumpCommunicationStatus = pumpCommunicationStatus,
             // The two per-build bitmaps the shared root cannot paint itself.
             appIcon = { modifier -> Image(painterResource(iconsProvider.getIcon()), null, modifier) },
             splashLogo = { modifier -> Image(painterResource(CoreUiR.drawable.splash_logo), null, modifier) },
@@ -364,8 +371,11 @@ class ComposeMainActivity : MetroAppCompatActivity() {
             // androidMain only, which is why the shared root takes it as a parameter.
             suppressSetupWizard = isRunningRealPumpTest(),
             homeShowsBolus = true,
+            // A dose in parts ends as a whole
+            onStopBolus = splitDose::stop,
             content = { navController -> AppContent(navController) }
         )
+        }
     }
 
     @SuppressLint("BatteryLife")
@@ -565,6 +575,14 @@ class ComposeMainActivity : MetroAppCompatActivity() {
 
     private var homePage: WebUiPage? = null
 
+    /** The font of the home page, for all other screens. */
+    @OptIn(ExperimentalTextApi::class)
+    private val geist = FontFamily(
+        listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold).map { weight ->
+            Font(R.font.geist, weight, variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)))
+        }
+    )
+
     /** What the home page asks this activity to do: a fingerprint, another screen, a permission. */
     private fun webUiHost(navController: NavHostController) = object : WebUiController.Host {
 
@@ -587,6 +605,10 @@ class ComposeMainActivity : MetroAppCompatActivity() {
         override fun open(screen: String) {
             when (screen) {
                 "g7"       -> openPlugin(navController) { it is DexcomG7Plugin }
+                "g7ny"     -> {
+                    activePlugin.getPluginsList().filterIsInstance<DexcomG7Home>().firstOrNull()?.startRequested = true
+                    openPlugin(navController) { it is DexcomG7Plugin }
+                }
                 "pod"      -> openPlugin(navController) { it === activePlugin.activePumpInternal }
                 "mal"      -> openPlugin(navController) { it is ObjectivesPlugin }
                 "tidepool" -> openPlugin(navController) { it is TidepoolPlugin }
@@ -600,6 +622,8 @@ class ComposeMainActivity : MetroAppCompatActivity() {
         }
 
         override fun requestNotificationAccess() = startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+
+        override fun turnBluetoothOn() = startActivity(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
 
         // The theme of the other screens follows the setting by itself
         override fun setTheme() = Unit

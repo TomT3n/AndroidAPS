@@ -16,7 +16,8 @@ android {
         }
         named("debug") {
             enableUnitTestCoverage = true
-            enableAndroidTestCoverage = true
+            // Off: it puts a counter in every class of the app and forces a debuggable build, and this build is used every day
+            enableAndroidTestCoverage = false
         }
     }
 

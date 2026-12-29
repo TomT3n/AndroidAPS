@@ -37,6 +37,10 @@ import app.aaps.core.interfaces.rx.events.EventLoopUpdateGui
 import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
 import app.aaps.core.interfaces.rx.events.EventQueueChanged
 import app.aaps.core.interfaces.rx.events.EventRefreshOverview
+import app.aaps.core.interfaces.source.CgmDriver
+import app.aaps.core.interfaces.source.CgmSecondSensor
+import app.aaps.core.interfaces.source.CgmSecondSensorSwitch
+import app.aaps.core.interfaces.source.PromotionResult
 import app.aaps.core.interfaces.stats.TddCalculator
 import app.aaps.core.interfaces.ui.AppIcon
 import app.aaps.core.interfaces.ui.AppIconSwitcher
@@ -154,6 +158,7 @@ class WebUiController(
         fun open(screen: String)
         fun requestPermission(index: Int)
         fun requestNotificationAccess()
+        fun turnBluetoothOn()
         fun setTheme()
 
         /** The button of a message whose answer is another screen. */
@@ -180,7 +185,7 @@ class WebUiController(
         rxBus.toFlow(EventQueueChanged::class).map { },
         rxBus.toFlow(EventLoopUpdateGui::class).map { },
         bolusProgressData.state.map { }, splitDose.plan.map { }, notificationManager.notifications.map { }, alerts.choices.map { }, alerts.pauses.map { },
-        profileRepository.revision.map { }, job.map { }, refresh.map { }
+        profileRepository.revision.map { }, job.map { }, refresh.map { }, sources.bluetoothChanges()
     ).onStart { takeControllerLimits() }.sample(PACE_MS.milliseconds).conflate().map { state.build(job.value).toString() }
 
     private fun changed() { refresh.value++ }
@@ -230,6 +235,7 @@ class WebUiController(
         )
         "stats"    -> stats()
         "kilde"    -> chooseSource(a.text("v"))
+        "byttsensor" -> switchToSecondSensor()
         "share"    -> share(a)
         "lyd"      -> { alertSettings.setQuickChoice(a.text("v")); ok() }
         "altstille" -> silenceEverything(a.int("t"), a.text("d"))
@@ -258,7 +264,7 @@ class WebUiController(
         "laas"     -> lock(a.text("v"), host)
         "kopi"     -> backup(a.text("p"))
         "apne"     -> { withContext(Dispatchers.Main) { host.open(a.text("v")) }; ok() }
-        "tillat"   -> { withContext(Dispatchers.Main) { a["v"]?.jsonPrimitive?.intOrNull?.let { host.requestPermission(it) } ?: host.requestNotificationAccess() }; ok() }
+        "tillat"   -> { withContext(Dispatchers.Main) { if (a["v"]?.jsonPrimitive?.contentOrNull == "bt") host.turnBluetoothOn() else a["v"]?.jsonPrimitive?.intOrNull?.let { host.requestPermission(it) } ?: host.requestNotificationAccess() }; ok() }
         else       -> no("Ukjent valg: $method")
     }
 
@@ -785,6 +791,18 @@ class WebUiController(
     // endregion
 
     // region app
+
+    /** The pre-soak sensor takes over. The plugin checks again if it may, and its answer is what the user reads. */
+    private suspend fun switchToSecondSensor(): JsonObject {
+        val source = sources.plugin(WebUiSource.DIRECT)
+        val plugin = source as? CgmSecondSensorSwitch ?: return no("Kilden er ikke med i denne utgaven.")
+        val early = (source as? CgmDriver)?.sensorState?.value?.secondSensor?.switchOffer == CgmSecondSensor.SwitchOffer.EARLY
+        return onAppScope {
+            val result = plugin.promoteStagingToProduction(allowEarly = early)
+            val text = plugin.switchResultText(result)
+            if (result == PromotionResult.Ok) buildJsonObject { put("ok", true); put("msg", text) } else no(text)
+        }
+    }
 
     private suspend fun chooseSource(key: String): JsonObject {
         val source = WebUiSource.entries.firstOrNull { it.key == key } ?: return no("Ukjent kilde.")

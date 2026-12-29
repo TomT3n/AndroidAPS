@@ -1,5 +1,5 @@
 <resources>
-    <string name="dexcom_g7_native">Dexcom G7 / ONE+</string>
+    <string name="dexcom_g7_native">Dexcom G7</string>
     <string name="description_source_dexcom_g7_native">Direct Bluetooth connection to a Dexcom G7 or ONE+ sensor.</string>
     <string name="dexcom_g7_alert_sensor_failed">Sensor failed</string>
     <string name="dexcom_g7_alert_failed_error_text">The CGM sensor reports an error. Glucose readings may stop. Check the sensor and replace it if needed.</string>
@@ -260,4 +260,15 @@
     <string name="cgm_driver_log_empty">Nothing yet. Lines appear here as soon as the driver starts working.</string>
     <string name="cgm_driver_log_count" comment="%1$d=how many lines are shown. Example: 320 lines">%1$d lines</string>
     <string name="cgm_driver_log_open">Driver log</string>
+    <string name="dexcom_g7_apply_title">Put on the sensor</string>
+    <string name="dexcom_g7_apply_done">The sensor is on</string>
+    <string name="dexcom_g7_apply_step" comment="%1$d=number of the step, %2$s=what to do. Example: 1. Unscrew the cap">%1$d. %2$s</string>
+    <string name="dexcom_g7_apply_cap">Unscrew the cap</string>
+    <string name="dexcom_g7_apply_cap_text">Do not touch the inside of the applicator.</string>
+    <string name="dexcom_g7_apply_press">Press, then push the button</string>
+    <string name="dexcom_g7_apply_press_text">Hold the applicator hard against the skin until the guard is all the way in.</string>
+    <string name="dexcom_g7_apply_hold">Press lightly for 10 seconds</string>
+    <string name="dexcom_g7_apply_hold_text">Take the applicator away first.</string>
+    <string name="dexcom_g7_apply_rub">Rub around the patch 3 times</string>
+    <string name="dexcom_g7_apply_rub_text">Then the edge sticks well.</string>
 </resources>

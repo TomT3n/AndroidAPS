@@ -1,8 +1,10 @@
 package app.aaps.core.ui.compose
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
@@ -12,9 +14,12 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.unit.dp
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.utils.DateUtil
@@ -280,6 +285,18 @@ object AapsTheme {
     val spacing: AapsSpacing get() = AapsSpacing
 }
 
+/** The font of the platform's own screens, or null for the font of the system. The Android app sets the one its home page has. */
+val LocalAppFont = staticCompositionLocalOf<FontFamily?> { null }
+
+/** Round corners, as on the home page. */
+private val AapsShapes = Shapes(
+    extraSmall = RoundedCornerShape(12.dp),
+    small = RoundedCornerShape(16.dp),
+    medium = RoundedCornerShape(24.dp),
+    large = RoundedCornerShape(28.dp),
+    extraLarge = RoundedCornerShape(30.dp)
+)
+
 /**
  * Main AAPS theme wrapper that applies Material 3 theming with custom extensions.
  * Wraps content with Material 3 ColorScheme and provides AAPS-specific theme values.
@@ -338,7 +355,7 @@ fun AapsTheme(
 
     // Scale typography up on tablets, as far as the room allows. Orientation-independent.
     val typographyScale = typographyScaleFor(smallestScreenWidthDp(), longestScreenSideDp())
-    val scaledMaterialTypography = remember(typographyScale) { Typography().withoutFontPadding().scaled(typographyScale) }
+    val scaledMaterialTypography = LocalAppFont.current.let { font -> remember(typographyScale, font) { Typography().withFont(font).withoutFontPadding().scaled(typographyScale) } }
 
     CompositionLocalProvider(
         LocalProfileHelperColors provides profileViewerColors,
@@ -350,6 +367,7 @@ fun AapsTheme(
         MaterialTheme(
             colorScheme = scheme,
             typography = scaledMaterialTypography,
+            shapes = AapsShapes,
         ) {
             CompositionLocalProvider(
                 LocalAapsTypography provides aapsTypography(typographyScale),

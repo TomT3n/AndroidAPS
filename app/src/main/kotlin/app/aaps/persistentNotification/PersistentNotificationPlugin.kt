@@ -1,5 +1,6 @@
 package app.aaps.persistentNotification
 
+import android.bluetooth.BluetoothManager
 import app.aaps.webui.PodGuard
 import app.aaps.webui.SplitDose
 import app.aaps.webui.WebUiPrefs
@@ -241,7 +242,9 @@ class PersistentNotificationPlugin(
         val last = readings.lastOrNull()
         clock.bookNextChange(last?.timestamp, now)
         return HomePanel.Content(
-            value = last?.takeIf { WebUiRules.age(it.timestamp, now) != WebUiRules.Age.OLD }?.let { it.value * Constants.MGDL_TO_MMOLL },
+            locked = clock.isLocked(),
+            bluetoothOn = context.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled != false,
+            value = last?.let { it.value * Constants.MGDL_TO_MMOLL },
             measuredAt = last?.timestamp,
             arrow = trendCalculator.getTrendArrow(iobCobCalculator.ads),
             change = status?.let { it.delta * Constants.MGDL_TO_MMOLL },

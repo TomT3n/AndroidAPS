@@ -9,6 +9,10 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Typeface
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.TextUtils
+import android.text.style.StrikethroughSpan
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
@@ -30,8 +34,8 @@ import kotlin.math.roundToInt
 /** The one notification of the app: the glucose, what is active, and a graph when it is opened. */
 class HomePanel(private val context: Context, private val prefs: WebUiPrefs) {
 
-    /** All glucose values are mmol/L. [value] is null when the last reading is too old. [measuredAt] is the time of that reading, [cob] is null when it is not known. */
-    class Content(val value: Double?, val measuredAt: Long?, val arrow: TrendArrow?, val change: Double?, val iob: Double, val cob: Double?, val basal: String, val readings: List<GV>, val doses: List<BS>, val low: Double, val high: Double, val now: Long)
+    /** All glucose values are mmol/L. [value] is the last reading, also when it is old: then it is crossed out. [measuredAt] is the time of that reading, [cob] is null when it is not known. */
+    class Content(val locked: Boolean, val bluetoothOn: Boolean, val value: Double?, val measuredAt: Long?, val arrow: TrendArrow?, val change: Double?, val iob: Double, val cob: Double?, val basal: String, val readings: List<GV>, val doses: List<BS>, val low: Double, val high: Double, val now: Long)
 
     fun show(builder: NotificationCompat.Builder, content: Content) {
         val simple = prefs.panelSimple
@@ -40,9 +44,9 @@ class HomePanel(private val context: Context, private val prefs: WebUiPrefs) {
         val change = content.change?.takeIf { !late }?.let { (if (it >= 0.05) "+" else "") + WebUiText.number(it, 1).replace("-0,0", "0,0").replace('-', '−') }
         val minutes = content.measuredAt?.let { (content.now - it) / 60_000L }
         val beside = when {
+            !content.bluetoothOn  -> "Bluetooth er av"
             minutes == null       -> "Ingen verdier"
-            content.value == null -> if (minutes < 120) "Mangler verdi i $minutes min" else "Mangler verdi i ${minutes / 60} t"
-            late                  -> "for $minutes min siden"
+            late                  -> if (minutes < 120) "Mangler verdi, $minutes min" else "Mangler verdi, ${minutes / 60} t"
             simple || !prefs.panelChange || change == null -> "mmol/L"
             else                  -> change
         }
@@ -50,11 +54,14 @@ class HomePanel(private val context: Context, private val prefs: WebUiPrefs) {
         val active = listOfNotNull("${WebUiText.number(content.iob, 1).replace('-', '−')} E", content.cob?.let { "${it.roundToInt()} g" }).joinToString("  ·  ")
         // The texts for a watch, a car and the reader for the blind
         builder.setContentTitle(listOfNotNull(value, content.arrow?.symbol.takeIf { degrees != null }, beside).joinToString(" ")).setContentText(active).setSubText(null)
+        builder.setVisibility(if (prefs.panelOnLockScreen) Notification.VISIBILITY_PUBLIC else Notification.VISIBILITY_SECRET)
+        if (prefs.panelNumber && content.value != null) builder.setSmallIcon(IconCompat.createWithBitmap(number(value, late)))
+        if (content.locked && prefs.panelOnLockScreen) return lockScreen(builder, value, beside, active, degrees, late, minutes)
         builder.setStyle(NotificationCompat.DecoratedCustomViewStyle())
         fun views(layout: Int) = RemoteViews(context.packageName, layout).apply {
             setTextViewText(R.id.value, value)
             setTextViewText(R.id.change, beside)
-            setTextViewText(R.id.value_late, value)
+            setTextViewText(R.id.value_late, crossedOut(value))
             setViewVisibility(R.id.value, if (late) View.GONE else View.VISIBLE)
             setViewVisibility(R.id.value_late, if (late) View.VISIBLE else View.GONE)
             if (degrees == null) setViewVisibility(R.id.arrow, View.GONE) else setImageViewBitmap(R.id.arrow, arrow(degrees))
@@ -66,17 +73,33 @@ class HomePanel(private val context: Context, private val prefs: WebUiPrefs) {
             if (prefs.panelBasal) setTextViewText(R.id.basal, content.basal) else setViewVisibility(R.id.basal, View.GONE)
             if (prefs.panelGraph && content.readings.isNotEmpty()) setImageViewBitmap(R.id.graph, graph(content)) else setViewVisibility(R.id.graph, View.GONE)
         })
-        builder.setVisibility(if (prefs.panelOnLockScreen) Notification.VISIBILITY_PUBLIC else Notification.VISIBILITY_SECRET)
-        if (prefs.panelNumber && content.value != null) builder.setSmallIcon(IconCompat.createWithBitmap(number(value)))
     }
 
+    /**
+     * On the lock screen a phone can shorten every notification to its icon, and a number alone says nothing. A live update
+     * keeps its card there. It must have the plain layout of Android, so the own layout is used only while the phone is open.
+     */
+    private fun lockScreen(builder: NotificationCompat.Builder, value: String, beside: String, active: String, degrees: Int?, late: Boolean, minutes: Long?) {
+        builder.setSmallIcon(R.drawable.ic_panel_drop)
+        builder.setContentTitle(if (late) TextUtils.concat("Blodsukker ", crossedOut(value)) else "Blodsukker $value mmol/L")
+        val time = minutes?.let { if (it < 1) "nå" else "for $it min siden" }
+        builder.setContentText(if (late) beside else listOfNotNull(beside.takeIf { it != "mmol/L" }, active.takeUnless { prefs.panelSimple || !prefs.panelActive } ?: time).joinToString("  ·  "))
+        if (degrees != null) builder.setLargeIcon(arrow(degrees))
+        builder.setShortCriticalText(if (late) "–" else value)
+        builder.setRequestPromotedOngoing(true)
+    }
+
+    private fun crossedOut(text: String): CharSequence = SpannableString(text).apply { setSpan(StrikethroughSpan(), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+
     /** The status bar shows only the shape of an icon, so the number is drawn in one colour. */
-    private fun number(text: String): Bitmap {
+    private fun number(text: String, crossed: Boolean): Bitmap {
         val size = 96
         val bitmap = createBitmap(size, size)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD); textAlign = Paint.Align.CENTER; textSize = 72f }
         paint.textSize *= minOf(1f, size / paint.measureText(text))
-        Canvas(bitmap).drawText(text, size / 2f, size / 2f - (paint.ascent() + paint.descent()) / 2, paint)
+        val canvas = Canvas(bitmap)
+        canvas.drawText(text, size / 2f, size / 2f - (paint.ascent() + paint.descent()) / 2, paint)
+        if (crossed) canvas.drawRect(0f, size / 2f - 4f, size.toFloat(), size / 2f + 4f, paint)
         return bitmap
     }
 
@@ -128,7 +151,9 @@ class HomePanel(private val context: Context, private val prefs: WebUiPrefs) {
         content.doses.forEach { dose ->
             val at = x(dose.timestamp)
             canvas.drawPath(Path().apply { moveTo(at - 11f, plot - 20f); lineTo(at + 11f, plot - 20f); lineTo(at, plot - 3f); close() }, paint)
-            canvas.drawText("${WebUiText.number(dose.amount, 2).removeSuffix("0")} E", at.coerceIn(50f, right - 50f), plot - 30f, paint)
+        }
+        WebUiRules.together(content.doses.map { x(it.timestamp).coerceIn(50f, right - 50f) to it.amount }, LABEL_WIDTH).forEach { (at, units) ->
+            canvas.drawText("${WebUiText.number(units, 2).removeSuffix("0")} E", at, plot - 30f, paint)
         }
         points.forEachIndexed { index, (time, value) ->
             paint.color = Color.parseColor(
@@ -146,5 +171,6 @@ class HomePanel(private val context: Context, private val prefs: WebUiPrefs) {
     companion object {
 
         const val SPAN_MS = 3 * 3_600_000L
+        private const val LABEL_WIDTH = 120f
     }
 }

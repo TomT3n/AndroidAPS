@@ -1,5 +1,6 @@
 package app.aaps.plugins.dexcomg7.compose
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,12 +36,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import app.aaps.core.interfaces.source.SensorSlot
+import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsCard
 import app.aaps.core.ui.compose.AapsSpacing
@@ -61,6 +64,17 @@ import app.aaps.plugins.dexcomg7.compose.DexcomG7StartViewModel.Step
 import app.aaps.plugins.dexcomg7.driver.pairing.G7PairingCerts
 import app.aaps.plugins.dexcomg7.driver.pairing.G7PairingCertsQr
 import app.aaps.plugins.dexcomg7.driver.scan.G7ScanResult
+import app.aaps.plugins.dexcomg7.resources.Res
+import app.aaps.plugins.dexcomg7.resources.g7_apply_cap_dark
+import app.aaps.plugins.dexcomg7.resources.g7_apply_cap_light
+import app.aaps.plugins.dexcomg7.resources.g7_apply_hold_dark
+import app.aaps.plugins.dexcomg7.resources.g7_apply_hold_light
+import app.aaps.plugins.dexcomg7.resources.g7_apply_press_dark
+import app.aaps.plugins.dexcomg7.resources.g7_apply_press_light
+import app.aaps.plugins.dexcomg7.resources.g7_apply_rub_dark
+import app.aaps.plugins.dexcomg7.resources.g7_apply_rub_light
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.painterResource
 
 /**
  * The sensor start wizard, in the frame of the pump wizards ([WizardScreen]): progress, the toolbar, and a question
@@ -90,7 +104,7 @@ internal fun DexcomG7StartWizard(
         cancelDialogTitle = stringResource(DexcomG7Strings.dexcom_g7_start_title),
         cancelDialogText = stringResource(DexcomG7Strings.dexcom_g7_start_leave),
         // Nothing is lost on the first steps, and a connection goes on without the wizard
-        askBeforeLeaving = state.step == Step.CODE || state.step == Step.FIND || state.step == Step.CHECK,
+        askBeforeLeaving = state.step == Step.CODE || state.step == Step.APPLY || state.step == Step.FIND || state.step == Step.CHECK,
         title = stringResource(DexcomG7Strings.dexcom_g7_start_title),
         setToolbarConfig = setToolbarConfig,
     ) { step, onCancel ->
@@ -98,6 +112,7 @@ internal fun DexcomG7StartWizard(
             Step.SENSOR  -> SensorStep(state, onChoose = viewModel::choose, onCancel = onCancel)
             Step.PREPARE -> PrepareStep(state, viewModel, applicatorScanner, requestPermission)
             Step.CODE    -> CodeStep(state, viewModel, applicatorScanner)
+            Step.APPLY   -> ApplyStep(onNext = viewModel::next, onBack = viewModel::back)
             Step.FIND    -> FindStep(state, onPick = viewModel::pick, onBack = viewModel::back)
             Step.CHECK   -> CheckStep(state, onConnect = viewModel::connect, onBack = viewModel::back)
             Step.CONNECT -> ConnectStep(state, viewModel, applicatorScanner)
@@ -107,8 +122,8 @@ internal fun DexcomG7StartWizard(
     if (state.conflict != null) {
         SlotConflictDialog(
             onShowPresoak = {
-                viewModel.close()
                 onShowPresoak()
+                viewModel.close()
             },
             onCancelPresoak = viewModel::cancelPresoakAndUse,
             onDismiss = viewModel::keepPresoak,
@@ -286,6 +301,39 @@ private fun CodeStep(state: State, viewModel: DexcomG7StartViewModel, applicator
                         sensor.name,
                     )
                 )
+            }
+        }
+    }
+}
+
+/** How the sensor goes on, one picture for each thing the hands do. */
+@Composable
+private fun ApplyStep(onNext: () -> Unit, onBack: () -> Unit) {
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    WizardStepLayout(
+        primaryButton = WizardButton(stringResource(DexcomG7Strings.dexcom_g7_apply_done), onNext),
+        secondaryButton = WizardButton(stringResource(CoreUiStrings.back), onBack),
+    ) {
+        StepTitle(stringResource(DexcomG7Strings.dexcom_g7_apply_title))
+        ApplyPicture(1, DexcomG7Strings.dexcom_g7_apply_cap, DexcomG7Strings.dexcom_g7_apply_cap_text, if (dark) Res.drawable.g7_apply_cap_dark else Res.drawable.g7_apply_cap_light)
+        ApplyPicture(2, DexcomG7Strings.dexcom_g7_apply_press, DexcomG7Strings.dexcom_g7_apply_press_text, if (dark) Res.drawable.g7_apply_press_dark else Res.drawable.g7_apply_press_light)
+        ApplyPicture(3, DexcomG7Strings.dexcom_g7_apply_hold, DexcomG7Strings.dexcom_g7_apply_hold_text, if (dark) Res.drawable.g7_apply_hold_dark else Res.drawable.g7_apply_hold_light)
+        ApplyPicture(4, DexcomG7Strings.dexcom_g7_apply_rub, DexcomG7Strings.dexcom_g7_apply_rub_text, if (dark) Res.drawable.g7_apply_rub_dark else Res.drawable.g7_apply_rub_light)
+    }
+}
+
+@Composable
+private fun ApplyPicture(number: Int, title: TextRef, text: TextRef, picture: DrawableResource) {
+    AapsCard(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.padding(AapsSpacing.large),
+            horizontalArrangement = Arrangement.spacedBy(AapsSpacing.large),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Image(painterResource(picture), contentDescription = null, modifier = Modifier.weight(0.42f))
+            Column(modifier = Modifier.weight(0.58f), verticalArrangement = Arrangement.spacedBy(AapsSpacing.small)) {
+                Text(stringResource(DexcomG7Strings.dexcom_g7_apply_step, number, stringResource(title)), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(text), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

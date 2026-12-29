@@ -126,7 +126,7 @@ class DexcomG7Plugin(
     preferences,
     config,
     notificationManager,
-), CgmDriver, G7GlucoseWatcher, CgmSecondSensorSwitch {
+), CgmDriver, G7GlucoseWatcher, CgmSecondSensorSwitch, DexcomG7Home {
 
     private val resources: TextResolver = rh
 
@@ -156,6 +156,8 @@ class DexcomG7Plugin(
 
     /** True after [onStop] until the next [onStart]. The setup screens refuse their actions then. */
     fun isStopped(): Boolean = stopped
+
+    @Volatile override var startRequested: Boolean = false
 
     /** The work scope, or null while the plugin is [stopped]. */
     private fun ioScope(): CoroutineScope? = workScopeLock.withLock {
@@ -1751,7 +1753,7 @@ class DexcomG7Plugin(
     internal fun lastSensorReading(): GV? = lastProductionReading?.let { DexcomG7Ingest.mapToGv(it) }
 
     /** What the status screen shows about the sensor in use. Only reads. */
-    fun sensorFacts(): DexcomG7SensorFacts = factsOf(sensorStore, lastConnectAtMs = lastSessionUpAtMs.takeIf { it > 0L })
+    override fun sensorFacts(): DexcomG7SensorFacts = factsOf(sensorStore, lastConnectAtMs = lastSessionUpAtMs.takeIf { it > 0L })
 
     /** What the Pre-soak tab shows about the pre-soak sensor. Only reads. */
     fun stagingFacts(): DexcomG7SensorFacts = factsOf(stagingStore, lastConnectAtMs = null)

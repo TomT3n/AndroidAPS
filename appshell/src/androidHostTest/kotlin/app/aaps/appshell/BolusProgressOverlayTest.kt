@@ -1,6 +1,8 @@
 package app.aaps.appshell
 
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import app.aaps.core.interfaces.pump.BolusProgressState
 import app.aaps.core.interfaces.pump.PumpInsulin
@@ -44,21 +46,24 @@ class BolusProgressOverlayTest {
         compose.setContent {
             BolusProgressOverlay(
                 bolusState = bolusState,
-                pumpStatus = "",
-                queueStatus = null,
-                onStop = {},
+                onStop = { stops++ },
                 onDismiss = {}
             )
         }
     }
 
+    private var stops = 0
+
     private fun dialogCount() = compose.onAllNodes(isDialog()).fetchSemanticsNodes().size
+    private fun buttonCount() = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().size
 
     @Test
-    fun `a standard bolus shows the modal dialog`() {
+    fun `a standard bolus shows its Stop button, and no dialog that locks the app`() {
         show(state(isSMB = false))
 
-        assertThat(dialogCount()).isEqualTo(1)
+        assertThat(dialogCount()).isEqualTo(0)
+        compose.onNode(hasClickAction()).performClick()
+        assertThat(stops).isEqualTo(1)
     }
 
     /** An SMB is the loop's action, not the user's - it belongs in the overview FAB, not over the screen. */
@@ -66,13 +71,13 @@ class BolusProgressOverlayTest {
     fun `an SMB shows nothing`() {
         show(state(isSMB = true))
 
-        assertThat(dialogCount()).isEqualTo(0)
+        assertThat(buttonCount()).isEqualTo(0)
     }
 
     @Test
     fun `no bolus shows nothing`() {
         show(null)
 
-        assertThat(dialogCount()).isEqualTo(0)
+        assertThat(buttonCount()).isEqualTo(0)
     }
 }

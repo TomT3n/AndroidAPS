@@ -148,6 +148,12 @@ class DexcomG7StartWizardTest {
     private fun typeCode(code: String) {
         compose.onNode(hasSetTextAction()).performScrollTo().performTextInput(code)
         press(coreText("next"))
+        putOn()
+    }
+
+    /** The step with the pictures. It is not there when only the code of a known sensor changes. */
+    private fun putOn() {
+        if (step == Step.APPLY) press(text("dexcom_g7_apply_done"))
     }
 
     // ------------ which sensor ------------
@@ -317,6 +323,8 @@ class DexcomG7StartWizardTest {
         viewModel.typeCode("8408")
         compose.waitForIdle()
         press(coreText("next"))
+        assertEquals(Step.APPLY, step)
+        putOn()
         assertEquals(Step.FIND, step)
     }
 
@@ -327,6 +335,7 @@ class DexcomG7StartWizardTest {
         chooseMain()
         compose.onNodeWithText(text("dexcom_g7_emulated_new_sensor", "DX021001")).assertExists()
         tap(text("dexcom_g7_emulated_running_sensor", "DX022001"))
+        putOn()
         assertEquals(Step.FIND, step)
         compose.onNodeWithText(text("dexcom_g7_start_find_scanned")).assertIsDisplayed()
         hear(EMULATED_ADDRESS, "DX022001", crc = G7AdvSlot.expectedSerialCrc16("EMULATEDR1"))
@@ -358,6 +367,7 @@ class DexcomG7StartWizardTest {
         open(applicatorScanner = ImmediateApplicatorScanner(GS1))
         chooseMain()
         tap(text("dexcom_g7_applicator_scan"))
+        putOn()
         assertEquals(Step.FIND, step)
         assertEquals(1, scanner.startCount)
         compose.onNodeWithText(text("dexcom_g7_start_find_scanned")).assertIsDisplayed()
@@ -428,6 +438,7 @@ class DexcomG7StartWizardTest {
         open(FakeHost().withMain(code = "8408"), ImmediateApplicatorScanner(GS1))
         chooseMain()
         tap(text("dexcom_g7_applicator_scan"))
+        putOn()
         hear(NEW, "DX02BB", crc = CRC)
         assertEquals(Step.CHECK, step)
         compose.onNodeWithText(text("dexcom_g7_start_old_code", MAIN_NAME)).assertDoesNotExist()
@@ -455,6 +466,7 @@ class DexcomG7StartWizardTest {
         open(applicatorScanner = ImmediateApplicatorScanner(GS1))
         chooseMain()
         tap(text("dexcom_g7_applicator_scan"))
+        putOn()
         viewModel.close()
         hear(NEW, "DX02BB", crc = CRC)
         assertNull(viewModel.state.value)
@@ -491,6 +503,7 @@ class DexcomG7StartWizardTest {
         open(FakeHost().withMain(), ImmediateApplicatorScanner(GS1))
         chooseMain()
         tap(text("dexcom_g7_applicator_scan"))
+        putOn()
         hear(NEW, "DX02BB", crc = CRC)
         compose.onNodeWithText(text("dexcom_g7_slot_conflict_title")).assertIsDisplayed()
         assertEquals(Step.FIND, step)
@@ -515,6 +528,7 @@ class DexcomG7StartWizardTest {
         open(FakeHost().withMain(), ImmediateApplicatorScanner(GS1))
         chooseMain()
         tap(text("dexcom_g7_applicator_scan"))
+        putOn()
         hear(NEW, "DX02BB", crc = CRC)
         press(text("dexcom_g7_slot_conflict_promote"))
         assertTrue(presoakTabShown)

@@ -135,6 +135,11 @@ android {
         }
     }
 
+    buildTypes {
+        // This build is used every day on one phone. Android runs a debuggable app without its optimisations
+        debug { isDebuggable = false }
+    }
+
     useLibrary("org.apache.http.legacy")
 
     buildFeatures {
@@ -254,7 +259,6 @@ dependencies {
     // (these files reference org.mozilla.javascript.* classes directly).
     androidTestImplementation(libs.org.mozilla.rhino)
 
-    debugImplementation(libs.com.squareup.leakcanary.android)
 
 
 

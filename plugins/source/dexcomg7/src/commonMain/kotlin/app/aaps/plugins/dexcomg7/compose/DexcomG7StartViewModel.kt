@@ -50,7 +50,7 @@ class DexcomG7StartViewModel(
     private val configBuilder: ConfigBuilder,
 ) : ViewModel() {
 
-    enum class Step { SENSOR, PREPARE, CODE, FIND, CHECK, CONNECT }
+    enum class Step { SENSOR, PREPARE, CODE, APPLY, FIND, CHECK, CONNECT }
 
     /** What a sensor cannot be started without. */
     enum class Need { BLUETOOTH, PERMISSION, CERTIFICATES }
@@ -165,6 +165,15 @@ class DexcomG7StartViewModel(
         go(Step.CODE)
     }
 
+    /** True once when a screen outside the plugin asked for the wizard. It is open then. */
+    fun openIfRequested(): Boolean {
+        if (!plugin.startRequested) return false
+        plugin.startRequested = false
+        // Without a sensor in use there is nothing to choose
+        open(if (known(SensorSlot.PRODUCTION) == null) SensorSlot.PRODUCTION else null)
+        return true
+    }
+
     /** Closes the wizard. A connection that has started goes on. */
     fun close() {
         reset()
@@ -231,8 +240,10 @@ class DexcomG7StartViewModel(
             Step.CODE    -> when {
                 !current.codeIsValid   -> change { it.copy(error = DexcomG7Strings.dexcom_g7_pairing_code_invalid) }
                 current.target != null -> go(Step.CHECK)
-                else                   -> go(Step.FIND)
+                else                   -> go(Step.APPLY)
             }
+
+            Step.APPLY   -> go(Step.FIND)
 
             else         -> Unit
         }
