@@ -20,11 +20,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import app.aaps.core.interfaces.configuration.Config
+import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.logging.UserEntryLogger
 import app.aaps.core.interfaces.notifications.AlarmIntent
 import app.aaps.core.interfaces.alerts.Alerts
+import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.ui.AndroidActivities
 import app.aaps.core.interfaces.ui.SnackbarHostPresence
@@ -41,6 +43,7 @@ import app.aaps.core.ui.compose.MetroAppCompatActivity
 import app.aaps.core.ui.compose.dialogs.GlobalSnackbarHost
 import app.aaps.ui.compose.appFont
 import dev.zacsweers.metro.Inject
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * The alarm screen: one alert, over whatever the user is looking at and over the lock screen.
@@ -67,6 +70,8 @@ class ErrorActivity : MetroAppCompatActivity() {
     @Inject lateinit var uel: UserEntryLogger
     @Inject lateinit var alerts: Alerts
     @Inject lateinit var androidActivities: AndroidActivities
+    @Inject lateinit var persistenceLayer: PersistenceLayer
+    @Inject lateinit var profileUtil: ProfileUtil
 
     /** Which alert is shown. Mutable because [onNewIntent] replaces it when a second alarm takes the screen. */
     private var alertSource by mutableStateOf<String?>(null)
@@ -114,7 +119,8 @@ class ErrorActivity : MetroAppCompatActivity() {
                                 // already, and the end of this alert must not close it (#5703). iOS and desktop do
                                 // the same.
                                 onClose = { if (alertSource == source && alertKey == key) finish() },
-                                onTurnOnBluetooth = if (bluetoothOff) ::turnOnBluetooth else null
+                                onTurnOnBluetooth = if (bluetoothOff) ::turnOnBluetooth else null,
+                                glucose = { newestGlucose() }
                             )
                         }
                         GlobalSnackbarHost(
@@ -127,6 +133,16 @@ class ErrorActivity : MetroAppCompatActivity() {
                 }
             }
         }
+    }
+
+    /** The same reading as the text of the alarm. A fault here must not keep the alarm from the user: it is shown without the number then. */
+    private suspend fun newestGlucose(): AlarmGlucose? = try {
+        persistenceLayer.getLastGlucoseValue()?.let { AlarmGlucose(profileUtil.fromMgdlToStringInUnits(it.value), profileUtil.unitLabel, profileUtil.fromMgdlToStringWithUnits(it.value)) }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        aapsLogger.error(LTag.CORE, "The alarm screen has no glucose", e)
+        null
     }
 
     /** Read here, and not once: the user comes back to this screen from the question of Android whether to turn it on. */

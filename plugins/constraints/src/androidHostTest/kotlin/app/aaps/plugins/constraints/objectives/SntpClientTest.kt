@@ -24,17 +24,28 @@ class SntpClientTest : TestBase() {
         dateUtil: DateUtil,
         localeDependentSetting: LocaleDependentSetting,
         private val fakeNtpTime: Long,
-        private val succeed: Boolean
+        private val succeed: Boolean,
+        private val answering: String? = null
     ) : JvmSntpClient(aapsLogger, dateUtil, localeDependentSetting) {
 
+        val asked = mutableListOf<String>()
+
+        override fun requestPageTime(address: String): Boolean {
+            asked += address
+            ntpTime = fakeNtpTime
+            ntpTimeReference = elapsedRealtime()
+            return answering == address
+        }
+
         override fun requestTime(host: String, timeout: Int): Boolean {
+            asked += host
             ntpTime = fakeNtpTime
             // Read from the same monotonic clock the class does, which is what the real
             // requestTime records. Zero only worked while that clock was SystemClock.elapsedRealtime(),
             // which a unit test starts near zero; System.nanoTime() has an arbitrary origin, so a
             // hardcoded reference makes the delta meaningless.
             ntpTimeReference = elapsedRealtime()
-            return succeed
+            return succeed || answering == host
         }
     }
 
@@ -60,5 +71,17 @@ class SntpClientTest : TestBase() {
             .ntpTime(isConnected = true)
         assertThat(failResult.networkConnected).isTrue()
         assertThat(failResult.success).isFalse()
+    }
+
+    @Test
+    fun `the next server is asked when one does not answer, and a page at last`() = runTest {
+        val now = System.currentTimeMillis()
+        val second = FakeSntpClient(aapsLogger, dateUtil, localeDependentSetting, fakeNtpTime = now, succeed = false, answering = "time.cloudflare.com")
+        assertThat(second.ntpTime(isConnected = true).success).isTrue()
+        assertThat(second.asked).containsExactly("test.invalid", "time.cloudflare.com").inOrder()
+
+        val page = FakeSntpClient(aapsLogger, dateUtil, localeDependentSetting, fakeNtpTime = now, succeed = false, answering = "https://www.google.com")
+        assertThat(page.ntpTime(isConnected = true).success).isTrue()
+        assertThat(page.asked.last()).isEqualTo("https://www.google.com")
     }
 }

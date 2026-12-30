@@ -140,8 +140,12 @@ class AlertsImpl(
         var rested: Boolean = false,
         /** Epoch ms when it rings again because nobody answered ([AlertSignal.repeatMinutes]), or 0. */
         var repeatAt: Long = 0L,
-        /** Epoch ms when the night ends that keeps it quiet, or 0. */
-        var nightEndsAt: Long = 0L,
+        /** Epoch ms when the night starts or ends and it rings then, because it is quiet until that time, or 0. */
+        var ringsFrom: Long = 0L,
+        /** Epoch ms when its sound plays, because it only vibrates first ([AlertSignal.vibrateFirstMinutes]), or 0. */
+        var soundAt: Long = 0L,
+        /** The time in which it only vibrates is over. */
+        var loud: Boolean = false,
         var restTimer: Job? = null,
         var repeatTimer: Job? = null
     )
@@ -357,20 +361,22 @@ class AlertsImpl(
 
     override fun nightChoice(kind: AlertKind, now: Long): AlertChoice? = lock.withLock { nightChoiceOf(kind, now) }
 
-    /** Caller holds [lock]. The night never makes a kind ring that the user turned off or made silent for the day. */
+    /** Caller holds [lock]. The night can make a kind ring that is silent in the day, but not one that the user turned off. */
     private fun nightChoiceOf(kind: AlertKind, now: Long): AlertChoice? {
         val night = storedNight()
         val choice = night.choices[kind.id] ?: return null
-        return choice.takeIf { night.isOnAt(minuteOfDay(now)) && chosenFor(kind, storedChoices()).rings }
+        return choice.takeIf { night.isOnAt(minuteOfDay(now)) && chosenFor(kind, storedChoices()) != AlertChoice.OFF }
     }
 
     private fun minuteOfDay(at: Long): Int = Instant.fromEpochMilliseconds(at).toLocalDateTime(SystemTimeZone.current()).let { it.hour * 60 + it.minute }
 
-    /** Caller holds [lock]. The first full minute after [now] when the night is over. Counted on the clock, so a change to summer time is right. */
-    private fun nightEnd(now: Long): Long {
-        val night = storedNight()
+    /**
+     * Caller holds [lock]. The first full minute after [now] when the night starts or ends and [alert] rings then, or 0 when it
+     * stays quiet all day. Counted on the clock, so a change to summer time is right.
+     */
+    private fun ringsFrom(alert: Alert, now: Long): Long {
         val start = now - now % 60_000L
-        return (1..24 * 60 + 60).map { start + it * 60_000L }.first { !night.isOnAt(minuteOfDay(it)) }
+        return (1..24 * 60 + 60).asSequence().map { start + it * 60_000L }.firstOrNull { ownChoiceFor(alert, it).rings } ?: 0L
     }
 
     private val _sounds = MutableStateFlow<Map<String, AlertSound>>(emptyMap())
@@ -987,14 +993,15 @@ class AlertsImpl(
     /** Caller holds [lock]. An alert that nobody answered rings again when its rule says so, and one that the night kept quiet when it ends. */
     private fun ringUnanswered(now: Long) = entries.values.toList().forEach { entry ->
         val repeat = entry.repeatAt in 1..now + EARLY_MS
-        val morning = entry.nightEndsAt in 1..now + EARLY_MS
-        if (!repeat && !morning) return@forEach
+        val change = entry.ringsFrom in 1..now + EARLY_MS
+        if (!repeat && !change) return@forEach
         entry.repeatAt = 0L
-        entry.nightEndsAt = 0L
+        entry.ringsFrom = 0L
+        if (entry.soundAt in 1..now + EARLY_MS) entry.loud = true
         // Answered or paused meanwhile: the end of that rings it
         if (waits(entry)) ringAfterSilence(entry)
         // Still quiet, for example a night that the user made longer: the new end is booked
-        else if (morning && entry.silencedUntil <= now) showCard(entry, ring = false)
+        else if (change && entry.silencedUntil <= now) showCard(entry, ring = false)
     }
 
     /** Caller holds [lock]. [entry] starts to ring now: books its rest and the time it rings again without an answer. */
@@ -1013,8 +1020,17 @@ class AlertsImpl(
         }
         entry.repeatTimer?.cancel()
         entry.repeatAt = if (signal.repeatMinutes > 0) now + signal.repeatMinutes * 60_000L else 0L
+        if (vibratesFirst(entry)) {
+            // Counted from the first time, so a new text or a repeat does not put the sound off
+            if (entry.soundAt == 0L) entry.soundAt = now + signal.vibrateFirstMinutes * 60_000L
+            entry.repeatAt = if (entry.repeatAt > 0L) minOf(entry.repeatAt, entry.soundAt) else entry.soundAt
+        }
         if (entry.repeatAt > 0L) entry.repeatTimer = wakeAt(entry, entry.repeatAt)
     }
+
+    /** Caller holds [lock]. Whether [entry] rings, but only vibrates until somebody had the time to answer. */
+    private fun vibratesFirst(entry: Entry): Boolean =
+        !entry.loud && platform.canVibrate && (signalOf(entry.alert)?.vibrateFirstMinutes ?: 0) > 0 && choiceFor(entry.alert) == AlertChoice.RING
 
     /** Caller holds [lock]. Looks at the alerts again at [at], also when the phone sleeps then. */
     private fun wakeAt(entry: Entry, at: Long): Job {
@@ -1031,7 +1047,9 @@ class AlertsImpl(
         entry.restTimer?.cancel()
         entry.repeatTimer?.cancel()
         entry.repeatAt = 0L
-        entry.nightEndsAt = 0L
+        entry.ringsFrom = 0L
+        entry.soundAt = 0L
+        entry.loud = false
         entry.rested = false
     }
 
@@ -1204,10 +1222,13 @@ class AlertsImpl(
             return
         }
         val quiet = choice == AlertChoice.SILENT
-        val paused = quiet && chosenFor(alert).rings
-        val byNight = paused && pauseEndOf(alert.kind.id) <= dateUtil.now()
+        val paused = quiet && (chosenFor(alert).rings || ownChoiceFor(alert, dateUtil.now()).rings)
+        // Quiet by its own choice for this time of the day, and not by a pause: it rings when that changes
+        val now = dateUtil.now()
+        val ringsFrom = if (quiet && !ownChoiceFor(alert, now).rings) ringsFrom(alert, now) else 0L
+        val byNight = ringsFrom > 0L
         // Rings as usual, alarm screen and chime included, but the phone and the watch only vibrate
-        val vibrate = choice == AlertChoice.VIBRATE
+        val vibrate = choice == AlertChoice.VIBRATE || vibratesFirst(entry)
         val silenced = entry.silencedUntil > dateUtil.now()
         val dismissed = silenced && entry.hidden
         val level = when {
@@ -1258,14 +1279,14 @@ class AlertsImpl(
         if (ring && !quiet && !silenced) entry.told = alert.stage
         when {
             alert.severity == AlertSeverity.INFO     -> Unit
-            // The end of the night rings it
+            // The start or the end of the night rings it
             byNight && silenced                      -> platform.snoozed(alert, entry.silencedUntil)
 
             byNight                                  -> {
                 entry.repeatTimer?.cancel()
                 entry.repeatAt = 0L
-                entry.nightEndsAt = nightEnd(dateUtil.now())
-                entry.repeatTimer = wakeAt(entry, entry.nightEndsAt)
+                entry.ringsFrom = ringsFrom
+                entry.repeatTimer = wakeAt(entry, ringsFrom)
             }
             // The end of the pause rings it, booked so it does also when the app does not run then
             // Nothing to book when the user turns the sounds on again by hand
@@ -1640,9 +1661,15 @@ class AlertsImpl(
     /** Caller holds [lock]. What this phone does with [alert] by [choices]: [chosenFor], but Silent while its kind is paused. */
     private fun choiceFor(alert: Alert, choices: Map<String, AlertChoice> = storedChoices()): AlertChoice {
         val now = dateUtil.now()
-        val chosen = nightChoiceOf(alert.kind, now) ?: chosenFor(alert, choices)
+        val chosen = ownChoiceFor(alert, now, choices)
         val paused = !alert.kind.isProtected && (storedPauses()[alert.kind.id] ?: 0L) > now || (storedPauses()[ALL_KINDS] ?: 0L) > now
         return if (chosen.rings && paused) AlertChoice.SILENT else chosen
+    }
+
+    /** Caller holds [lock]. The user's choice for [alert] at [now], by day or by night, without a pause. */
+    private fun ownChoiceFor(alert: Alert, now: Long, choices: Map<String, AlertChoice> = storedChoices()): AlertChoice {
+        val byNight = nightChoiceOf(alert.kind, now) ?: return chosenFor(alert, choices)
+        return if (byNight == AlertChoice.VIBRATE && !platform.canVibrate) AlertChoice.RING else byNight
     }
 
     /**

@@ -3,6 +3,8 @@ package app.aaps.webui
 import app.aaps.core.interfaces.alerts.AlertChoice
 import app.aaps.core.interfaces.alerts.AlertKindCatalogue
 import app.aaps.core.interfaces.alerts.AlertNight
+import app.aaps.core.interfaces.alerts.AlertSignal
+import app.aaps.core.interfaces.alerts.AlertVibration
 import app.aaps.core.interfaces.alerts.Alerts
 import app.aaps.core.interfaces.alerts.BgAlarmRules
 import app.aaps.core.interfaces.alerts.BgAlert
@@ -18,6 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -78,5 +81,20 @@ class WebUiAlertsTest : TestBase() {
 
         verify(alerts).silenceEverything(Alerts.NO_END)
         verify(pod, never()).setSilentUntil(any())
+    }
+
+    @Test
+    fun `the vibration follows the sound from version 15 on, but not where the user chose another one`() {
+        whenever(prefs.alertStandard).thenReturn(1)
+        val urgent = AlertSignal(10, 5, 30, AlertVibration.LONG)
+        whenever(alerts.signals).thenReturn(MutableStateFlow(mapOf(BgAlert.URGENT_LOW.id to urgent, BgAlert.LOW.id to AlertSignal(5, 5, 0, AlertVibration.NONE))))
+        sut.takeNewDefaults(emptyList())
+
+        // Everything else the user has stays as it is
+        verify(alerts).setSignal(BgAlert.URGENT_LOW, urgent.copy(vibration = AlertVibration.FOLLOW))
+        verify(alerts, never()).setSignal(eq(BgAlert.LOW), any())
+        verify(alerts, never()).setOwnChoice(any(), any())
+        verify(alerts, never()).setSound(any(), any())
+        verify(prefs).alertStandard = 2
     }
 }

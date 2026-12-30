@@ -21,7 +21,10 @@ enum class AlertVibration(
     TRIPLE(longArrayOf(0, 200, 150, 200, 150, 200, 1200)),
 
     /** One long one, of 3 seconds. */
-    LONG(longArrayOf(0, 3000, 1500))
+    LONG(longArrayOf(0, 3000, 1500)),
+
+    /** One for each tone of the sound, in its rhythm: [AlertRhythm]. Also when the alert only vibrates. */
+    FOLLOW(longArrayOf())
 }
 
 /**
@@ -37,7 +40,9 @@ data class AlertSignal(
     val repeatMinutes: Int = 0,
     /** An alert that was answered, and still holds, rings again after this time, in minutes. 0: only when it gets worse. */
     val reminderMinutes: Int = 0,
-    val vibration: AlertVibration = AlertVibration.STEADY
+    val vibration: AlertVibration = AlertVibration.STEADY,
+    /** An alert that rings only vibrates for this time first, in minutes. Nobody answered then: its sound plays. 0: the sound plays at once. */
+    val vibrateFirstMinutes: Int = 0
 ) {
 
     companion object {

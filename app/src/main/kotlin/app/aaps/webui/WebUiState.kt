@@ -82,6 +82,7 @@ class WebUiState(
     private val importExportPrefs: ImportExportPrefs,
     private val pluginPermissions: PluginPermissions,
     private val objectives: Objectives,
+    private val objectiveProgress: ObjectiveProgress,
     private val iconSwitcher: AppIconSwitcher,
     private val homePrefs: WebUiPrefs,
     private val sources: WebUiSources,
@@ -240,6 +241,7 @@ class WebUiState(
                     addJsonObject { put("n", rh.gs(task.task)); put("d", task.isCompleted()); put("p", task.progress()) }
                 }
             }
+            put("kravtid", objectiveProgress.waitsForClock)
             putJsonArray("obj") { repeat(objectives.size) { addJsonObject { put("d", objectives.isAccomplished(it)); put("s", objectives.isStarted(it)) } } }
         }
     }

@@ -13,6 +13,7 @@ import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import app.aaps.core.interfaces.alerts.AlertRhythm
 import app.aaps.core.interfaces.alerts.AlertSignal
 import app.aaps.core.interfaces.alerts.AlertVibration
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -101,7 +102,7 @@ class AlarmSoundPlayerImpl(
 
     override fun playSignal(sound: AlarmSound, ownerTag: String, breakThroughDnd: Boolean, ringtoneUri: String?, vibrateOnly: Boolean, signal: AlertSignal) {
         handler.post {
-            if (vibrateOnly) doVibrate(sound, ownerTag, signal)
+            if (vibrateOnly) doVibrate(sound, ownerTag, signal, ringtoneUri)
             else doPlay(sound, ownerTag, breakThroughDnd, ringtoneUri, signal)
         }
     }
@@ -114,7 +115,7 @@ class AlarmSoundPlayerImpl(
      * The alarm vibrates in a loop and makes no sound, until [stop]: the user's Vibrate choice. On the alarm usage, so
      * it comes through Do Not Disturb as far as the Do Not Disturb profile lets alarms through, as a sound would.
      */
-    private fun doVibrate(sound: AlarmSound, ownerTag: String, signal: AlertSignal? = null) {
+    private fun doVibrate(sound: AlarmSound, ownerTag: String, signal: AlertSignal? = null, ringtoneUri: String? = null) {
         if (!vibrator(context).hasVibrator()) {
             // Not offered then, but a choice may come with settings from another phone: it rings rather than stay quiet
             aapsLogger.error(LTag.CORE, "AlarmSoundPlayer: the phone cannot vibrate, the alarm plays its sound")
@@ -122,17 +123,20 @@ class AlarmSoundPlayerImpl(
             return
         }
         // The phone may vibrate already, also in place of a sound. It continues, but now for the Vibrate choice.
-        val goesOn = vibrating && current?.ownerTag == ownerTag && current?.signal == signal
+        val goesOn = vibrating && current?.ownerTag == ownerTag && current?.signal == signal && current?.ringtoneUri == ringtoneUri && current?.sound == sound
         if (!goesOn) doStop()
-        current = Request(sound, ownerTag, vibrateOnly = true, signal = signal)
+        current = Request(sound, ownerTag, ringtoneUri = ringtoneUri, vibrateOnly = true, signal = signal)
         if (!goesOn) startVibrationLoop()
     }
+
+    /** The vibration by the rule of [request], for the sound that plays: another one when its ringtone failed. Null without a rule. */
+    private fun rhythmOf(request: Request): LongArray? = request.signal?.let { AlertRhythm.patternOf(it, request.sound, request.ringtoneUri?.takeUnless { ringtoneFailed }) }
 
     /** The vibration of an alarm, in a loop until [stop], on the alarm usage. Nothing on a phone that cannot vibrate. */
     private fun startVibrationLoop() {
         val vibrator = vibrator(context)
         if (!vibrator.hasVibrator()) return
-        vibrator.vibrateFor(VibrationEffect.createWaveform(current?.signal?.vibration?.pattern?.takeIf { it.isNotEmpty() } ?: VIBRATION_LOOP, 0), alarm = true)
+        vibrator.vibrateFor(VibrationEffect.createWaveform(current?.let { rhythmOf(it) }?.takeIf { it.isNotEmpty() } ?: VIBRATION_LOOP, 0), alarm = true)
         vibrating = true
     }
 

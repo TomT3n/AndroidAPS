@@ -1,20 +1,25 @@
 package app.aaps.ui.activities
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,37 +29,38 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.aaps.core.ui.CoreUiStrings
 import app.aaps.core.ui.compose.AapsSpacing
-import app.aaps.core.ui.compose.AapsTheme
 import app.aaps.core.ui.compose.preference.SyncBadge
 import app.aaps.core.ui.compose.stringResource
 import app.aaps.ui.UiStrings
 
 /** The sizes of the home page: its cards, its large button and its small ones. */
-private val CARD_RADIUS = 28.dp
-private val BUTTON_HEIGHT = 60.dp
-private val CHIP_HEIGHT = 48.dp
+private val CARD_RADIUS = 36.dp
+private val BUTTON_HEIGHT = 64.dp
+private val CHIP_HEIGHT = 54.dp
+
+/** Not in sp: the number is large already, and must not be cut when the user has a large font. */
+private val NUMBER_HEIGHT = 100.dp
 
 /**
- * The alarm screen: one card over a scrim, for every alarm. An icon and the title say what it is, the text says why, and the
- * buttons are the answers. The design is the user's choice of 2026-12-29: the look of the home page, one filled button for
- * the first thing to do, and quiet ones for the rest.
+ * The alarm screen, for every alarm. The sky and one colour say at a glance what it is about, the glucose stands large when the
+ * alarm is about it, and the answers are at the bottom where the thumb is. The design is the user's choice of 2026-12-30: the
+ * look of the home page.
  *
  * Two answers, and each closes the screen in one tap (decided 2026-12-17): Dismiss, the alarm goes away, a BG alarm on every
  * paired phone; and Snooze, one button per length, quiet on this phone for that long. A fault that lasts has no Dismiss.
@@ -70,13 +76,14 @@ fun ErrorScreen(
     title: String,
     status: String,
     icon: ImageVector = Icons.Filled.Warning,
-    /** Red for an alarm. False: amber, for what can wait a little. */
-    urgent: Boolean = true,
+    tone: AlarmTone = AlarmTone.LOW,
+    /** The glucose the alarm is about. Null: the icon is there in its place. */
+    glucose: AlarmGlucose? = null,
     /** Dismiss: the alarm goes away. Null: no such button, for a fault that lasts. */
     onDismiss: (() -> Unit)? = null,
     /** Dismiss is for every paired phone: its button has the phone badge. */
     dismissesEverywhere: Boolean = false,
-    /** What deals with the cause, for example "clear the alarm on the patch", shown first. Null: no such button. */
+    /** What deals with the cause, for example "clear the alarm on the patch": the main button. Null: no such button. */
     actionLabel: String? = null,
     onAction: () -> Unit = {},
     /**
@@ -92,48 +99,59 @@ fun ErrorScreen(
     silenceLengths: List<Int> = emptyList(),
     onSilenceFor: (minutes: Int) -> Unit = {}
 ) {
-    Box(
+    val look = alarmLook(tone)
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .clickable(enabled = false) { }
-            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.55f)),
-        contentAlignment = Alignment.Center
+            .background(look.sky)
+            .windowInsetsPadding(WindowInsets.safeDrawing),
+        contentAlignment = Alignment.TopCenter
     ) {
-        Card(
+        // As high as the screen, and it scrolls when a large font needs more: no answer may be out of reach
+        Column(
             modifier = Modifier
-                .padding(horizontal = 20.dp, vertical = 24.dp)
+                .verticalScroll(rememberScrollState())
+                .heightIn(min = maxHeight)
                 .widthIn(max = 480.dp)
-                .fillMaxWidth(),
-            shape = RoundedCornerShape(CARD_RADIUS),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest, contentColor = MaterialTheme.colorScheme.onSurface),
-            elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+                .fillMaxWidth()
+                .padding(20.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // It scrolls when a large font needs more than the screen: no answer may be out of reach
-            Column(
-                modifier = Modifier
-                    .verticalScroll(rememberScrollState())
-                    .padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    val tint = if (urgent) MaterialTheme.colorScheme.error else AapsTheme.generalColors.statusWarning
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .background(if (urgent) MaterialTheme.colorScheme.errorContainer else tint.copy(alpha = 0.16f), CircleShape)
-                    ) {
-                        Icon(icon, contentDescription = null, tint = if (urgent) MaterialTheme.colorScheme.onErrorContainer else tint, modifier = Modifier.size(26.dp))
+            Spacer(Modifier.size(1.dp))
+            What(title, status, icon, glucose, look)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                if (silenceLengths.size == 1) {
+                    val minutes = silenceLengths.first()
+                    WideButton(look, filled = actionLabel == null && onDismiss == null, onClick = { onSilenceFor(minutes) }) {
+                        ButtonText(stringResource(CoreUiStrings.alarm_silence_for, durationText(minutes)))
                     }
-                    Text(title, fontSize = 22.sp, lineHeight = 27.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                } else if (silenceLengths.isNotEmpty()) {
+                    Text(stringResource(CoreUiStrings.alarm_silence_for_label), fontSize = 15.sp, color = look.dim)
+                    Row(horizontalArrangement = Arrangement.spacedBy(AapsSpacing.medium), modifier = Modifier.fillMaxWidth()) {
+                        silenceLengths.forEach { minutes ->
+                            // Not cut on a phone 360 dp wide (2026-12-17): with a large font the text goes on in a second line
+                            Button(
+                                onClick = { onSilenceFor(minutes) },
+                                colors = look.quietColors(),
+                                shape = CircleShape,
+                                contentPadding = PaddingValues(AapsSpacing.medium),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = CHIP_HEIGHT)
+                            ) { ButtonText(durationText(minutes)) }
+                        }
+                    }
                 }
 
-                if (status.isNotEmpty()) Text(status, fontSize = 16.sp, lineHeight = 23.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-                Spacer(Modifier.size(2.dp))
+                if (onDismiss != null) WideButton(look, filled = actionLabel == null, onClick = onDismiss) {
+                    ButtonText(stringResource(CoreUiStrings.dismiss))
+                    EveryPhoneBadge(dismissesEverywhere)
+                }
 
                 // The button that acts on the cause, not only on the sound
-                if (actionLabel != null) WideButton(filled = true, enabled = !actionRunning, onClick = onAction) {
+                if (actionLabel != null) WideButton(look, filled = true, enabled = !actionRunning, onClick = onAction) {
                     if (actionRunning) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(AapsSpacing.smallIconSize),
@@ -144,56 +162,58 @@ fun ErrorScreen(
                     }
                     ButtonText(actionLabel)
                 }
-
-                if (onDismiss != null) WideButton(filled = actionLabel == null, onClick = onDismiss) {
-                    ButtonText(stringResource(CoreUiStrings.dismiss))
-                    EveryPhoneBadge(dismissesEverywhere)
-                }
-
-                if (silenceLengths.size == 1) {
-                    val minutes = silenceLengths.first()
-                    WideButton(filled = actionLabel == null && onDismiss == null, onClick = { onSilenceFor(minutes) }) {
-                        ButtonText(stringResource(CoreUiStrings.alarm_silence_for, durationText(minutes)))
-                    }
-                } else if (silenceLengths.isNotEmpty()) {
-                    Text(
-                        text = stringResource(CoreUiStrings.alarm_silence_for_label),
-                        fontSize = 15.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(AapsSpacing.medium), modifier = Modifier.fillMaxWidth()) {
-                        silenceLengths.forEach { minutes ->
-                            // Not cut on a phone 360 dp wide (2026-12-17): with a large font the text goes on in a second line
-                            Button(
-                                onClick = { onSilenceFor(minutes) },
-                                colors = quietColors(),
-                                shape = CircleShape,
-                                contentPadding = PaddingValues(AapsSpacing.medium),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = CHIP_HEIGHT)
-                            ) { ButtonText(durationText(minutes)) }
-                        }
-                    }
-                }
             }
         }
     }
 }
 
+/** What rings: the glucose or an icon, its name, and why. */
 @Composable
-private fun quietColors(): ButtonColors =
-    ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh, contentColor = MaterialTheme.colorScheme.onSurface)
+private fun What(title: String, status: String, icon: ImageVector, glucose: AlarmGlucose?, look: AlarmLook) = Column(
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(14.dp),
+    modifier = Modifier.padding(vertical = 20.dp)
+) {
+    if (glucose == null) Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(76.dp)
+            .background(look.accent, CircleShape)
+    ) { Icon(icon, contentDescription = null, tint = look.onAccent, modifier = Modifier.size(36.dp)) }
+    val shape = RoundedCornerShape(CARD_RADIUS)
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(look.card, shape)
+            .border(1.dp, look.cardEdge, shape)
+            .padding(horizontal = 20.dp, vertical = 26.dp)
+    ) {
+        if (glucose != null) {
+            val size = with(LocalDensity.current) { NUMBER_HEIGHT.toSp() }
+            Text(
+                glucose.text, fontSize = size, lineHeight = size, fontWeight = FontWeight.Medium, color = look.accent, maxLines = 1, softWrap = false,
+                textDecoration = if (glucose.old) TextDecoration.LineThrough else null
+            )
+            Text(glucose.unit, fontSize = 16.sp, color = look.dim)
+        }
+        Text(title, fontSize = 28.sp, lineHeight = 33.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, color = look.ink)
+        if (status.isNotEmpty()) Text(status, fontSize = 17.sp, lineHeight = 24.sp, textAlign = TextAlign.Center, color = look.dim)
+    }
+}
+
+@Composable
+private fun AlarmLook.quietColors(): ButtonColors = ButtonDefaults.buttonColors(containerColor = quiet, contentColor = ink)
 
 @Composable
 private fun ButtonText(text: String) = Text(text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
 
 @Composable
-private fun WideButton(filled: Boolean, enabled: Boolean = true, onClick: () -> Unit, content: @Composable () -> Unit) = Button(
+private fun WideButton(look: AlarmLook, filled: Boolean, enabled: Boolean = true, onClick: () -> Unit, content: @Composable () -> Unit) = Button(
     onClick = onClick,
     enabled = enabled,
-    colors = if (filled) ButtonDefaults.buttonColors() else quietColors(),
+    colors = if (filled) ButtonDefaults.buttonColors(containerColor = look.main, contentColor = look.onMain) else look.quietColors(),
     shape = RoundedCornerShape(BUTTON_HEIGHT / 2),
     modifier = Modifier
         .fillMaxWidth()

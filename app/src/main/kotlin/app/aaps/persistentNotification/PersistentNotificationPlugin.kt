@@ -59,6 +59,7 @@ import app.aaps.core.utils.DeferredForegroundStart
 import app.aaps.plugins.main.R
 import app.aaps.webui.BluetoothGuard
 import app.aaps.webui.PodGuard
+import app.aaps.webui.ObjectiveProgress
 import app.aaps.webui.PodReminder
 import app.aaps.webui.SplitDose
 import app.aaps.webui.WebUiPrefs
@@ -125,6 +126,7 @@ class PersistentNotificationPlugin(
     private val splitDose: SplitDose,
     private val bluetoothGuard: BluetoothGuard,
     private val podReminder: PodReminder,
+    private val objectiveProgress: ObjectiveProgress,
     notificationManager: NotificationManager
 ) : PluginBase(
     PluginDescription()
@@ -170,6 +172,7 @@ class PersistentNotificationPlugin(
         newScope.launch { splitDose.tellInterrupted() }
         newScope.launch { bluetoothGuard.watch() }
         newScope.launch { podReminder.watch() }
+        newScope.launch { objectiveProgress.watch() }
         // A new reading is shown as soon as it is stored. Its arrow and its change follow when they are worked out
         persistenceLayer.observeChanges(GV::class).map { }
             .collectResilient(newScope, aapsLogger, LTag.CORE) { triggerNotificationUpdate() }

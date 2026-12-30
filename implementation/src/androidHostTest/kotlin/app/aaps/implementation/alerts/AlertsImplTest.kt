@@ -3287,4 +3287,84 @@ class AlertsImplTest : TestBase() {
         assertThat(sut.signals.value[BgAlert.LOW.id]).isEqualTo(AlertSignal(10, 5, 0, AlertVibration.LONG))
         assertThat(sut.night.value).isEqualTo(night)
     }
+
+    @Test
+    fun `a kind that is silent in the day rings at night`() {
+        val from = (minuteNow() + 30) % 1440
+        sut.setChoice(BgAlert.HIGH, AlertChoice.SILENT)
+        sut.setNight(AlertNight(true, from, (from + 60) % 1440, mapOf(BgAlert.HIGH.id to AlertChoice.RING)))
+        signal(BgAlert.HIGH, repeat = 5)
+        sut.raise(of(BgAlert.HIGH, AlertSeverity.WARNING))
+        assertThat(alertPlatform.chimes).isEmpty()
+        repeat(28) { passes(1 * minutes) }
+        assertThat(alertPlatform.chimes).isEmpty()
+        // It is still high when the night starts
+        repeat(3) { passes(1 * minutes) }
+        assertThat(alertPlatform.chimes).containsExactly("k")
+        // Nobody answers: again and again, and not after the night
+        repeat(58) { passes(1 * minutes) }
+        val atNight = alertPlatform.chimes.size
+        assertThat(atNight).isAtLeast(10)
+        repeat(60) { passes(1 * minutes) }
+        assertThat(alertPlatform.chimes.size).isAtMost(atNight + 1)
+    }
+
+    @Test
+    fun `a kind that is silent by day and by night never rings`() {
+        val from = (minuteNow() + 30) % 1440
+        sut.setChoice(BgAlert.HIGH, AlertChoice.SILENT)
+        sut.setNight(AlertNight(true, from, (from + 60) % 1440, mapOf(BgAlert.HIGH.id to AlertChoice.SILENT)))
+        sut.raise(of(BgAlert.HIGH, AlertSeverity.WARNING))
+        repeat(26 * 6) { passes(10 * minutes) }
+        assertThat(alertPlatform.chimes).isEmpty()
+    }
+
+    @Test
+    fun `a pause holds at night too, and its end rings`() {
+        val from = minuteNow()
+        sut.setChoice(BgAlert.HIGH, AlertChoice.SILENT)
+        sut.setNight(AlertNight(true, from, (from + 120) % 1440, mapOf(BgAlert.HIGH.id to AlertChoice.RING)))
+        sut.silenceEverything(now + 30 * minutes)
+        scope.runCurrent()
+        sut.raise(of(BgAlert.HIGH, AlertSeverity.WARNING))
+        passes(29 * minutes)
+        assertThat(alertPlatform.chimes).isEmpty()
+        passes(1 * minutes)
+        assertThat(alertPlatform.chimes).containsExactly("k")
+    }
+
+    @Test
+    fun `an alarm that vibrates first plays its sound when nobody answers`() {
+        sut.setSignal(BgAlert.URGENT_LOW, AlertSignal(10, 5, 30, AlertVibration.FOLLOW, vibrateFirstMinutes = 5))
+        val since = now
+        val reading = { text: String -> Alert(kind = BgAlert.URGENT_LOW, key = "k", severity = AlertSeverity.CRITICAL, title = TextRef.Literal("t"), text = TextRef.Literal(text), raisedAt = since, lifetime = AlertLifetime.CONDITION) }
+        sut.raise(reading("3.0"))
+        assertThat(systemPlatform.soundingKey).isNotNull()
+        assertThat(notificationManager.notifications.value.single().vibrateOnly).isTrue()
+        // A new reading does not put the sound off
+        passes(4 * minutes)
+        sut.raise(reading("2.8"))
+        passes(58_000L)
+        assertThat(notificationManager.notifications.value.single().vibrateOnly).isTrue()
+        passes(2_000L)
+        assertThat(systemPlatform.soundingKey).isNotNull()
+        assertThat(notificationManager.notifications.value.single().vibrateOnly).isFalse()
+
+        // Answered: the reminder starts with the vibration again
+        sut.silence(BgAlert.SOURCE, "k", 30)
+        passes(30 * minutes)
+        assertThat(systemPlatform.soundingKey).isNotNull()
+        assertThat(notificationManager.notifications.value.single().vibrateOnly).isTrue()
+    }
+
+    @Test
+    fun `an alarm that vibrates first plays its sound at that time also when it repeats less often`() {
+        sut.setSignal(BgAlert.URGENT_LOW, AlertSignal(10, 0, 30, AlertVibration.FOLLOW, vibrateFirstMinutes = 5))
+        sut.raise(of(BgAlert.URGENT_LOW, AlertSeverity.CRITICAL))
+        passes(10_000L)
+        assertThat(systemPlatform.soundingKey).isNull()
+        passes(5 * minutes)
+        assertThat(alertPlatform.ringingKeys).containsExactly("k")
+        assertThat(notificationManager.notifications.value.single().vibrateOnly).isFalse()
+    }
 }

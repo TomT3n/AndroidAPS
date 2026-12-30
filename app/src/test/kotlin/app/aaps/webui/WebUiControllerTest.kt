@@ -74,7 +74,7 @@ class WebUiControllerTest : TestBase() {
         state = mock(), executor = executor, bolusWizard = { mock() }, persistenceLayer = persistence, iobCobCalculator = mock(), profileFunction = profiles, profileRepository = mock(), profileUtil = mock(),
         loop = mock(), commandQueue = queue, bolusProgressData = progress, splitDose = split, activePlugin = mock(), notificationManager = mock(), alerts = mock(), alertSettings = mock(),
         sources = mock(), foodTable = mock(), reports = mock(), insulinManager = mock(), importExportPrefs = mock(), iconSwitcher = mock(), homePrefs = prefs, tddCalculator = mock(), uel = mock(),
-        panel = mock(), podGuard = mock(), podReminder = reminder, ownSounds = mock(), dryRun = mock(), preferences = settings, rxBus = mock(), dateUtil = dateUtil, aapsLogger = aapsLogger, appScope = CoroutineScope(Dispatchers.Default), podControls = pods
+        panel = mock(), podGuard = mock(), podReminder = reminder, ownSounds = mock(), objectiveProgress = mock(), preferences = settings, rxBus = mock(), dateUtil = dateUtil, aapsLogger = aapsLogger, appScope = CoroutineScope(Dispatchers.Default), podControls = pods
     )
 
     private fun call(method: String, arguments: String): JsonObject = runBlocking { Json.parseToJsonElement(sut.call(method, arguments, host)).jsonObject }

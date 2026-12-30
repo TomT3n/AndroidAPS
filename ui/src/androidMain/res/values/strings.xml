@@ -422,6 +422,7 @@
     <string name="alert_group_its_alerts" comment="Button in a group of the alert settings: shows or hides the list of the alerts in the group, each with its level. %1$d=how many alerts, for example: 12">Its alerts (%1$d)</string>
     <string name="alarm_button_every_phone" comment="Read aloud after the word Dismiss on the button of a glucose alarm: the alarm goes away on every paired phone, not only on this one. On the screen it is a small picture of a phone">On every phone</string>
     <string name="alarm_turn_on_bluetooth">Turn on Bluetooth</string>
+    <string name="alarm_take_carbs">Take fast-acting carbs.</string>
     <string name="alarm_because_bluetooth_off" comment="Text on the alarm screen while Bluetooth of the phone is off. %1$s=the text of the alarm. Example: No BG reading since 15:43, because Bluetooth is off on the phone.">%1$s, because Bluetooth is off on the phone.</string>
     <string name="alert_kind_sound" comment="Label before the sound an alert kind plays on this phone">Sound</string>
     <string name="alert_kind_sound_own" comment="Sound choice of an alert kind: the sound the alert itself asks for, as before">Its own sound</string>

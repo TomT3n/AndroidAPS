@@ -153,7 +153,7 @@ class WebUiController(
     private val podGuard: PodGuard,
     private val podReminder: PodReminder,
     private val ownSounds: OwnSounds,
-    private val dryRun: DryRun,
+    private val objectiveProgress: ObjectiveProgress,
     private val preferences: Preferences,
     private val rxBus: RxBus,
     private val dateUtil: DateUtil,
@@ -248,6 +248,8 @@ class WebUiController(
             no("Noe gikk galt i appen. Prøv igjen.").toString()
         } finally {
             changed()
+            // It may have been the last task of a goal
+            if (method in GOAL_TASKS) appScope.launch { objectiveProgress.look() }
         }
     }
 
@@ -270,7 +272,6 @@ class WebUiController(
         "godta"    -> acceptSuggestion(host)
         // The page shows the last calculation and the reason for it, as the Loop screen of AAPS does
         "beregning" -> { preferences.put(BooleanNonKey.ObjectivesLoopUsed, true); ok() }
-        "provekjor" -> tryLoop(a)
         "autosens" -> { useOwnSettings(); preferences.put(BooleanKey.ApsUseAutosens, a.getValue("v").jsonPrimitive.boolean); ok() }
         "profil"   -> saveProfile(a, host)
         "grense"   -> saveLimit(a, host)
@@ -597,32 +598,6 @@ class WebUiController(
         if (loop.lastRun?.lastAPSRun != shown) return no("Det kom et nytt forslag. Se over det først.")
         uel.log(Action.ACCEPTS_TEMP_BASAL, Sources.Overview)
         return onAppScope { loop.acceptChangeRequest()?.let { no(it) } ?: ok() }
-    }
-
-    /** What the loop would do with a made-up person. Nothing of it reaches the pod or the log. */
-    private suspend fun tryLoop(a: JsonObject): JsonObject {
-        val profile = profileFunction.getProfile() ?: return no("Ingen aktiv dosering. Velg en profil først.")
-        val style = DryRun.Style.entries.firstOrNull { it.name == a.text("m") } ?: return no("Ukjent valg.")
-        val person = DryRun.Person.of(
-            profile, preferences.get(DoubleKey.ApsSmbMaxIob), preferences.get(DoubleKey.ApsMaxBasal), profileUtil.convertToMgdlDetect(preferences.get(UnitDoubleKey.ApsLgsThreshold))
-        )
-        val scene = DryRun.Scene(
-            DryRun.mgdl(a.getValue("bg").jsonPrimitive.double), a.getValue("d").jsonPrimitive.double.coerceIn(-1.0, 1.0) * Constants.MMOLL_TO_MGDL,
-            a.int("g").coerceIn(0, 200), a.getValue("e").jsonPrimitive.double.coerceIn(0.0, 30.0)
-        )
-        val steps = dryRun.run(person, scene, style, dateUtil.now())
-        return buildJsonObject {
-            put("ok", true)
-            put("basal", person.basal)
-            putJsonArray("s") {
-                steps.forEach { step ->
-                    addJsonArray {
-                        add(step.minute); add(WebUiRules.round1(step.glucose * Constants.MGDL_TO_MMOLL)); add(WebUiRules.round1(step.without * Constants.MGDL_TO_MMOLL))
-                        add(WebUiRules.round2(step.basal)); add(WebUiRules.round2(step.smb)); add(WebUiRules.round2(step.iob)); add(step.reason)
-                    }
-                }
-            }
-        }
     }
 
     private suspend fun saveProfile(a: JsonObject, host: Host): JsonObject {
@@ -1045,7 +1020,7 @@ class WebUiController(
     /** How an alert rings, as the page sends it, or null when it did not send it. */
     private fun signalOf(a: JsonObject): AlertSignal? {
         val vibration = AlertVibration.entries.firstOrNull { it.name == a["rv"]?.jsonPrimitive?.contentOrNull } ?: return null
-        return AlertSignal(a.int("rs").coerceIn(0, 120), a.int("rg").coerceIn(0, 120), a.int("rp").coerceIn(0, 240), vibration)
+        return AlertSignal(a.int("rs").coerceIn(0, 120), a.int("rg").coerceIn(0, 120), a.int("rp").coerceIn(0, 240), vibration, a["rf"]?.jsonPrimitive?.intOrNull?.coerceIn(0, 30) ?: 0)
     }
 
     private fun JsonObject.ids(): List<String> = getValue("ids").jsonArray.map { it.jsonPrimitive.content }
@@ -1146,6 +1121,9 @@ class WebUiController(
     private fun JsonObject.int(key: String): Int = getValue(key).jsonPrimitive.double.roundToInt()
 
     private companion object {
+
+        /** The calls that a goal of AAPS asks the user to make. */
+        val GOAL_TASKS = setOf("behov", "modus", "maal", "beregning")
 
         const val POD = "pod"
         const val RUNNING = "run"

@@ -12,7 +12,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.DatagramPacket
 import java.net.DatagramSocket
+import java.net.HttpURLConnection
 import java.net.InetAddress
+import java.net.URL
 import java.security.SecureRandom
 
 /**
@@ -82,7 +84,9 @@ class JvmSntpClient(
             SntpClient.NtpResult(success = false, networkConnected = false, time = 0)
         } else {
             aapsLogger.debug("Time detection started")
-            val success = requestTime(localeDependentSetting.ntpServer, 5000)
+            // One server that does not answer says nothing about the clock. Some networks let no time request through at all,
+            // so the last way is the date of an answer over HTTPS
+            val success = (listOf(localeDependentSetting.ntpServer) + MORE_SERVERS).any { requestTime(it, TIMEOUT_MS) } || PAGES.any { requestPageTime(it) }
             val time = ntpTime + elapsedRealtime() - ntpTimeReference
             aapsLogger.debug("Time detection ended: $success ${dateUtil.dateAndTimeString(ntpTime)}")
             SntpClient.NtpResult(success = success, networkConnected = true, time = time)
@@ -96,33 +100,62 @@ class JvmSntpClient(
      * @param timeout network timeout in milliseconds.
      * @return true if the transaction was successful.
      */
-    @Suppress("SameParameterValue")
     @Synchronized protected fun requestTime(host: String, timeout: Int): Boolean {
         try {
-            val socket = DatagramSocket()
-            socket.soTimeout = timeout
-            val address = InetAddress.getByName(host)
+            // Closed also when no answer comes
+            DatagramSocket().use { socket ->
+                socket.soTimeout = timeout
+                val address = InetAddress.getByName(host)
 
-            // Read both clocks together: the wall clock goes into the packet, the monotonic one is
-            // what the latency correction is measured against.
-            val requestTime = System.currentTimeMillis()
-            val requestTicks = elapsedRealtime()
-            val buffer = SntpPacket.buildRequest(requestTime, SecureRandom().nextInt(256))
-            socket.send(DatagramPacket(buffer, buffer.size, address, SntpPacket.NTP_PORT))
+                // Read both clocks together: the wall clock goes into the packet, the monotonic one is
+                // what the latency correction is measured against.
+                val requestTime = System.currentTimeMillis()
+                val requestTicks = elapsedRealtime()
+                val buffer = SntpPacket.buildRequest(requestTime, SecureRandom().nextInt(256))
+                socket.send(DatagramPacket(buffer, buffer.size, address, SntpPacket.NTP_PORT))
 
-            // The response is read back into the same array the request was sent from, as before.
-            socket.receive(DatagramPacket(buffer, buffer.size))
-            val responseTicks = elapsedRealtime()
-            socket.close()
+                // The response is read back into the same array the request was sent from, as before.
+                socket.receive(DatagramPacket(buffer, buffer.size))
+                val responseTicks = elapsedRealtime()
 
-            val timing = SntpPacket.parseResponse(buffer, requestTime, requestTicks, responseTicks)
-            ntpTime = timing.ntpTime
-            ntpTimeReference = timing.ntpTimeReference
-            this.roundTripTime = timing.roundTripTime
+                val timing = SntpPacket.parseResponse(buffer, requestTime, requestTicks, responseTicks)
+                ntpTime = timing.ntpTime
+                ntpTimeReference = timing.ntpTimeReference
+                this.roundTripTime = timing.roundTripTime
+            }
         } catch (e: Exception) {
             aapsLogger.debug("request time failed: $e")
             return false
         }
         return true
+    }
+
+    /** The date in the answer of [address], exact to the second. False when it did not answer. */
+    @Synchronized protected fun requestPageTime(address: String): Boolean = try {
+        val page = URL(address).openConnection() as HttpURLConnection
+        try {
+            page.requestMethod = "HEAD"
+            page.connectTimeout = TIMEOUT_MS
+            page.readTimeout = TIMEOUT_MS
+            page.useCaches = false
+            val date = page.date
+            if (date > 0L) {
+                ntpTime = date
+                ntpTimeReference = elapsedRealtime()
+            }
+            date > 0L
+        } finally {
+            page.disconnect()
+        }
+    } catch (e: Exception) {
+        aapsLogger.debug("request time from a page failed: $e")
+        false
+    }
+
+    private companion object {
+
+        const val TIMEOUT_MS = 3000
+        val MORE_SERVERS = listOf("time.cloudflare.com", "pool.ntp.org", "time.apple.com")
+        val PAGES = listOf("https://www.google.com", "https://www.cloudflare.com")
     }
 }

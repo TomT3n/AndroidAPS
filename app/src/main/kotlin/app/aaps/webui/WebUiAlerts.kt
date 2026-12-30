@@ -11,6 +11,7 @@ import app.aaps.core.interfaces.alerts.AlertSection
 import app.aaps.core.interfaces.alerts.AlertSeverity
 import app.aaps.core.interfaces.alerts.AlertSignal
 import app.aaps.core.interfaces.alerts.AlertSound
+import app.aaps.core.interfaces.alerts.AlertVibration
 import app.aaps.core.interfaces.alerts.Alerts
 import app.aaps.core.interfaces.alerts.BgAlarmRule
 import app.aaps.core.interfaces.alerts.BgAlarmRules
@@ -71,6 +72,7 @@ class WebUiAlerts(
             put("rg", signal.repeatMinutes)
             put("rp", signal.reminderMinutes)
             put("rv", signal.vibration.name)
+            put("rf", signal.vibrateFirstMinutes)
             put("nt", night?.name)
             when (sound) {
                 is AlertSound.Bundled  -> { put("l", sound.sound.name); put("ln", null as String?) }
@@ -170,7 +172,8 @@ class WebUiAlerts(
     fun setNightChoice(id: String, choice: AlertChoice?) {
         val kind = kind(id) ?: return
         val night = alerts.night.value
-        alerts.setNight(night.copy(choices = if (choice == null) night.choices - kind.id else night.choices + (kind.id to choice)))
+        val ids = (JOINED[kind].orEmpty() + kind).map { it.id }
+        alerts.setNight(night.copy(choices = if (choice == null) night.choices - ids.toSet() else night.choices + ids.associateWith { choice }))
     }
 
     fun setNight(on: Boolean, from: Int, to: Int) = alerts.setNight(alerts.night.value.copy(enabled = on, fromMinute = from.coerceIn(0, 1439), toMinute = to.coerceIn(0, 1439)))
@@ -258,10 +261,13 @@ class WebUiAlerts(
         }
     }
 
-    /** Once for version 13: every alert that has a standard takes it. */
+    /** Once on each phone. Version 13: every alert that has a standard takes it. Version 15: the vibration follows the sound. */
     fun takeNewDefaults(own: List<OwnSounds.Known>) {
         if (homePrefs.alertStandard >= STANDARD) return
-        reset(own)
+        if (homePrefs.alertStandard < 1) reset(own)
+        else AlertDefaults.all.keys.forEach { kind ->
+            alerts.signals.value[kind.id]?.takeIf { it.vibration == AlertDefaults.oldVibration(kind) }?.let { alerts.setSignal(kind, it.copy(vibration = AlertVibration.FOLLOW)) }
+        }
         homePrefs.alertStandard = STANDARD
     }
 
@@ -270,7 +276,7 @@ class WebUiAlerts(
     private companion object {
 
         /** One more when the standard changes, so every phone takes it one time. */
-        const val STANDARD = 1
+        const val STANDARD = 2
         const val SOUND = "Lyd"
         const val VIBRATE = "Vibrer"
         const val SILENT = "Stille"

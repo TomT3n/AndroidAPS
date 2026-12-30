@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.vector.ImageVector
 import app.aaps.core.data.ue.Action
@@ -23,6 +24,7 @@ import app.aaps.core.interfaces.alerts.AlertSeverity
 import app.aaps.core.interfaces.alerts.Alerts
 import app.aaps.core.interfaces.alerts.BgAlert
 import app.aaps.core.interfaces.alerts.CoreAlert
+import app.aaps.core.interfaces.InterfacesStrings
 import app.aaps.core.interfaces.logging.UserEntryLogger
 import app.aaps.core.interfaces.ui.UiInteraction
 import app.aaps.core.ui.CoreUiStrings
@@ -58,6 +60,7 @@ private const val NEXT_ALARM_MS = 2_000L
  *   answers here and when the alert ends or is answered without this screen.
  * @param onTurnOnBluetooth not null while Bluetooth of the phone is off. An alert that comes from that says so, and has the
  *   button that turns it on.
+ * @param glucose the newest reading, asked again for each new text of the alarm. It stands large when the alarm is about it.
  */
 @Composable
 fun AlertScreen(
@@ -66,7 +69,8 @@ fun AlertScreen(
     key: String,
     uel: UserEntryLogger,
     onClose: () -> Unit,
-    onTurnOnBluetooth: (() -> Unit)? = null
+    onTurnOnBluetooth: (() -> Unit)? = null,
+    glucose: suspend () -> AlarmGlucose? = { null }
 ) {
     val active by alerts.active.collectAsState()
     val alert = active.firstOrNull { it.source == source && it.key == key }
@@ -89,7 +93,15 @@ fun AlertScreen(
     val lasts = alert.lifetime == AlertLifetime.CONDITION
     val turnOn = onTurnOnBluetooth.takeIf { alert.action == null && alert.kind in NEEDS_BLUETOOTH }
     val plain = alert.text?.let { stringResource(it) }
-    val text = if (plain != null && turnOn != null && alert.kind == BgAlert.STALE) stringResource(UiStrings.alarm_because_bluetooth_off, plain) else plain
+    val aboutGlucose = alert.kind is BgAlert
+    // Its place is kept while it is read, for a moment only
+    val reading by produceState(if (aboutGlucose) AlarmGlucose("–", "", "") else null, alert) { value = if (aboutGlucose) glucose() else null }
+    val shown = reading?.let { AlarmGlucose(it.text, it.unit, it.withUnit, old = alert.kind == BgAlert.STALE) }
+    val onlyValue = shown != null && plain == stringResource(InterfacesStrings.bg_alarm_text, shown.withUnit)
+    val text = if (onlyValue) {
+        // The value stands above already
+        if (alert.kind == BgAlert.LOW || alert.kind == BgAlert.URGENT_LOW) stringResource(UiStrings.alarm_take_carbs) else null
+    } else if (plain != null && turnOn != null && alert.kind == BgAlert.STALE) stringResource(UiStrings.alarm_because_bluetooth_off, plain) else plain
     // Opened again from its card while it is silenced: the screen says until when, as the card does
     val silenced = alerts.silenceNote(source, key)
 
@@ -101,7 +113,12 @@ fun AlertScreen(
             else             -> stringResource(CoreUiStrings.alarm_card_silenced, text, silenced)
         },
         icon = iconOf(alert.kind),
-        urgent = alert.severity == AlertSeverity.CRITICAL,
+        tone = when (alert.kind) {
+            BgAlert.STALE                                                     -> AlarmTone.NO_VALUE
+            BgAlert.HIGH, BgAlert.PERSISTENT_HIGH, BgAlert.RISING_FAST        -> AlarmTone.HIGH
+            else                                                              -> if (alert.severity == AlertSeverity.CRITICAL || aboutGlucose) AlarmTone.LOW else AlarmTone.HIGH
+        },
+        glucose = shown,
         // A fault that lasts has none: it is silenced, or its cause is dealt with
         onDismiss = if (alert.canDismiss) {
             {

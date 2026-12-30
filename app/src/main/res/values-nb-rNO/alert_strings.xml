@@ -68,6 +68,7 @@
     <string name="alarm_tone_reminder">Myk tone</string>
     <string name="bluetooth_off">Bluetooth er av på telefonen</string>
     <string name="bluetooth_off_pump">Bluetooth er av på telefonen. Slå det på: appen når ikke podden.</string>
+    <string name="alarm_take_carbs">Ta hurtigvirkende karbohydrater.</string>
     <string name="alarm_turn_on_bluetooth">Slå på Bluetooth</string>
     <string name="alarm_because_bluetooth_off">%1$s, fordi Bluetooth er av på telefonen.</string>
     <string name="alert_kind_pump_driver_alarm">Alarm fra podden</string>

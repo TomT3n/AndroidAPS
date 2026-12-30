@@ -17,6 +17,7 @@ import android.os.Looper
 import android.os.VibrationEffect
 import androidx.core.app.NotificationCompat
 import app.aaps.core.interfaces.alerts.AlertSignal
+import app.aaps.core.interfaces.alerts.AlertRhythm
 import app.aaps.core.interfaces.alerts.AlertVibration
 import app.aaps.core.interfaces.alerts.EatReminder
 import app.aaps.core.interfaces.logging.AAPSLogger
@@ -437,7 +438,7 @@ class AlarmNotificationManager(
         if (signal != null) {
             val played = !quiet && (ringtoneUri != null && playRingtoneOnce(ringtoneUri, overrideDnd) || playRingtoneOnce(uriOf(sound), overrideDnd))
             // It vibrates when it has no sound, also when the user chose no vibration with the sound
-            val pattern = signal.vibration.pattern.takeIf { it.isNotEmpty() } ?: AlertVibration.STEADY.pattern.takeIf { !played }
+            val pattern = AlertRhythm.patternOf(signal, sound, ringtoneUri).takeIf { it.isNotEmpty() } ?: AlertVibration.STEADY.pattern.takeIf { !played }
             pattern?.let { vibrator(context).vibrateFor(VibrationEffect.createWaveform(it, -1), alarm = overrideDnd) }
             notifyAlert(alertKey, alertBuilder(notification, CHANNEL_STILL, critical = false).build(), "signal: ${notification.title}")
             return CHANNEL_STILL
