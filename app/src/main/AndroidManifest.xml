@@ -17,7 +17,6 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
 
     <uses-permission-sdk-23 android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
@@ -34,6 +33,7 @@
     <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />
     <uses-permission android:name="android.permission.ACCESS_ADSERVICES_ATTRIBUTION" tools:node="remove" />
     <uses-permission android:name="android.permission.ACCESS_ADSERVICES_AD_ID" tools:node="remove" />
+    <uses-permission android:name="com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE" tools:node="remove" />
 
     <!-- Android Auto answers here whether the phone is on the screen of a car (CarConnection). -->
     <queries>
@@ -52,6 +52,22 @@
         android:supportsRtl="true"
         android:theme="@style/AppTheme.Launcher">
         <profileable android:shell="true" />
+
+        <!-- This app sends no usage data and no crash reports, also not before the first line of its own code runs. -->
+        <meta-data
+            android:name="firebase_analytics_collection_deactivated"
+            android:value="true" />
+        <meta-data
+            android:name="firebase_crashlytics_collection_enabled"
+            android:value="false" />
+
+        <!-- Screens of the preview tool of Android Studio. A library brings them, and the app does not use them. -->
+        <activity
+            android:name="androidx.compose.ui.tooling.PreviewActivity"
+            tools:node="remove" />
+        <activity
+            android:name="org.jetbrains.androidx.compose.ui.tooling.PreviewActivity"
+            tools:node="remove" />
 
         <!-- Samsung One UI 7+ shows the persistent notification in its own "Live Notifications"
              drawer section and lock-screen "Now Bar" through a proprietary mechanism, separate

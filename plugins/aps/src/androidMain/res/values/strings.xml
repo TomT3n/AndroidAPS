@@ -3,17 +3,14 @@
     <!--Autotune-->
     <string name="dyn_isf_adjust_title" formatted="false">DynamicISF Adjustment Factor %</string>
     <string name="openapssmb">OpenAPS SMB</string>
-    <string name="openaps_smb_dynamic_isf">Dynamic ISF</string>
     <string name="openaps_auto_isf">Auto ISF</string>
     <string name="openapsma_disabled">Plugin is disabled</string>
     <string name="openapsma_no_glucose_data">No glucose data available</string>
     <string name="openaps_no_as_data">No autosens data available</string>
-    <string name="dynisf_shortname">DYNISF</string>
     <string name="openapsama">OpenAPS AMA</string>
     <string name="array_of_elements">Array of %1$d elements.\nActual value:</string>
     <string name="description_ama">State of the algorithm in 2017</string>
     <string name="description_smb">Most recent algorithm for advanced users</string>
-    <string name="description_smb_dynamic_isf">Most recent algorithm for advanced users with dynamic/automatic ISF</string>
     <string name="description_auto_isf">Experimental algorithm for advanced users with AutoISF extensions</string>
 
     <string name="openapsma_last_run_label">Last run</string>

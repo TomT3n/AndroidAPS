@@ -41,10 +41,8 @@
     <string name="xdrip">xDrip+</string>
 
     <!--    DataBroadcast-->
-    <string name="tizen">External Companion Apps</string>
 
     <!-- GarminPlugin -->
-    <string name="garmin">Garmin</string>
 
     <!--    Wear-->
     <string name="enabled">Enabled</string>

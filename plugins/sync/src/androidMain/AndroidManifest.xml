@@ -25,7 +25,7 @@
         </activity>
         <activity
             android:name="app.aaps.plugins.sync.tidepool.auth.AuthFlowIn"
-            android:exported="true" />
+            android:exported="false" />
 
     </application>
 

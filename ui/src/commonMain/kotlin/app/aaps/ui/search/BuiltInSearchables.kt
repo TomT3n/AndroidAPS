@@ -161,14 +161,6 @@ class BuiltInSearchables(
             StringKey.MaintenanceEmail,
             IntKey.MaintenanceLogsAmount,
             PreferenceSubScreenDef(
-                key = "data_choice_setting",
-                title = CoreUiStrings.data_choices,
-                items = listOf(
-                    BooleanKey.MaintenanceEnableFabric,
-                    StringKey.MaintenanceIdentification
-                )
-            ),
-            PreferenceSubScreenDef(
                 key = "unattended_export_setting",
                 title = CoreUiStrings.unattended_settings_export,
                 items = listOf(

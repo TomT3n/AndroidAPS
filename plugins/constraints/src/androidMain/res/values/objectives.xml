@@ -75,9 +75,6 @@
     <string name="objectives_exam_learned_concentration3">Insulin concentration can only be changed when the insulin or patch is changed. But most importantly, especially for tube pumps, never use the pump\'s user interface to deliver boluses directly from the pump.</string>
     <string name="answerdisabledto">Answering disabled until: %1$s</string>
     <string name="wronganswer">Wrong answer!</string>
-    <string name="unfinshed_button">Next unfinished</string>
-    <string name="requestcode">Request code: %1$s</string>
-    <string name="objectives_hint">(check all correct answers)</string>
     <string name="disconnectpump_hint" formatted="false">https://wiki.aaps.app/en/latest/UsefulLinks/FAQ.html#faq-disconnect-pump</string>
     <string name="usetemptarget_hint" formatted="false">https://wiki.aaps.app/en/latest/DailyLifeWithAaps/AapsScreens.html#aapsscreens-the-homescreen</string>
     <string name="useaction_hint" formatted="false">https://wiki.aaps.app/en/latest/SettingUpAaps/ConfigBuilder.html</string>
@@ -90,7 +87,6 @@
     <string name="objectives_collapse">Less</string>
     <string name="objectives_expand">More</string>
     <string name="objectives_no_learned">No lessons recorded for this objective.</string>
-    <string name="objectives_open_exam">Open exam</string>
     <string name="objectives_exam_question_progress">Question %1$d of %2$d</string>
     <string name="objectives_exam_reset">Reset</string>
     <string name="objectives_state_done" comment="Screen-reader state of an objective in the list; on screen it is a filled circle with a tick.">Done</string>

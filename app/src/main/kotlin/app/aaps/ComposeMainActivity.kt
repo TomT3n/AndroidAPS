@@ -24,7 +24,6 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -37,10 +36,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -66,7 +64,6 @@ import app.aaps.appshell.navigation.appNavGraph
 import app.aaps.appshell.navigation.handleNotificationAction
 import app.aaps.appshell.navigation.handleQuickLaunchAction
 import app.aaps.appshell.navigation.handleSearchResultClick
-import app.aaps.appshell.navigation.openAlertKinds
 import app.aaps.core.interfaces.alerts.AlertSound
 import app.aaps.core.interfaces.bgQualityCheck.BgQualityCheck
 import app.aaps.core.interfaces.clientcontrol.ClientControlActionDispatcher
@@ -95,6 +92,7 @@ import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.resources.ResourceHelper
 import app.aaps.core.interfaces.rx.bus.RxBus
 import app.aaps.core.interfaces.rx.events.EventShowDialog
+import app.aaps.core.interfaces.rx.events.EventShowSnackbar
 import app.aaps.core.interfaces.sync.NsClient
 import app.aaps.core.interfaces.ui.IconsProvider
 import app.aaps.core.interfaces.ui.SnackbarHostPresence
@@ -133,7 +131,6 @@ import app.aaps.ui.compose.loopSheet.LoopActionViewModel
 import app.aaps.ui.compose.main.AppLockGate
 import app.aaps.ui.compose.main.AppLockState
 import app.aaps.ui.compose.main.MainViewModel
-import app.aaps.ui.compose.main.OverviewScreen
 import app.aaps.ui.compose.maintenance.ImportSource
 import app.aaps.ui.compose.maintenance.ImportViewModel
 import app.aaps.ui.compose.maintenance.MaintenanceViewModel
@@ -164,7 +161,6 @@ import app.aaps.webui.SplitDose
 import app.aaps.webui.WebUi
 import app.aaps.webui.WebUiController
 import app.aaps.webui.WebUiPage
-import com.google.firebase.crashlytics.FirebaseCrashlytics
 import dev.zacsweers.metro.Inject
 import io.reactivex.rxjava3.disposables.CompositeDisposable
 import java.io.ByteArrayOutputStream
@@ -395,15 +391,9 @@ class ComposeMainActivity : MetroAppCompatActivity() {
     @Composable
     private fun AppContent(navController: NavHostController) {
         // Trigger initial refresh when app content first appears (after init completes)
-        LaunchedEffect(Unit) { refreshOnResume() }
-
-        // Track last navigated route as a Crashlytics custom key for crash reports
-        DisposableEffect(navController) {
-            val listener = NavController.OnDestinationChangedListener { _, dest, _ ->
-                FirebaseCrashlytics.getInstance().setCustomKey("last_route", dest.route ?: "unknown")
-            }
-            navController.addOnDestinationChangedListener(listener)
-            onDispose { navController.removeOnDestinationChangedListener(listener) }
+        LaunchedEffect(Unit) {
+            refreshOnResume()
+            (application as? MainApp)?.resetPassword?.let(::confirmPasswordReset)
         }
 
         // The first-run setup wizard used to be opened here, which is why only Android ever offered
@@ -741,6 +731,16 @@ class ComposeMainActivity : MetroAppCompatActivity() {
         val index = activePlugin.getPluginsList().indexOfFirst(isWanted)
         if (index >= 0) navController.navigate(AppRoute.PluginContent.createRoute(index))
     }
+
+    /** After a no, the app asks again at its next start. */
+    private fun confirmPasswordReset(reset: () -> Unit) = BiometricCheck.confirmPhoneLock(
+        this, getString(R.string.password_reset_confirm),
+        onSuccess = {
+            reset()
+            rxBus.send(EventShowSnackbar(getString(CoreUiR.string.password_set), EventShowSnackbar.Type.Success))
+        },
+        onError = { message -> rxBus.send(EventShowSnackbar(message, EventShowSnackbar.Type.Error)) }
+    )
 
     private var isProtectionCheckActive = false
 

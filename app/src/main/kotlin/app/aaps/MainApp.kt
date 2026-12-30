@@ -21,11 +21,9 @@ import app.aaps.core.interfaces.notifications.NotificationAction
 import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationLevel
 import app.aaps.core.interfaces.pump.emulator.PumpEmulators
-import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.StringKey
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.ui.compose.MetroViewModelFactoryOwner
-import app.aaps.core.utils.gitRemoteShort
 import app.aaps.database.di.DatabaseConfig
 import app.aaps.di.ExternalOptionsOverride
 import app.aaps.di.GeneratedStringOwners
@@ -42,7 +40,6 @@ import app.aaps.settingsstore.SettingsUnreadableNotification
 import app.aaps.utils.configureLeakCanary
 import com.google.firebase.Firebase
 import com.google.firebase.FirebaseApp
-import com.google.firebase.crashlytics.FirebaseCrashlytics
 import com.google.firebase.remoteconfig.FirebaseRemoteConfig
 import com.google.firebase.remoteconfig.FirebaseRemoteConfigSettings
 import com.google.firebase.remoteconfig.FirebaseRemoteConfigValue
@@ -64,7 +61,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import rxdogtag2.RxDogTag
 import java.io.IOException
-import java.util.Locale
 import kotlin.time.Duration.Companion.milliseconds
 import android.content.res.Configuration as ResourcesConfiguration
 import app.aaps.core.ui.R as CoreUiR
@@ -114,7 +110,6 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
 
     private val aapsLogger get() = metroGraphs.aapsLogger
     private val versionCheckersUtils get() = metroGraphs.versionCheckerUtils
-    private val sp get() = metroGraphs.keyValueStore
     private val preferences get() = metroGraphs.preferences
     private val config get() = metroGraphs.config
     private val plugins get() = metroGraphs.allPlugins(aapsLogger)
@@ -127,8 +122,6 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
     private val resourceHelperImpl get() = metroGraphs.resourceHelperImpl
     private val fabricPrivacyImpl get() = metroGraphs.fabricPrivacyImpl
     private val activePlugin get() = metroGraphs.activePlugin
-    private val constraintChecker get() = metroGraphs.constraintsChecker
-    private val signatureVerifierPlugin get() = metroGraphs.signatureVerifier
     private val fileListProvider get() = metroGraphs.fileListProvider
     private val cryptoUtil get() = metroGraphs.cryptoUtil
     private val exportPasswordDataStore get() = metroGraphs.exportPasswordDataStore
@@ -154,15 +147,8 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
         // As early as possible, so the first screen is already in it
         applyAppLanguage()
         appLocales = resources.configuration.locales
-        // Applies the analytics opt-out. Must come before configureLeakCanary below, which reports
-        // through fabricPrivacy.
+        // No usage data and no crash reports leave the phone
         fabricPrivacyImpl.start()
-        // Build identity goes on the crash report here, not in setUserStats() near the end of the start.
-        // A crash during plugin initialization happens seconds before that runs, so those reports carried
-        // no HEAD and no Committed - exactly the ones where the build has to be known to tell a stale
-        // local build from a live bug. Collection is already gated by the call above, so an opted-out
-        // user still uploads nothing.
-        setBuildIdentityKeys()
 
         // Here should be everything injected
         aapsLogger.debug("onCreate")
@@ -176,8 +162,7 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
         // (ComposeMainActivity shows splash screen until initProgress.done)
         scope.launch {
             try {
-                // Configure LeakCanary with Firebase reporting. Memory leaks are uploaded to Firebase
-                // Crashlytics via FabricPrivacy.logException. Not on the main thread: reading the
+                // Memory leaks go to the log via FabricPrivacy.logException. Not on the main thread: reading the
                 // DISABLE_LEAK_CANARY marker lists the AAPS directory through SAF, and on slow phones
                 // that held up app start long enough for an ANR (4.0.0-rc1).
                 configureLeakCanary(
@@ -223,7 +208,6 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
         override suspend fun beforeReady() {
             postFolderNotifications()
 
-            setUserStats()
             passwordResetCheck()
             exportPasswordResetCheck()
         }
@@ -237,9 +221,6 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
      */
     private fun startWithoutSettings(failure: Exception, notes: List<String>) {
         GeneratedStringOwners.registerAll()
-        // The user's answer about analytics and crash reports is in the settings that cannot be read, so it
-        // is "no" now - in memory only, like everything else.
-        sp.putBoolean(BooleanKey.MaintenanceEnableFabric.key, false)
         fabricPrivacyImpl.start()
         notes.forEach { aapsLogger.info(LTag.CORE, it) }
         aapsLogger.error(LTag.CORE, "The settings cannot be opened, so AAPS does not start", failure)
@@ -301,45 +282,13 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
         uiRestart.request()
     }
 
-    /** The build this is, in short form - "github:owner/repo". Shared with iOS, which sends the same key. */
-    private val remoteShort: String
-        get() = gitRemoteShort(config.REMOTE)
-
     /**
-     * Which build is running. All of it is known from BuildConfig before anything starts, so it is set as
-     * early as collection is allowed - see the call in [onCreate].
+     * Sets the master password to the serial number of the pump, when the user asked for that with a file. Null when
+     * nobody asked. ComposeMainActivity calls it, and only after the screen lock of the phone: anyone who holds the
+     * open phone can make the file.
      */
-    private fun setBuildIdentityKeys() {
-        FirebaseCrashlytics.getInstance().apply {
-            setCustomKey("HEAD", BuildConfig.HEAD)
-            setCustomKey("Version", config.VERSION_NAME)
-            setCustomKey("BuildType", config.BUILD_TYPE)
-            setCustomKey("BuildFlavor", config.FLAVOR)
-            setCustomKey("Remote", remoteShort)
-            setCustomKey("Committed", config.COMMITTED)
-        }
-    }
-
-    private suspend fun setUserStats() {
-        if (!fabricPrivacy.fabricEnabled()) return
-        val closedLoopEnabled = if (constraintChecker.isClosedLoopAllowed().value()) "CLOSED_LOOP_ENABLED" else "CLOSED_LOOP_DISABLED"
-        fabricPrivacy.setUserProperty("Mode", config.APPLICATION_ID + "-" + closedLoopEnabled)
-        fabricPrivacy.setUserProperty("Language", preferences.getIfExists(StringKey.GeneralLanguage) ?: Locale.getDefault().language)
-        fabricPrivacy.setUserProperty("Version", config.VERSION_NAME)
-        fabricPrivacy.setUserProperty("HEAD", BuildConfig.BUILDVERSION)
-        fabricPrivacy.setUserProperty("Remote", remoteShort)
-        val hashes: List<String> = signatureVerifierPlugin.shortHashes()
-        if (hashes.isNotEmpty()) fabricPrivacy.setUserProperty("Hash", hashes[0])
-        activePlugin.activePumpInternal.let { fabricPrivacy.setUserProperty("Pump", it::class.java.simpleName) }
-        if (!config.AAPSCLIENT && !config.PUMPCONTROL)
-            activePlugin.activeAPS?.let { fabricPrivacy.setUserProperty("Aps", it::class.java.simpleName) }
-        activePlugin.activeBgSource.let { fabricPrivacy.setUserProperty("BgSource", it::class.java.simpleName) }
-        activePlugin.activeSensitivity.let { fabricPrivacy.setUserProperty("Sensitivity", it::class.java.simpleName) }
-        // HEAD/Version/BuildType/BuildFlavor/Remote/Committed are set in setBuildIdentityKeys() during
-        // onCreate. These two are not known that early.
-        if (hashes.isNotEmpty()) FirebaseCrashlytics.getInstance().setCustomKey("Hash", hashes[0])
-        FirebaseCrashlytics.getInstance().setCustomKey("Email", preferences.get(StringKey.MaintenanceIdentification))
-    }
+    @Volatile var resetPassword: (() -> Unit)? = null
+        private set
 
     private suspend fun passwordResetCheck() {
         val fh = fileListProvider.ensureExtraDirExists()?.findFile("PasswordReset")
@@ -352,10 +301,12 @@ class MainApp : Application(), MetroMemberInjector, MetroViewModelFactoryOwner, 
                 activePlugin.activePump.serialNumber()
             }
             if (serialNumber != null) {
-                preferences.put(StringKey.ProtectionMasterPassword, cryptoUtil.hashPassword(serialNumber))
-                fh.delete()
-                exportPasswordDataStore.clearPasswordDataStore()
-                config.showInitSnackbar(getString(CoreUiR.string.password_set))
+                resetPassword = {
+                    resetPassword = null
+                    preferences.put(StringKey.ProtectionMasterPassword, cryptoUtil.hashPassword(serialNumber))
+                    fh.delete()
+                    exportPasswordDataStore.clearPasswordDataStore()
+                }
             } else {
                 aapsLogger.warn(LTag.CORE, "Password reset timed out waiting for pump serial number")
             }

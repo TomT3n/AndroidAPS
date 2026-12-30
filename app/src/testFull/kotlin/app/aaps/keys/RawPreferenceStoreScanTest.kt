@@ -93,9 +93,6 @@ class RawPreferenceStoreScanTest {
         "implementation/src/jvmMain/kotlin/app/aaps/implementation/maintenance/cloud/DesktopGoogleDriveProvider.kt" to "cloud export, desktop part",
         "implementation/src/commonMain/kotlin/app/aaps/implementation/maintenance/cloud/GoogleTokens.kt" to "holds the cloud token store the providers above use",
 
-        // --- Runs before DI exists ---
-        "implementation/src/androidMain/kotlin/app/aaps/implementation/utils/fabric/FabricPrivacyImpl.kt" to "reads before the graph is built (DI cycle)",
-
         // --- Wiring, which hands the store to the things above ---
         "app/src/main/kotlin/app/aaps/di/metro/AppRootGraph.kt" to "DI wiring",
         "app/src/main/kotlin/app/aaps/di/metro/MetroGraphs.kt" to "DI wiring",

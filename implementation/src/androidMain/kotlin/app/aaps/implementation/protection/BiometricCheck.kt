@@ -1,5 +1,7 @@
 package app.aaps.implementation.protection
 
+import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
+import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import androidx.biometric.BiometricPrompt
 import androidx.biometric.BiometricPrompt.AuthenticationResult
 import androidx.biometric.BiometricPrompt.ERROR_CANCELED
@@ -74,4 +76,12 @@ object BiometricCheck {
         }
     }
 
+    /** Asks for the finger, the face, or the PIN of the phone. A phone without a screen lock gives an error. */
+    fun confirmPhoneLock(activity: FragmentActivity, title: String, onSuccess: () -> Unit, onError: (String) -> Unit) {
+        val prompt = BiometricPrompt(activity, ContextCompat.getMainExecutor(activity), object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) = onError(errString.toString())
+            override fun onAuthenticationSucceeded(result: AuthenticationResult) = onSuccess()
+        })
+        prompt.authenticate(PromptInfo.Builder().setTitle(title).setAllowedAuthenticators(BIOMETRIC_STRONG or DEVICE_CREDENTIAL).build())
+    }
 }

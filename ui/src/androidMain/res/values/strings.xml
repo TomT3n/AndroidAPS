@@ -346,11 +346,6 @@
     <string name="calculation_in_progress_percent">Calculating… %1$d%%</string>
     <string name="not_enough_data_for_cycles">Not enough data (need at least 56 days for 2 cycles)</string>
 
-    <string-array name="yes_no_positiveonly_negativeonly">
-        <item>Both</item>
-        <item>Positive only</item>
-        <item>Negative only</item>
-    </string-array>
 
     <!-- Toolbar configuration -->
     <string name="quick_launch_selected_actions">Selected actions</string>

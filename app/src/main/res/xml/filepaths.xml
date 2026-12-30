@@ -1,18 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
-    <external-path
-        name="external"
-        path="." />
-    <external-files-path
-        name="external_files"
-        path="." />
+    <!-- Only the copy of the settings that the user shares. Nothing else of the app can be handed out. -->
     <cache-path
-        name="cache"
-        path="." />
-    <external-cache-path
-        name="external_cache"
-        path="." />
-    <files-path
-        name="files"
-        path="." />
+        name="backup"
+        path="backup/" />
 </paths>
