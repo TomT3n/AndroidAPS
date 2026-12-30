@@ -16,7 +16,7 @@ class AlertStageTest {
     @Test
     fun theNumbersOfTheKindsStayAsTheyAre() {
         assertEquals(
-            mapOf("URGENT_LOW" to 7, "LOW" to 6, "PREDICTED_LOW" to 5, "FALLING_FAST" to 4, "PERSISTENT_HIGH" to 3, "HIGH" to 2, "RISING_FAST" to 1, "STALE" to 0),
+            mapOf("URGENT_LOW" to 7, "LOW" to 5, "PREDICTED_LOW" to 6, "FALLING_FAST" to 4, "PERSISTENT_HIGH" to 3, "HIGH" to 2, "RISING_FAST" to 1, "STALE" to 0),
             BgAlert.entries.associate { it.name to it.seriousness }
         )
     }

@@ -24,4 +24,13 @@ val AlarmSound.rawRes: Int
         AlarmSound.PULSE -> R.raw.alarm_pulse
         AlarmSound.RISE -> R.raw.alarm_rise
         AlarmSound.ECHO -> R.raw.alarm_echo
+        AlarmSound.TONE_LOW_SOON -> R.raw.tone_low_soon
+        AlarmSound.TONE_URGENT_LOW -> R.raw.tone_urgent_low
+        AlarmSound.TONE_LOW -> R.raw.tone_low
+        AlarmSound.TONE_HIGH -> R.raw.tone_high
+        AlarmSound.TONE_RISING -> R.raw.tone_rising
+        AlarmSound.TONE_FALLING -> R.raw.tone_falling
+        AlarmSound.TONE_SIGNAL_LOSS -> R.raw.tone_signal_loss
+        AlarmSound.TONE_SENSOR -> R.raw.tone_sensor
+        AlarmSound.TONE_REMINDER -> R.raw.tone_reminder
     }

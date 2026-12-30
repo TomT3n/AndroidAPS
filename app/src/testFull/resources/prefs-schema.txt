@@ -60,9 +60,11 @@ alarm_over_other_apps|UiIntentKey|false
 alert_bookings|StringNonKey|false
 alert_choices|StringNonKey|true
 alert_kinds|UiIntentKey|false
+alert_night|StringNonKey|true
 alert_override_dnd|BooleanKey|true
 alert_pauses|StringNonKey|false
 alert_shared_silences|StringNonKey|false
+alert_signals|StringNonKey|true
 alert_sounds|StringNonKey|true
 allow_hardware_pump|BooleanNonKey|true
 always_use_shortavg|BooleanKey|true
@@ -146,8 +148,9 @@ half_basal_exercise_target|IntKey|true
 high_mark|UnitDoubleKey|true
 high_temptarget_raises_sensitivity|BooleanKey|true
 higher_ISFrange_weight|DoubleKey|true
-home_alert_defaults_taken|WebUiBooleanKey|false
+home_alert_standard|WebUiDoubleKey|false
 home_asked_doses|WebUiStringKey|false
+home_check_after_dose|WebUiDoubleKey|true
 home_controller_limits_taken|WebUiBooleanKey|false
 home_dose_lock|WebUiStringKey|true
 home_lowest_for_dose|WebUiDoubleKey|true

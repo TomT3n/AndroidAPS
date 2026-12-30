@@ -43,7 +43,7 @@ enum class BgAlert(
     /** The user's rising fast rules ([BgRuleType.RATE], [BgDirection.HIGH]). */
     RISING_FAST("rising_fast", InterfacesStrings.alert_kind_bg_rising_fast, isProtected = false, AlertGroup.BG_HIGHS),
 
-    /** The user's predicted low rules ([BgRuleType.PREDICTED_LOW]): from the loop's prediction. */
+    /** Urgent low soon ([BgRuleType.PREDICTED_LOW]): BG falls so fast that it is below the threshold of the rule in some minutes. */
     PREDICTED_LOW("predicted_low", InterfacesStrings.alert_kind_bg_predicted_low, isProtected = false, AlertGroup.BG_LOWS);
 
     // A getter: the companion object is not there yet while the entries are built
@@ -70,8 +70,9 @@ enum class BgAlert(
     val seriousness: Int
         get() = when (this) {
             URGENT_LOW      -> 7
-            LOW             -> 6
-            PREDICTED_LOW   -> 5
+            // Urgent low soon is about the urgent threshold, so it is worse than the user's low
+            PREDICTED_LOW   -> 6
+            LOW             -> 5
             FALLING_FAST    -> 4
             PERSISTENT_HIGH -> 3
             HIGH            -> 2

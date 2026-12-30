@@ -118,6 +118,10 @@ enum class StringNonKey(
     // The sound the user chose for each kind of alert on this phone (Alerts.setSound), by kind id. Exported with this
     // phone's settings; not synced, because each phone decides how it rings.
     AlertSounds(key = "alert_sounds", defaultValue = "{}", exportable = true),
+    // How each kind of alert rings and comes back on this phone (Alerts.setSignal), by kind id.
+    AlertSignals(key = "alert_signals", defaultValue = "{}", exportable = true),
+    // What some kinds of alert do at night on this phone (Alerts.setNight).
+    AlertNight(key = "alert_night", defaultValue = "{}", exportable = true),
     // The BG alarms dismissed on every phone, until they may ring again (SharedSilence), a JSON list. The master
     // writes it and sends it in its hot status doc; a client keeps the master's copy. Not exported: it belongs to
     // this moment.

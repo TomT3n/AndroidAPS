@@ -19,7 +19,7 @@ class CoreAlertTest {
                 "aaps.profile_update_failed", "aaps.basal_far_from_profile", "aaps.bolus_failed", "aaps.bolus_cancelled",
                 "aaps.carbs_not_saved", "aaps.pump_unreachable", "aaps.bluetooth_off", "aaps.pump_driver_not_responding", "aaps.zero_delivery_not_set",
                 "aaps.pod_stopped_by_app",
-                "aaps.carbs_required", "aaps.pump_driver_alarm"
+                "aaps.carbs_required", "aaps.loop_suggestion", "aaps.no_active_pod", "aaps.check_bg", "aaps.pump_driver_alarm"
             ),
             CoreAlert.entries.map { it.id }
         )

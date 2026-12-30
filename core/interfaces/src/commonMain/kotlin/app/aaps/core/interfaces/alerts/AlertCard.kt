@@ -26,5 +26,7 @@ class AlertCard(
      * Whether the user has silenced its alert, and the silence still holds. The card is posted again when it ends. The bell of
      * the overview is quiet while every card is silenced.
      */
-    val silenced: Boolean = false
+    val silenced: Boolean = false,
+    /** How its kind rings, when it has a rule of its own ([Alerts.signals]). */
+    val signal: AlertSignal? = null
 )

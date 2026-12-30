@@ -54,6 +54,12 @@ object GlookoExport {
 
     class NotReadable(message: String) : Exception(message)
 
+    /** The name of the user, as it stands in the first line of the tables, or null. */
+    fun nameIn(files: List<Pair<String, String>>): String? = files.firstNotNullOfOrNull { (_, text) -> OWNER.find(text.removePrefix("\uFEFF").lineSequence().firstOrNull().orEmpty())?.groupValues?.get(1)?.trim()?.ifEmpty { null } }
+
+    /** The date of birth, as it stands on the printed report, or null. */
+    fun bornIn(pages: List<String>): String? = pages.firstNotNullOfOrNull { page -> BORN.find(page)?.groupValues?.get(1)?.replace(WHITE, " ") }
+
     /** [name] and the content of a file. A zip gives its CSV files. */
     fun unpack(name: String, content: ByteArray): List<Pair<String, String>> {
         if (!name.endsWith(".zip", ignoreCase = true)) return listOf(name.substringAfterLast('/') to content.toString(Charsets.UTF_8))
@@ -200,6 +206,8 @@ object GlookoExport {
     private const val MGDL = 1 / 18.018
     private const val MAX_BYTES = 200_000_000L
     private const val NIGHT_MS = 30 * 60_000L
+    private val OWNER = Regex("^\"?Name:([^,\"]+)")
+    private val BORN = Regex("DOB:\\s*(\\d{1,2}\\s+\\p{L}{3,}\\s+\\d{4})")
     private val KINDS = listOf("cgm_data", "bg_data", "bolus_data", "insulin_data", "alarms_data")
     private val MOMENTS = listOf("dd/MM/yyyy HH:mm", "yyyy-MM-dd HH:mm", "dd.MM.yyyy HH:mm").map { DateTimeFormatter.ofPattern(it, Locale.ENGLISH) }
     private val RANGE = Regex("""Date range:\s*([\d/.-]+)\s+-\s+([\d/.-]+)""")

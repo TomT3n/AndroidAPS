@@ -128,24 +128,25 @@ class Reports(private val context: Context, private val persistenceLayer: Persis
     }
 
     /** The report, as `rapport.js` reads it. [settings] are the tables of the last page. */
-    suspend fun build(name: String, born: String, settings: List<Pair<String, List<Pair<String, String>>>>, target: Double): JsonObject {
+    suspend fun build(name: String, born: String, settings: List<Pair<String, List<Pair<String, String>>>>, target: Double, days: Long = DAYS): JsonObject {
         val months = keepMonths()
         return lock.withLock {
             val zone = ZoneId.systemDefault()
             val today = Instant.ofEpochMilli(dateUtil.now()).atZone(zone).toLocalDate()
-            val first = today.minusDays(DAYS - 1)
+            val first = today.minusDays(days - 1)
             val from = first.atStartOfDay(zone).toInstant().toEpochMilli()
             val span = span(from, dateUtil.now(), zone)
             val modes = modes(from, dateUtil.now())
             val glooko = glooko()
             val known = (glooko.suggestions + suggestions()).filter { it.time > from }
-            val sources = listOfNotNull("Omnipod 5 via export from Glooko".takeIf { glooko.periods.any { it.to > from } }, "the app".takeIf { !glooko.covers(dateUtil.now() - 1) })
+            // The rate of the basal is shown day by day only, and those pages are for two weeks
+            val ratesFrom = today.minusDays(DAILY - 1).atStartOfDay(zone).toInstant().toEpochMilli()
             fun clock(time: Long) = Instant.ofEpochMilli(time).atZone(zone).toLocalDateTime().toInstant(ZoneOffset.UTC).toEpochMilli()
             buildJsonObject {
                 put("navn", name)
                 put("fdt", born)
                 put("laget", today.format(DATE))
-                put("kilde", "Made by the patient's own app (AndroidAPS), not by Glooko or Insulet. Data: ${sources.joinToString(" and ")}.")
+                put("dager", days)
                 put("mal", target)
                 put("fra", first.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli())
                 put("til", today.plusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli())
@@ -163,7 +164,7 @@ class Reports(private val context: Context, private val persistenceLayer: Persis
                 putJsonArray("karb") { span.carbs.forEach { (time, grams) -> addJsonObject { put("t", clock(time)); put("c", grams) } } }
                 putJsonArray("alarm") { span.events.forEach { (time, text) -> addJsonArray { add(clock(time)); add(text) } } }
                 putJsonObject("dag") { span.days.forEach { (day, units) -> putJsonArray(day.toString()) { add(units.first); add(units.second) } } }
-                putPairs("rate", span.rates.map { clock(it.first) to it.second })
+                putPairs("rate", span.rates.filter { it.first >= ratesFrom }.map { clock(it.first) to it.second })
                 put("steg", STEP_MS)
                 putJsonArray("pause") { }
                 putJsonArray("styring") { modes.forEach { (mode, share) -> addJsonArray { add(mode.first); add(max(share, 0.001)); add(mode.second); add("${Math.round(share * 100)} %") } } }
@@ -183,9 +184,7 @@ class Reports(private val context: Context, private val persistenceLayer: Persis
                         }
                     }
                 }
-                put("aarnote", "")
                 putJsonArray("innst") { settings.forEach { (title, rows) -> addJsonArray { add(title); addJsonArray { rows.forEach { (what, value) -> addJsonArray { add(what); add(value) } } } } } }
-                put("innstnote", "Settings in the app on ${today.format(DATE)}.")
             }
         }
     }
@@ -261,6 +260,8 @@ class Reports(private val context: Context, private val persistenceLayer: Persis
     companion object {
 
         const val DAYS = 30L
+        val PERIODS = listOf(14L, 30L, 90L, 365L)
+        private const val DAILY = 14L
         private const val MONTHS = 12
         private const val STEP_MS = 10 * 60_000L
         private const val MIN_BG = 38.0

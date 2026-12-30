@@ -72,6 +72,15 @@ enum class CoreAlert(
     /** The loop predicts a low that less insulin cannot prevent: the user has to eat. */
     CARBS_REQUIRED("carbs_required", InterfacesStrings.alert_kind_carbs_required, isProtected = false, AlertSeverity.WARNING),
 
+    /** Open loop has a suggestion that waits for the user. */
+    LOOP_SUGGESTION("loop_suggestion", InterfacesStrings.alert_kind_loop_suggestion, isProtected = false, AlertSeverity.WARNING),
+
+    /** A pod was removed, and no new one is active: the user gets no basal. */
+    NO_ACTIVE_POD("no_active_pod", InterfacesStrings.alert_kind_no_active_pod, isProtected = false, AlertSeverity.WARNING, AlertGroup.PUMP_ACTION),
+
+    /** The time that the user chose after a dose is over: measure the glucose. */
+    CHECK_BG("check_bg", InterfacesStrings.alert_kind_check_bg, isProtected = false, AlertSeverity.WARNING),
+
     /**
      * An alarm of a pump driver that has no alert kinds of its own yet and rings through `UiInteraction.runAlarm`.
      * Protected, because the app cannot tell which of those alarms are safe to silence. It goes when the last such

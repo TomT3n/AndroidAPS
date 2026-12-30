@@ -16,6 +16,8 @@ import app.aaps.core.data.model.TT
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.data.model.data.Block
 import app.aaps.core.data.model.data.TargetBlock
+import app.aaps.core.interfaces.alerts.AlertNight
+import app.aaps.core.interfaces.alerts.Alerts
 import app.aaps.core.interfaces.aps.IobTotal
 import app.aaps.core.interfaces.aps.Loop
 import app.aaps.core.interfaces.configuration.Config
@@ -46,6 +48,7 @@ import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
+import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonNull
@@ -60,7 +63,6 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
-import java.io.File
 
 /** The text for the page. It is also written to `build/home-page-state.json`, so the page can be opened with it. */
 class WebUiStateTest : TestBase() {
@@ -137,6 +139,8 @@ class WebUiStateTest : TestBase() {
         whenever(home.lowestForDose).thenReturn(2.8)
         whenever(home.askedDoses).thenReturn(listOf(WebUiRules.Asked(now - hour, 5.0)))
         val alertRows: WebUiAlerts = mock()
+        val alerts: Alerts = mock()
+        whenever(alerts.night).thenReturn(MutableStateFlow(AlertNight()))
         whenever(alertRows.quickChoice(any())).thenReturn("Lyd")
         val sources: WebUiSources = mock()
         whenever(sources.current()).thenReturn(WebUiSource.NOTIFICATION)
@@ -151,7 +155,7 @@ class WebUiStateTest : TestBase() {
         whenever(split.plan).thenReturn(MutableStateFlow(null))
         val sut = WebUiState(
             persistenceLayer = persistence, iobCobCalculator = iob, glucoseStatusProvider = mock(), trendCalculator = mock(), profileFunction = profiles, profileRepository = repository, loop = loop,
-            activePlugin = active, commandQueue = mock(), bolusProgressData = progress, splitDose = split, notificationManager = messages, alertSettings = alertRows, insulinManager = insulins, importExportPrefs = mock(),
+            activePlugin = active, commandQueue = mock(), bolusProgressData = progress, splitDose = split, notificationManager = messages, alertSettings = alertRows, alerts = alerts, ownSounds = mock(), insulinManager = insulins, importExportPrefs = mock(),
             pluginPermissions = permissions, objectives = objectives, iconSwitcher = icons, homePrefs = home, sources = sources, hardLimits = limits, preferences = preferences, config = config,
             dateUtil = dateUtil, rh = mock(), podControls = setOf(pod)
         )

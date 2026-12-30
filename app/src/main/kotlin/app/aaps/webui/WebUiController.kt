@@ -10,7 +10,9 @@ import app.aaps.core.data.time.T
 import app.aaps.core.data.ue.Action
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.alerts.AlertChoice
+import app.aaps.core.interfaces.alerts.AlertSignal
 import app.aaps.core.interfaces.alerts.AlertSound
+import app.aaps.core.interfaces.alerts.AlertVibration
 import app.aaps.core.interfaces.alerts.Alerts
 import app.aaps.core.interfaces.aps.Loop
 import app.aaps.core.interfaces.bolus.BatchAction
@@ -48,6 +50,7 @@ import app.aaps.core.interfaces.ui.AppIcon
 import app.aaps.core.interfaces.ui.AppIconSwitcher
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.BooleanKey
+import app.aaps.core.keys.BooleanNonKey
 import app.aaps.core.keys.DoubleKey
 import app.aaps.core.keys.IntKey
 import app.aaps.core.keys.StringKey
@@ -65,6 +68,11 @@ import app.aaps.plugins.source.dexcomshare.ShareRegion
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import java.time.ZoneId
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -107,11 +115,6 @@ import kotlinx.serialization.json.long
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
-import java.time.ZoneId
-import java.util.Locale
-import kotlin.math.abs
-import kotlin.math.roundToInt
-import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * What the home page asks the app to do. Each dose, target, pause and profile change goes through
@@ -148,6 +151,9 @@ class WebUiController(
     private val uel: UserEntryLogger,
     private val panel: PersistentNotificationPlugin,
     private val podGuard: PodGuard,
+    private val podReminder: PodReminder,
+    private val ownSounds: OwnSounds,
+    private val dryRun: DryRun,
     private val preferences: Preferences,
     private val rxBus: RxBus,
     private val dateUtil: DateUtil,
@@ -207,9 +213,9 @@ class WebUiController(
         rxBus.toFlow(EventPumpStatusChanged::class).map { },
         rxBus.toFlow(EventQueueChanged::class).map { },
         rxBus.toFlow(EventLoopUpdateGui::class).map { },
-        bolusProgressData.state.map { }, splitDose.plan.map { }, notificationManager.notifications.map { }, alerts.choices.map { }, alerts.pauses.map { }, alerts.sounds.map { },
+        bolusProgressData.state.map { }, splitDose.plan.map { }, notificationManager.notifications.map { }, alerts.choices.map { }, alerts.pauses.map { }, alerts.sounds.map { }, alerts.signals.map { }, alerts.night.map { },
         profileRepository.revision.map { }, job.map { }, refresh.map { }, sources.bluetoothChanges()
-    ).onStart { aapsLogger.quietly("first values") { takeControllerLimits(); alertSettings.takeNewDefaults() }; keepMonths() }.sample(PACE_MS.milliseconds).conflate().mapNotNull { aapsLogger.quietly("state") { WebUiRules.validJson(state.build(job.value).toString()) } }
+    ).onStart { aapsLogger.quietly("first values") { takeControllerLimits(); alertSettings.takeNewDefaults(ownSounds.all()) }; keepMonths() }.sample(PACE_MS.milliseconds).conflate().mapNotNull { aapsLogger.quietly("state") { WebUiRules.validJson(state.build(job.value).toString()) } }
 
     private fun changed() { refresh.value++ }
 
@@ -249,11 +255,17 @@ class WebUiController(
         "oppdater" -> readPump()
         "modus"    -> mode(a)
         "behov"    -> apply(BatchAction.ProfileSwitch(percentage = a.int("p"), timeShiftHours = 0, durationMinutes = a.int("t")), Sources.ProfileSwitchDialog)
+            .counts(BooleanNonKey.ObjectivesProfileSwitchUsed) { a.int("p") == 90 && a.int("t") == 10 }
+
         "maal"     -> target(a)
         "basal"    -> temporaryBasal(a, host)
         "aktivt"   -> active()
         "smb"      -> { useOwnSettings(); preferences.put(BooleanKey.ApsUseSmb, a.getValue("v").jsonPrimitive.boolean); ok() }
         "godta"    -> acceptSuggestion(host)
+        // The page shows the last calculation and the reason for it, as the Loop screen of AAPS does
+        "beregning" -> { preferences.put(BooleanNonKey.ObjectivesLoopUsed, true); ok() }
+        "provekjor" -> tryLoop(a)
+        "autosens" -> { useOwnSettings(); preferences.put(BooleanKey.ApsUseAutosens, a.getValue("v").jsonPrimitive.boolean); ok() }
         "profil"   -> saveProfile(a, host)
         "grense"   -> saveLimit(a, host)
         "insulin"  -> insulin(a.text("n"), host)
@@ -290,12 +302,20 @@ class WebUiController(
         "revers"   -> { homePrefs.reverseCorrection = a.getValue("v").jsonPrimitive.boolean; ok() }
         "varsel"   -> saveAlert(a)
         "tone"     -> {
-            val chosen = if (a.text("v") == "telefon") host.pickSound() else AlarmSound.entries.firstOrNull { it.name == a.text("v") }?.let { AlertSound.Bundled(it) }
-            chosen?.let { alertSettings.setSound(lows = a.text("k") == "lav", it) }
+            val chosen = if (a.text("v") == "telefon") host.pickSound() else soundOf(a.text("v"))
+            chosen?.let { alertSettings.setSound(a.ids(), it) }
             ok()
         }
 
-        "varslene" -> { alertSettings.saveAll(a.getValue("ids").jsonArray.map { it.jsonPrimitive.content }, AlertChoice.valueOf(a.text("c"))); ok() }
+        "hor"      -> hear(a.text("v"))
+
+        "lydfiler" -> takeSounds(host)
+        "lydbort"  -> { alertSettings.forget(a.text("v")); ownSounds.remove(a.text("v")); ok() }
+        "prov"     -> { ownSounds.endPreview(); if (alertSettings.tryOut(a.text("id"))) ok() else no("Et varsel ringer nå. Prøv igjen etterpå.") }
+        "natt"     -> { alertSettings.setNight(a.getValue("on").jsonPrimitive.boolean, a.int("f"), a.int("t")); ok() }
+        "nattvalg" -> { alertSettings.setNightChoice(a.text("id"), AlertChoice.entries.firstOrNull { it.name == a.text("c") }); ok() }
+        "nullvarsel" -> { alertSettings.reset(ownSounds.all()); ok() }
+        "varslene" -> { alertSettings.saveAll(a.ids(), AlertChoice.valueOf(a.text("c")), signalOf(a)); ok() }
         "melding"  -> message(a.text("i"), a.int("j"), host)
         "tema"     -> { useOwnSettings(); preferences.put(StringKey.GeneralDarkMode, a.text("v")); host.setTheme(); ok() }
         "ikon"     -> AppIcon.entries.firstOrNull { it.name == a.text("v") }?.let { iconSwitcher.choose(it); ok() } ?: no("Ukjent ikon.")
@@ -443,7 +463,7 @@ class WebUiController(
             var failure: String? = null
             when (executor.confirm(id, Sources.WizardDialog, onError = { failure = it.comment })) {
                 MasterActionExecutor.ConfirmResult.NoPending  -> gone()
-                MasterActionExecutor.ConfirmResult.Delivered  -> failure?.let { no(it) } ?: ok()
+                MasterActionExecutor.ConfirmResult.Delivered  -> failure?.let { no(it) } ?: ok().also { if (dose.byPod && dose.insulin > 0.0) podReminder.dosed() }
                 MasterActionExecutor.ConfirmResult.NotAllowed -> no("Dosen er ikke tillatt nå.")
                 MasterActionExecutor.ConfirmResult.Cancelled  -> no(failure ?: "Dosen ble avbrutt. Ingenting er gitt.")
             }
@@ -502,7 +522,10 @@ class WebUiController(
     private suspend fun mode(a: JsonObject): JsonObject {
         val mode = RM.Mode.entries.firstOrNull { it.name == a.text("m") } ?: return no("Ukjent valg.")
         if (mode == RM.Mode.DISCONNECTED_PUMP && (bolusProgressData.state.value != null || splitDose.plan.value != null)) return no("Vent til dosen er gitt.")
+        // The same terms as the screens of AAPS have
         return apply(BatchAction.RunningMode(mode, a.int("t")), Sources.LoopDialog)
+            .counts(BooleanNonKey.ObjectivesDisconnectUsed) { mode == RM.Mode.DISCONNECTED_PUMP && a.int("t") >= 60 }
+            .counts(BooleanNonKey.ObjectivesReconnectUsed) { mode == RM.Mode.RESUME }
     }
 
     private suspend fun target(a: JsonObject): JsonObject {
@@ -510,6 +533,12 @@ class WebUiController(
         val mgdl = a.getValue("v").jsonPrimitive.double * Constants.MMOLL_TO_MGDL
         val reason = TT.Reason.entries.firstOrNull { it.name == a.text("r") } ?: TT.Reason.CUSTOM
         return apply(BatchAction.TempTarget(reason.text, mgdl, mgdl, a.int("t"), 0), Sources.TTDialog)
+            .counts(BooleanNonKey.ObjectivesTempTargetUsed) { a.int("t") == 10 }
+    }
+
+    /** An action that was really done counts for the learning goals of AAPS, as it does on its own screens. */
+    private fun JsonObject.counts(key: BooleanNonKey, asAsked: () -> Boolean): JsonObject = also {
+        if (it.getValue("ok").jsonPrimitive.boolean && asAsked()) preferences.put(key, true)
     }
 
     /** Another basal for some time, also none at all. The pod goes back to the program by itself. */
@@ -559,6 +588,32 @@ class WebUiController(
         if (loop.lastRun?.lastAPSRun != shown) return no("Det kom et nytt forslag. Se over det først.")
         uel.log(Action.ACCEPTS_TEMP_BASAL, Sources.Overview)
         return onAppScope { loop.acceptChangeRequest()?.let { no(it) } ?: ok() }
+    }
+
+    /** What the loop would do with a made-up person. Nothing of it reaches the pod or the log. */
+    private suspend fun tryLoop(a: JsonObject): JsonObject {
+        val profile = profileFunction.getProfile() ?: return no("Ingen aktiv dosering. Velg en profil først.")
+        val style = DryRun.Style.entries.firstOrNull { it.name == a.text("m") } ?: return no("Ukjent valg.")
+        val person = DryRun.Person.of(
+            profile, preferences.get(DoubleKey.ApsSmbMaxIob), preferences.get(DoubleKey.ApsMaxBasal), profileUtil.convertToMgdlDetect(preferences.get(UnitDoubleKey.ApsLgsThreshold))
+        )
+        val scene = DryRun.Scene(
+            DryRun.mgdl(a.getValue("bg").jsonPrimitive.double), a.getValue("d").jsonPrimitive.double.coerceIn(-1.0, 1.0) * Constants.MMOLL_TO_MGDL,
+            a.int("g").coerceIn(0, 200), a.getValue("e").jsonPrimitive.double.coerceIn(0.0, 30.0)
+        )
+        val steps = dryRun.run(person, scene, style, dateUtil.now())
+        return buildJsonObject {
+            put("ok", true)
+            put("basal", person.basal)
+            putJsonArray("s") {
+                steps.forEach { step ->
+                    addJsonArray {
+                        add(step.minute); add(WebUiRules.round1(step.glucose * Constants.MGDL_TO_MMOLL)); add(WebUiRules.round1(step.without * Constants.MGDL_TO_MMOLL))
+                        add(WebUiRules.round2(step.basal)); add(WebUiRules.round2(step.smb)); add(WebUiRules.round2(step.iob)); add(step.reason)
+                    }
+                }
+            }
+        }
     }
 
     private suspend fun saveProfile(a: JsonObject, host: Host): JsonObject {
@@ -805,11 +860,10 @@ class WebUiController(
         "hent"   -> importGlooko(host)
         "slett"  -> { reports.forgetImported(); reportStatus() }
         "lag"    -> {
-            homePrefs.reportName = a.text("navn").trim()
-            homePrefs.reportBorn = a.text("fdt").trim()
+            val days = a.int("dager").toLong().takeIf { it in Reports.PERIODS } ?: Reports.DAYS
             val target = state.storedProfile()?.let { stored -> WebUiRules.targetSegments(stored.target).firstOrNull()?.value?.let { if (stored.mgdl) it * Constants.MGDL_TO_MMOLL else it } } ?: DEFAULT_TARGET
-            val report = reports.build(homePrefs.reportName, homePrefs.reportBorn, reportSettings(), WebUiRules.round1(target))
-            if (report.getValue("cgm").jsonArray.isEmpty()) no("Det finnes ingen blodsukkerverdier for de siste 30 dagene.")
+            val report = reports.build(homePrefs.reportName, homePrefs.reportBorn, reportSettings(), WebUiRules.round1(target), days)
+            if (report.getValue("cgm").jsonArray.isEmpty()) no("Det finnes ingen blodsukkerverdier for denne perioden.")
             else { withContext(Dispatchers.Main) { host.showReport(WebUiRules.validJson(report.toString())) }; ok() }
         }
 
@@ -819,8 +873,7 @@ class WebUiController(
     private suspend fun reportStatus(): JsonObject {
         val glooko = reports.imported()
         return ok {
-            put("navn", homePrefs.reportName)
-            put("fdt", homePrefs.reportBorn)
+            put("person", homePrefs.reportName.isNotBlank() && homePrefs.reportBorn.isNotBlank())
             putJsonArray("glooko") { glooko.periods.forEach { addJsonObject { put("fra", it.from); put("til", it.to - 1) } } }
             put("forslag", glooko.suggestions.size)
         }
@@ -833,6 +886,8 @@ class WebUiController(
             val (printed, exported) = files.partition { it.pages != null }
             val texts = exported.flatMap { GlookoExport.unpack(it.name, it.content) }
             val suggestions = printed.flatMap { GlookoExport.readPdf(it.pages.orEmpty(), zone) }
+            GlookoExport.nameIn(texts)?.let { homePrefs.reportName = it }
+            printed.firstNotNullOfOrNull { GlookoExport.bornIn(it.pages.orEmpty()) }?.let { homePrefs.reportBorn = it }
             if (texts.isEmpty() && suggestions.isEmpty()) return no("Fant ingen data fra Glooko i filen. Velg zip-filen fra «Eksporter», og gjerne PDF-rapporten i tillegg.")
             var data = GlookoExport.Data(suggestions = suggestions)
             if (texts.isNotEmpty()) data += GlookoExport.readCsv(texts, zone)
@@ -974,7 +1029,50 @@ class WebUiController(
     private fun saveAlert(a: JsonObject): JsonObject {
         useOwnSettings()
         val choice = AlertChoice.entries.firstOrNull { it.name == a.text("c") }
-        return if (alertSettings.save(a.text("id"), choice, a["v"]?.jsonPrimitive?.doubleOrNull)) ok() else no("Varselet finnes ikke lenger.")
+        val saved = alertSettings.save(a.text("id"), choice, a["v"]?.jsonPrimitive?.doubleOrNull, a["d"]?.jsonPrimitive?.intOrNull, signalOf(a))
+        return if (saved) ok() else no("Varselet finnes ikke lenger.")
+    }
+
+    /** How an alert rings, as the page sends it, or null when it did not send it. */
+    private fun signalOf(a: JsonObject): AlertSignal? {
+        val vibration = AlertVibration.entries.firstOrNull { it.name == a["rv"]?.jsonPrimitive?.contentOrNull } ?: return null
+        return AlertSignal(a.int("rs").coerceIn(0, 120), a.int("rg").coerceIn(0, 120), a.int("rp").coerceIn(0, 240), vibration)
+    }
+
+    private fun JsonObject.ids(): List<String> = getValue("ids").jsonArray.map { it.jsonPrimitive.content }
+
+    /** A sound by its name in the app, or by the address of a file of the user or of the phone. */
+    private fun soundOf(name: String): AlertSound? =
+        AlarmSound.entries.firstOrNull { it.name == name }?.let { AlertSound.Bundled(it) }
+            ?: ownSounds.all().firstOrNull { it.sound.uri == name }?.sound
+            ?: alerts.sounds.value.values.filterIsInstance<AlertSound.Ringtone>().firstOrNull { it.uri == name }
+
+    /** Plays a sound of the list, without choosing it. Empty: ends the one that plays. */
+    private fun hear(name: String): JsonObject {
+        if (name.isEmpty()) ownSounds.endPreview()
+        else {
+            if (alerts.sounding != null) return no("Et varsel ringer nå.")
+            ownSounds.preview(soundOf(name) ?: return no("Lyden finnes ikke lenger."))
+        }
+        return ok()
+    }
+
+    private suspend fun takeSounds(host: Host): JsonObject {
+        val files = host.pickFiles()
+        if (files.isEmpty()) return ok()
+        val taken = files.mapNotNull { ownSounds.take(it.name, it.content) }
+        taken.forEach { alertSettings.use(it) }
+        val left = files.size - taken.size
+        val known = taken.count { it.kind != null }
+        return buildJsonObject {
+            put("ok", taken.isNotEmpty())
+            put("msg", when {
+                taken.isEmpty()  -> "Ingen av filene kan brukes. Velg wav eller mp3 på under 30 sekunder."
+                left > 0         -> "${taken.size} lyder er hentet. $left filer kan ikke brukes."
+                known == taken.size -> "${taken.size} lyder er hentet og tatt i bruk"
+                else             -> "${taken.size} lyder er hentet. $known er tatt i bruk."
+            })
+        }
     }
 
     private suspend fun message(id: String, button: Int, host: Host): JsonObject {

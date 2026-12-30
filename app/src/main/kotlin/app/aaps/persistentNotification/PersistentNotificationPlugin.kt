@@ -1,32 +1,21 @@
 package app.aaps.persistentNotification
 
-import android.bluetooth.BluetoothManager
-import app.aaps.core.data.model.GV
-import app.aaps.webui.BluetoothGuard
-import app.aaps.webui.PodGuard
-import app.aaps.webui.SplitDose
-import app.aaps.webui.WebUiPrefs
-import app.aaps.webui.WebUiRules
-import app.aaps.webui.WebUiText
-import app.aaps.core.data.configuration.Constants
-import app.aaps.core.keys.UnitDoubleKey
-import app.aaps.core.keys.interfaces.Preferences
-import app.aaps.core.objects.extensions.convertedToAbsolute
-import kotlin.time.Duration.Companion.milliseconds
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.launch
 import android.app.Notification
+import android.app.NotificationManager as AndroidNotificationManager
 import android.app.PendingIntent
+import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
 import androidx.core.app.NotificationCompat
 import androidx.core.app.RemoteInput
-import app.aaps.core.data.model.GlucoseUnit
+import app.aaps.core.data.configuration.Constants
 import app.aaps.core.data.model.BS
+import app.aaps.core.data.model.GV
+import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.data.plugin.PluginType
+import app.aaps.core.interfaces.R as InterfacesR
 import app.aaps.core.interfaces.aps.Loop
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
@@ -56,20 +45,33 @@ import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.interfaces.utils.TrendCalculator
 import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
+import app.aaps.core.keys.UnitDoubleKey
+import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.objects.extensions.apsAdjustedTargetMgdl
+import app.aaps.core.objects.extensions.convertedToAbsolute
 import app.aaps.core.objects.extensions.round
+import app.aaps.core.ui.R as CoreUiR
 import app.aaps.core.ui.compose.leftToRightText
 import app.aaps.core.ui.extensions.generateCOBString
 import app.aaps.core.ui.extensions.toStringShort
 import app.aaps.core.utils.DeferredForegroundStart
 import app.aaps.plugins.main.R
+import app.aaps.webui.BluetoothGuard
+import app.aaps.webui.PodGuard
+import app.aaps.webui.PodReminder
+import app.aaps.webui.SplitDose
+import app.aaps.webui.WebUiPrefs
+import app.aaps.webui.WebUiRules
+import app.aaps.webui.WebUiText
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.IntKey
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -78,15 +80,14 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
-import kotlin.time.Duration.Companion.seconds
-import android.app.NotificationManager as AndroidNotificationManager
-import app.aaps.core.interfaces.R as InterfacesR
-import app.aaps.core.ui.R as CoreUiR
+import kotlinx.coroutines.launch
 
 @Suppress("PrivatePropertyName", "DEPRECATION")
 // Registers itself into the every-build plugin bucket at order 0, replacing the @Binds @IntKey(0) in
@@ -123,6 +124,7 @@ class PersistentNotificationPlugin(
     private val podGuard: PodGuard,
     private val splitDose: SplitDose,
     private val bluetoothGuard: BluetoothGuard,
+    private val podReminder: PodReminder,
     notificationManager: NotificationManager
 ) : PluginBase(
     PluginDescription()
@@ -167,6 +169,7 @@ class PersistentNotificationPlugin(
         podGuard.start()
         newScope.launch { splitDose.tellInterrupted() }
         newScope.launch { bluetoothGuard.watch() }
+        newScope.launch { podReminder.watch() }
         // A new reading is shown as soon as it is stored. Its arrow and its change follow when they are worked out
         persistenceLayer.observeChanges(GV::class).map { }
             .collectResilient(newScope, aapsLogger, LTag.CORE) { triggerNotificationUpdate() }

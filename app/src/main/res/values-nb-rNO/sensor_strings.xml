@@ -190,10 +190,12 @@
     <string name="dexcom_g7_alert_failed_error_text">Sensoren melder om feil. Sjekk den, og bytt om nødvendig.</string>
     <string name="dexcom_g7_alert_failed_early_text">Sensoren stoppet før tiden. Bytt sensor.</string>
     <string name="dexcom_g7_alert_failed_other_text">Får ikke kontakt med sensoren. Den kan fortsatt virke.</string>
-    <string name="dexcom_g7_alert_sensor_ended">Sensoren er utløpt</string>
+    <string name="dexcom_g7_alert_sensor_ended">Bytt sensor nå</string>
     <string name="dexcom_g7_alert_ended_text">Bytt sensor. Den sluttet å virke %1$s.</string>
-    <string name="dexcom_g7_alert_ending_soon">Sensoren stopper snart</string>
-    <string name="dexcom_g7_alert_ending_soon_text">Sensoren stopper %1$s. Ha en ny klar.</string>
+    <string name="dexcom_g7_alert_ending_soon">Sensoren utløper snart</string>
+    <string name="dexcom_g7_alert_ending_soon_text">Den utløper %1$s. Etter det virker den i 12 timer til.</string>
+    <string name="dexcom_g7_alert_expired">Sensoren er utløpt</string>
+    <string name="dexcom_g7_alert_expired_text">Den virker til %1$s. Ha en ny klar.</string>
     <string name="dexcom_g7_alert_sensor_issue">Sensoren gir ingen brukbar verdi</string>
     <string name="dexcom_g7_alert_issue_text">Ingen brukbar verdi siden %1$s. Det går ofte over av seg selv. Mål med fingerstikk ved behov.</string>
     <string name="dexcom_g7_alert_action_switch_to_presoak">Bytt til forvarmet sensor</string>

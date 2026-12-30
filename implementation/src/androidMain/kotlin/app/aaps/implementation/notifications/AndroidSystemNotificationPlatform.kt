@@ -2,6 +2,7 @@ package app.aaps.implementation.notifications
 
 import android.annotation.SuppressLint
 import android.app.NotificationChannel
+import android.app.NotificationManager as AndroidNotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -10,6 +11,7 @@ import android.content.IntentFilter
 import android.graphics.BitmapFactory
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import app.aaps.core.interfaces.alerts.AlertSignal
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.notifications.AapsNotification
@@ -29,7 +31,6 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import android.app.NotificationManager as AndroidNotificationManager
 
 /**
  * The Android half of notification handling: the channel, the system tray and the alarm audio.
@@ -123,7 +124,13 @@ class AndroidSystemNotificationPlatform(
         alarmNotificationManager().cancelAlarm()
     }
 
-    override fun setAudibleAlarm(instanceKey: Int?, sound: AlarmSound?, breakThroughDnd: Boolean, ringtoneUri: String?, vibrateOnly: Boolean) {
+    override fun setAudibleAlarm(instanceKey: Int?, sound: AlarmSound?, breakThroughDnd: Boolean, ringtoneUri: String?, vibrateOnly: Boolean) =
+        setAudible(instanceKey, sound, breakThroughDnd, ringtoneUri, vibrateOnly, signal = null)
+
+    override fun setAudibleSignal(instanceKey: Int, sound: AlarmSound?, breakThroughDnd: Boolean, ringtoneUri: String?, vibrateOnly: Boolean, signal: AlertSignal) =
+        setAudible(instanceKey, sound, breakThroughDnd, ringtoneUri, vibrateOnly, signal)
+
+    private fun setAudible(instanceKey: Int?, sound: AlarmSound?, breakThroughDnd: Boolean, ringtoneUri: String?, vibrateOnly: Boolean, signal: AlertSignal?) {
         if (instanceKey == null || sound == null) {
             if (soundingKey != null) {
                 soundingKey = null
@@ -134,7 +141,8 @@ class AndroidSystemNotificationPlatform(
         // Called again with the same key means "keep playing" - restarting would reset the ramp.
         if (instanceKey != soundingKey) {
             soundingKey = instanceKey
-            if (vibrateOnly) alarmSoundPlayer().vibrate(sound, AlarmSoundPlayer.OWNER_INTERNAL)
+            if (signal != null) alarmSoundPlayer().playSignal(sound, AlarmSoundPlayer.OWNER_INTERNAL, breakThroughDnd, ringtoneUri, vibrateOnly, signal)
+            else if (vibrateOnly) alarmSoundPlayer().vibrate(sound, AlarmSoundPlayer.OWNER_INTERNAL)
             else alarmSoundPlayer().play(sound, AlarmSoundPlayer.OWNER_INTERNAL, breakThroughDnd, ringtoneUri)
         }
     }

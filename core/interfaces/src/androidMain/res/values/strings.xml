@@ -180,6 +180,9 @@
     <string name="alert_kind_bolus_cancelled" comment="Name of a kind of alert in the alert settings, and the title of its card: a bolus was stopped before all of it was given">Bolus stopped</string>
     <string name="alert_kind_carbs_not_saved" comment="Name of a kind of alert in the alert settings, and the title of its card: the bolus was given, but the carbs entered with it were not saved">Carbs not saved</string>
     <string name="alert_kind_bluetooth_off">Bluetooth is off</string>
+    <string name="alert_kind_loop_suggestion">New suggestion</string>
+    <string name="alert_kind_no_active_pod">No active pod</string>
+    <string name="alert_kind_check_bg">Check your glucose</string>
     <string name="alert_bluetooth_off_text">The app cannot reach the pump and the sensor.</string>
     <string name="alert_kind_pump_unreachable" comment="Name of a kind of alarm in the alert settings, and the title of its alarm: the app has not reached the pump for a long time">Pump unreachable</string>
     <string name="alert_kind_pump_driver_not_responding" comment="Name of a kind of alarm in the alert settings, and the title of its alarm: a command to the pump has not ended for a long time, so no other command can run">Pump driver not responding</string>
@@ -216,11 +219,20 @@
     <string name="alarm_channel_pulse">Pulse</string>
     <string name="alarm_channel_rise">Rising</string>
     <string name="alarm_channel_echo">Echo</string>
+    <string name="alarm_tone_low_soon">Six tones</string>
+    <string name="alarm_tone_urgent_low">Four tones</string>
+    <string name="alarm_tone_low">Three tones</string>
+    <string name="alarm_tone_high">Two tones</string>
+    <string name="alarm_tone_rising">One rising tone</string>
+    <string name="alarm_tone_falling">One falling tone</string>
+    <string name="alarm_tone_signal_loss">One long tone</string>
+    <string name="alarm_tone_sensor">Sensor tone</string>
+    <string name="alarm_tone_reminder">Soft tone</string>
     <string name="alert_kind_bg_persistent_high" comment="Name of a kind of glucose alarm, and the title of its alarm: glucose high for a long time and not coming down">Persistent high</string>
     <string name="alert_kind_bg_falling_fast" comment="Name of a kind of glucose alarm, and the title of its alarm: glucose going down quickly">Falling fast</string>
     <string name="alert_kind_bg_rising_fast" comment="Name of a kind of glucose alarm, and the title of its alarm: glucose going up quickly">Rising fast</string>
     <string name="alert_kind_ns_announcement" comment="Name of a kind of alert in the alert settings, and the title of its card: an announcement someone wrote in the careportal of Nightscout">Nightscout announcement</string>
-    <string name="alert_kind_bg_predicted_low" comment="Name of a kind of glucose alarm, and the title of its alarm: the loop predicts a low glucose soon">Predicted low</string>
+    <string name="alert_kind_bg_predicted_low" comment="Name of a kind of glucose alarm, and the title of its alarm: the glucose will be urgently low in less than 20 minutes">Urgent low soon</string>
     <string name="bg_alarm_rate_text" comment="Text of a falling or rising fast alarm. %1$s=the glucose with its unit, %2$s=how much it changes in one minute, %3$s=the unit. Example: BG 6.2 mmol/l, 0.17 mmol/l per minute">BG %1$s, %2$s %3$s per minute</string>
     <string name="bg_alarm_predicted_text" comment="Text of a predicted low alarm. %1$s=the time the low is predicted, as HH:MM, %2$s=the predicted glucose with its unit. Example: Low predicted at 14:35: 3.6 mmol/l">Low predicted at %1$s: %2$s</string>
     <string name="bg_alarm_text_and_others" comment="Text of the glucose alarm when more than one alarm is on at the same time. %1$s=the text of the most serious one, %2$s=the names of the others. Example: BG 3.6 mmol/l. Also: Falling fast, Predicted low">%1$s. Also: %2$s</string>

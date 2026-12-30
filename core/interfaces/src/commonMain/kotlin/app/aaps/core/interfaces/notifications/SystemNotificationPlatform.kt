@@ -1,5 +1,7 @@
 package app.aaps.core.interfaces.notifications
 
+import app.aaps.core.interfaces.alerts.AlertSignal
+
 /**
  * The part of notification handling that only the operating system can do.
  *
@@ -59,6 +61,10 @@ interface SystemNotificationPlatform {
      * [vibrateOnly]: the phone vibrates until it is answered instead of playing [sound] ([AlarmSoundPlayer.vibrate]).
      */
     fun setAudibleAlarm(instanceKey: Int?, sound: AlarmSound?, breakThroughDnd: Boolean, ringtoneUri: String? = null, vibrateOnly: Boolean = false)
+
+    /** As [setAudibleAlarm], for an alert of a kind with a rule of its own: it plays and vibrates as [signal] says. */
+    fun setAudibleSignal(instanceKey: Int, sound: AlarmSound?, breakThroughDnd: Boolean, ringtoneUri: String?, vibrateOnly: Boolean, signal: AlertSignal) =
+        setAudibleAlarm(instanceKey, sound, breakThroughDnd, ringtoneUri, vibrateOnly)
 
     /**
      * Register interest in dismissals the user made outside the app, by swiping the system

@@ -6,6 +6,7 @@ import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.time.T
+import app.aaps.core.interfaces.alerts.Alerts
 import app.aaps.core.interfaces.aps.Loop
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.constraints.Objectives
@@ -37,11 +38,14 @@ import app.aaps.core.keys.IntKey
 import app.aaps.core.keys.StringKey
 import app.aaps.core.keys.UnitDoubleKey
 import app.aaps.core.keys.interfaces.Preferences
+import app.aaps.plugins.constraints.objectives.ObjectivesPlugin
 import app.aaps.plugins.dexcomg7.DexcomG7Home
 import app.aaps.plugins.source.DexcomSharePlugin
+import app.aaps.plugins.sync.tidepool.TidepoolPlugin
+import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import dev.zacsweers.metro.AppScope
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.serialization.json.JsonArrayBuilder
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -54,7 +58,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
-import java.util.concurrent.ConcurrentHashMap
 
 /** Everything the home page shows, read from the app and sent as one JSON text. It only reads. */
 @SingleIn(AppScope::class)
@@ -73,6 +76,8 @@ class WebUiState(
     private val splitDose: SplitDose,
     private val notificationManager: NotificationManager,
     private val alertSettings: WebUiAlerts,
+    private val alerts: Alerts,
+    private val ownSounds: OwnSounds,
     private val insulinManager: InsulinManager,
     private val importExportPrefs: ImportExportPrefs,
     private val pluginPermissions: PluginPermissions,
@@ -186,7 +191,8 @@ class WebUiState(
             putJsonObject("podvakt") { put("tone", homePrefs.stopTone); put("for", homePrefs.stopBeforeAlarm) }
             putJsonObject("pip") { pod?.takeIf { it.inUse() }?.beeps()?.forEach { (beep, on) -> put(beep.name, on) } }
             put("rev", homePrefs.reverseCorrection)
-            putJsonObject("tone") { listOf("lav" to true, "andre" to false).forEach { (name, lows) -> putJsonArray(name) { alertSettings.sound(lows)?.toList()?.forEach { add(it) } } } }
+            putJsonArray("filer") { ownSounds.all().forEach { file -> addJsonArray { add(file.sound.uri); add(file.title) } } }
+            putJsonObject("natt") { alerts.night.value.let { put("on", it.enabled); put("f", it.fromMinute); put("t", it.toMinute) } }
             putJsonArray("al") { alertSettings.rows().forEach { row -> addJsonObject { row.write(this) } } }
             putJsonArray("ev") { addEvents(boluses, from, givingNow = bolusProgressData.state.value != null) }
             putJsonArray("own") {
@@ -218,6 +224,20 @@ class WebUiState(
             putJsonArray("sys") {
                 val missing = pluginPermissions.collectMissingPermissions().map { it.permissions.toSet() }.toSet()
                 pluginPermissions.collectAllPermissions().forEach { group -> addJsonObject { put("n", rh.gs(group.rationaleTitle)); put("ok", group.permissions.toSet() !in missing) } }
+            }
+            put("autosens", preferences.get(BooleanKey.ApsUseAutosens))
+            putOrNull("run", loop.lastRun) { run ->
+                put("t", run.lastAPSRun)
+                put("w", run.constraintsProcessed?.reason.orEmpty())
+            }
+            activePlugin.getPluginsList().filterIsInstance<TidepoolPlugin>().firstOrNull().let { tidepool ->
+                put("tide", if (tidepool?.isEnabled() != true) "AV" else if (tidepool.hasWritePermission) "PAA" else "INGEN")
+            }
+            // What is left to do in the learning goal the user is at
+            putJsonArray("oppg") {
+                activePlugin.getPluginsList().filterIsInstance<ObjectivesPlugin>().firstOrNull()?.objectives?.firstOrNull { !it.isAccomplished }?.tasks?.forEach { task ->
+                    addJsonObject { put("n", rh.gs(task.task)); put("d", task.isCompleted()); put("p", task.progress()) }
+                }
             }
             putJsonArray("obj") { repeat(objectives.size) { addJsonObject { put("d", objectives.isAccomplished(it)); put("s", objectives.isStarted(it)) } } }
         }

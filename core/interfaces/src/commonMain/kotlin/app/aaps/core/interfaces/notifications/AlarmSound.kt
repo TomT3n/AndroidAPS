@@ -44,5 +44,16 @@ enum class AlarmSound(val title: TextRef) {
     MARIMBA(InterfacesStrings.alarm_channel_marimba),
     PULSE(InterfacesStrings.alarm_channel_pulse),
     RISE(InterfacesStrings.alarm_channel_rise),
-    ECHO(InterfacesStrings.alarm_channel_echo)
+    ECHO(InterfacesStrings.alarm_channel_echo),
+
+    // One for each alert of the glucose and the sensor: the number of tones tells which one it is
+    TONE_LOW_SOON(InterfacesStrings.alarm_tone_low_soon),
+    TONE_URGENT_LOW(InterfacesStrings.alarm_tone_urgent_low),
+    TONE_LOW(InterfacesStrings.alarm_tone_low),
+    TONE_HIGH(InterfacesStrings.alarm_tone_high),
+    TONE_RISING(InterfacesStrings.alarm_tone_rising),
+    TONE_FALLING(InterfacesStrings.alarm_tone_falling),
+    TONE_SIGNAL_LOSS(InterfacesStrings.alarm_tone_signal_loss),
+    TONE_SENSOR(InterfacesStrings.alarm_tone_sensor),
+    TONE_REMINDER(InterfacesStrings.alarm_tone_reminder)
 }

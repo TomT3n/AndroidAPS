@@ -12,6 +12,9 @@
     <string name="alert_kind_carbs_not_saved">Karbohydratene ble ikke lagret</string>
     <string name="alert_kind_pump_unreachable">Podden svarer ikke</string>
     <string name="alert_kind_bluetooth_off">Bluetooth er av</string>
+    <string name="alert_kind_loop_suggestion">Nytt forslag</string>
+    <string name="alert_kind_no_active_pod">Ingen aktiv pod</string>
+    <string name="alert_kind_check_bg">Mål blodsukkeret</string>
     <string name="alert_bluetooth_off_text">Appen har ikke kontakt med pod og sensor.</string>
     <string name="alert_kind_pump_driver_not_responding">Kommandoen henger</string>
     <string name="alert_kind_pod_stopped_by_app">Appen har stoppet podden</string>
@@ -24,7 +27,7 @@
     <string name="alert_kind_bg_persistent_high">Vedvarende høyt blodsukker</string>
     <string name="alert_kind_bg_falling_fast">Faller raskt</string>
     <string name="alert_kind_bg_rising_fast">Stiger raskt</string>
-    <string name="alert_kind_bg_predicted_low">Forventet lavt blodsukker</string>
+    <string name="alert_kind_bg_predicted_low">Snart svært lavt blodsukker</string>
     <string name="bg_alarm_stale_text">Ingen verdi fra sensoren siden %1$s</string>
     <string name="bg_alarm_text">Blodsukker %1$s</string>
     <string name="bg_alarm_rate_text">Blodsukker %1$s, %2$s %3$s per minutt</string>
@@ -54,6 +57,15 @@
     <string name="alarm_channel_pulse">Puls</string>
     <string name="alarm_channel_rise">Stigende</string>
     <string name="alarm_channel_echo">Ekko</string>
+    <string name="alarm_tone_low_soon">Seks toner</string>
+    <string name="alarm_tone_urgent_low">Fire toner</string>
+    <string name="alarm_tone_low">Tre toner</string>
+    <string name="alarm_tone_high">To toner</string>
+    <string name="alarm_tone_rising">Stigende tone</string>
+    <string name="alarm_tone_falling">Fallende tone</string>
+    <string name="alarm_tone_signal_loss">Lang tone</string>
+    <string name="alarm_tone_sensor">Sensortone</string>
+    <string name="alarm_tone_reminder">Myk tone</string>
     <string name="bluetooth_off">Bluetooth er av på telefonen</string>
     <string name="bluetooth_off_pump">Bluetooth er av på telefonen. Slå det på: appen når ikke podden.</string>
     <string name="alarm_turn_on_bluetooth">Slå på Bluetooth</string>

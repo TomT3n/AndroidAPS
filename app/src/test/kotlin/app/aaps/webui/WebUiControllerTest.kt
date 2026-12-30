@@ -13,6 +13,8 @@ import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.BolusProgressState
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.utils.DateUtil
+import app.aaps.core.keys.BooleanNonKey
+import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
@@ -23,6 +25,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.double
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.BeforeEach
@@ -32,7 +35,6 @@ import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
-import kotlinx.serialization.json.jsonArray
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
@@ -65,11 +67,14 @@ class WebUiControllerTest : TestBase() {
         sut = controller(emptySet())
     }
 
+    private val reminder: PodReminder = mock()
+    private val settings: Preferences = mock()
+
     private fun controller(pods: Set<PodControl>) = WebUiController(
         state = mock(), executor = executor, bolusWizard = { mock() }, persistenceLayer = persistence, iobCobCalculator = mock(), profileFunction = profiles, profileRepository = mock(), profileUtil = mock(),
         loop = mock(), commandQueue = queue, bolusProgressData = progress, splitDose = split, activePlugin = mock(), notificationManager = mock(), alerts = mock(), alertSettings = mock(),
         sources = mock(), foodTable = mock(), reports = mock(), insulinManager = mock(), importExportPrefs = mock(), iconSwitcher = mock(), homePrefs = prefs, tddCalculator = mock(), uel = mock(),
-        panel = mock(), podGuard = mock(), preferences = mock(), rxBus = mock(), dateUtil = dateUtil, aapsLogger = aapsLogger, appScope = CoroutineScope(Dispatchers.Default), podControls = pods
+        panel = mock(), podGuard = mock(), podReminder = reminder, ownSounds = mock(), dryRun = mock(), preferences = settings, rxBus = mock(), dateUtil = dateUtil, aapsLogger = aapsLogger, appScope = CoroutineScope(Dispatchers.Default), podControls = pods
     )
 
     private fun call(method: String, arguments: String): JsonObject = runBlocking { Json.parseToJsonElement(sut.call(method, arguments, host)).jsonObject }
@@ -90,6 +95,33 @@ class WebUiControllerTest : TestBase() {
         assertThat(call("commit", """{"id":7}""").isOk()).isTrue()
         verify(executor).confirm(eq(7L), any(), any(), any(), any(), anyOrNull(), any())
         Unit
+    }
+
+    @Test
+    fun `what is done on the page counts for the learning goals, on the terms of AAPS`() = runBlocking {
+        prepared(0.0)
+        whenever(progress.state).thenReturn(MutableStateFlow(null))
+        call("behov", """{"p":90,"t":60}""")
+        call("modus", """{"m":"DISCONNECTED_PUMP","t":30}""")
+        call("maal", """{"v":6.0,"t":30,"r":"CUSTOM"}""")
+        verify(settings, never()).put(any<BooleanNonKey>(), any<Boolean>())
+
+        call("behov", """{"p":90,"t":10}""")
+        verify(settings).put(BooleanNonKey.ObjectivesProfileSwitchUsed, true)
+        call("modus", """{"m":"DISCONNECTED_PUMP","t":60}""")
+        verify(settings).put(BooleanNonKey.ObjectivesDisconnectUsed, true)
+        call("modus", """{"m":"RESUME","t":0}""")
+        verify(settings).put(BooleanNonKey.ObjectivesReconnectUsed, true)
+        call("maal", """{"v":6.0,"t":10,"r":"CUSTOM"}""")
+        verify(settings).put(BooleanNonKey.ObjectivesTempTargetUsed, true)
+    }
+
+    @Test
+    fun `an action that failed does not count`() = runBlocking {
+        whenever(executor.prepareBatch(any(), anyOrNull())).thenReturn(MasterActionExecutor.PrepareResult.Error("nei"))
+        call("behov", """{"p":90,"t":10}""")
+        call("modus", """{"m":"DISCONNECTED_PUMP","t":60}""")
+        verify(settings, never()).put(any<BooleanNonKey>(), any<Boolean>())
     }
 
     @Test

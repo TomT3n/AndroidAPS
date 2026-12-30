@@ -19,14 +19,11 @@ import app.aaps.core.interfaces.alerts.BgAlarmRules
 import app.aaps.core.interfaces.alerts.BgAlert
 import app.aaps.core.interfaces.alerts.BgDirection
 import app.aaps.core.interfaces.alerts.BgRuleType
-import app.aaps.core.interfaces.aps.APSResult
 import app.aaps.core.interfaces.aps.AutosensDataStore
-import app.aaps.core.interfaces.aps.Loop
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.iob.IobCobCalculator
 import app.aaps.core.interfaces.notifications.NotificationManager
-import app.aaps.core.interfaces.nsclient.ProcessedDeviceStatusData
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.resources.TextResolver
@@ -118,8 +115,6 @@ class BgAlarmsImplTest : TestBase() {
     private val rh: TextResolver = mock()
     private val dateUtil: DateUtil = mock()
     private val config: Config = mock()
-    private val loop: Loop = mock()
-    private val processedDeviceStatusData: ProcessedDeviceStatusData = mock()
     private val iobCobCalculator: IobCobCalculator = mock()
     private val autosensDataStore: AutosensDataStore = mock()
     private val activePlugin: ActivePlugin = mock()
@@ -152,7 +147,7 @@ class BgAlarmsImplTest : TestBase() {
         whenever(activePlugin.activeBgSource).thenReturn(ownSensor)
         sut = BgAlarmsImpl(
             persistenceLayer, preferences, rules, UrgentLowAvailability(activePlugin, preferences, config, mock<RxBus>()), alerts, profileUtil, mock<DecimalFormatter>(),
-            notificationManager, rh, dateUtil, config, loop, processedDeviceStatusData, iobCobCalculator, mock<RxBus>(), aapsLogger, mock<CoroutineScope>()
+            notificationManager, rh, dateUtil, config, iobCobCalculator, mock<RxBus>(), aapsLogger, mock<CoroutineScope>()
         )
     }
 
@@ -280,16 +275,17 @@ class BgAlarmsImplTest : TestBase() {
         assertThat(alerts.raised.single().silenceMinutes).isEqualTo(60)
     }
 
-    /**
-     * A level rule rings at the first reading past its threshold, also one that came with a delay from somewhere
-     * (decided 2026-11-27): a false low ends by itself, "only if it stays high" is persistent high.
-     */
+    /** Dexcom's "delay first alert" is for a high only: a low must not wait. */
     @Test
-    fun `a level rule rings at the first reading past its threshold whatever delay it has`() {
+    fun `a high waits for its time and a low does not`() {
         ruleList.value = listOf(high(250.0, duration = 15), low(80.0).copy(durationMinutes = 15))
-        readings(200.0, 255.0)
+        readings(200.0, 255.0, 255.0)
         evaluate()
-        assertThat(alerts.raised.single().raisedAt).isEqualTo(now)
+        assertThat(alerts.raised).isEmpty()
+
+        readings(200.0, 255.0, 255.0, 255.0, 255.0)
+        evaluate()
+        assertThat(alerts.raised.single().kind).isEqualTo(BgAlert.HIGH)
 
         alerts.raised.clear()
         readings(100.0, 75.0)
@@ -631,80 +627,26 @@ class BgAlarmsImplTest : TestBase() {
         assertThat(BgAlarmsImpl.averageRate(points.take(2), BgAlarmsImpl.RATE_WINDOW_MS, 10 * minute)).isNull()
     }
 
-    private fun prediction(vararg values: Double, at: Long = now, sensor: SourceSensor = SourceSensor.IOB_PREDICTION): APSResult {
-        val result: APSResult = mock()
-        whenever(result.date).thenReturn(at)
-        whenever(result.predictionsAsGv).thenReturn(
-            values.mapIndexed { i, v -> GV(timestamp = at + i * 5 * minute, value = v, raw = null, noise = null, trendArrow = TrendArrow.NONE, sourceSensor = sensor) }.toMutableList()
-        )
-        return result
-    }
-
-    private fun masterPrediction(result: APSResult) {
-        whenever(config.APS).thenReturn(true)
-        whenever(loop.lastRun).thenReturn(Loop.LastRun().apply { constraintsProcessed = result })
-    }
+    /** Urgent low soon as the Dexcom app has it: 55 mg/dl within 20 minutes. */
+    private fun lowSoon() = predictedLow(55.9, aheadMinutes = 20)
 
     @Test
-    fun `predicted low rings when the loop predicts a low within the time ahead`() {
+    fun `urgent low soon rings when BG falls below it within the time ahead, with no loop`() {
         whenever(dateUtil.timeString(any())).thenReturn("14:35")
-        ruleList.value = listOf(predictedLow(70.0, aheadMinutes = 30))
-        readings(100.0)
-        masterPrediction(prediction(100.0, 93.0, 86.0, 79.0, 65.0))
+        ruleList.value = listOf(lowSoon())
+        line(first = 145.0, perStep = -12.0, count = 5) // 97 now, 2.4 a minute: 55.9 in 17 minutes
 
         evaluate()
 
         val alert = alerts.raised.single()
         assertThat(alert.kind).isEqualTo(BgAlert.PREDICTED_LOW)
-        // The BG now too: the user sees it without opening AAPS
-        assertThat(shown(alert.text!!)).isEqualTo("values_with_comma(bg_alarm_text(100 mg/dl), bg_alarm_predicted_text(14:35, 65 mg/dl))")
+        assertThat(shown(alert.text!!)).isEqualTo("values_with_comma(bg_alarm_text(97 mg/dl), bg_alarm_predicted_text(14:35, 55 mg/dl))")
     }
 
     @Test
-    fun `a low predicted later than the time ahead does not ring`() {
-        ruleList.value = listOf(predictedLow(70.0, aheadMinutes = 20))
-        readings(100.0)
-        masterPrediction(prediction(100.0, 93.0, 86.0, 79.0, 72.0, 65.0))
-
-        evaluate()
-
-        assertThat(alerts.raised).isEmpty()
-    }
-
-    /** Already low is the level rules' job; a predicted low then would ring twice for one low. */
-    @Test
-    fun `predicted low does not ring when BG is already below the threshold`() {
-        ruleList.value = listOf(predictedLow(70.0))
-        readings(68.0)
-        masterPrediction(prediction(68.0, 64.0, 60.0))
-
-        evaluate()
-
-        assertThat(alerts.raised.map { it.kind }).doesNotContain(BgAlert.PREDICTED_LOW)
-    }
-
-    @Test
-    fun `an old prediction is not used`() {
-        ruleList.value = listOf(predictedLow(70.0))
-        readings(100.0)
-        masterPrediction(prediction(100.0, 80.0, 60.0, at = now - 20 * minute))
-
-        evaluate()
-
-        assertThat(alerts.raised).isEmpty()
-    }
-
-    /** With carbs on board the carbs curve leads: the insulin curve alone would ring after every meal. */
-    @Test
-    fun `the carbs curve is used when there is one`() {
-        ruleList.value = listOf(predictedLow(70.0))
-        readings(100.0)
-        val result = prediction(100.0, 80.0, 60.0)
-        val iob = result.predictionsAsGv
-        val cob = prediction(100.0, 110.0, 120.0, sensor = SourceSensor.COB_PREDICTION).predictionsAsGv
-        val both = (iob + cob).toMutableList()
-        whenever(result.predictionsAsGv).thenReturn(both)
-        masterPrediction(result)
+    fun `a fall that takes longer than the time ahead does not ring`() {
+        ruleList.value = listOf(lowSoon())
+        line(first = 155.0, perStep = -10.0, count = 5) // 115 now, 2 a minute: 30 minutes
 
         evaluate()
 
@@ -712,78 +654,56 @@ class BgAlarmsImplTest : TestBase() {
     }
 
     @Test
-    fun `a client uses the master's prediction`() {
+    fun `a fall that has stopped does not ring urgent low soon`() {
+        ruleList.value = listOf(lowSoon())
+        readings(130.0, 118.0, 106.0, 90.0, 90.0)
+
+        evaluate()
+
+        assertThat(alerts.raised).isEmpty()
+    }
+
+    @Test
+    fun `one reading alone makes no urgent low soon`() {
+        ruleList.value = listOf(lowSoon())
+        readings(60.0)
+
+        evaluate()
+
+        assertThat(alerts.raised).isEmpty()
+    }
+
+    /** Already there: urgent low itself rings, and not both. */
+    @Test
+    fun `urgent low soon does not ring when BG is already below it`() {
+        ruleList.value = listOf(lowSoon())
+        line(first = 100.0, perStep = -12.0, count = 5)
+
+        evaluate()
+
+        assertThat(alarm().kind).isEqualTo(BgAlert.URGENT_LOW)
+    }
+
+    /** One or the other, not both, as the Dexcom app does it. */
+    @Test
+    fun `who was told of urgent low soon is not told again at the user's low`() {
+        ruleList.value = listOf(lowSoon().copy(severity = AlertSeverity.CRITICAL), low(70.0, severity = AlertSeverity.CRITICAL))
         whenever(dateUtil.timeString(any())).thenReturn("14:35")
-        whenever(config.APS).thenReturn(false)
-        ruleList.value = listOf(predictedLow(70.0))
-        readings(100.0)
-        val result = prediction(100.0, 80.0, 60.0)
-        whenever(processedDeviceStatusData.getAPSResult()).thenReturn(result)
+        line(first = 126.0, perStep = -12.0, count = 5)
+        evaluate()
+        val soon = alarm()
+        assertThat(soon.kind).isEqualTo(BgAlert.PREDICTED_LOW)
 
+        line(first = 108.0, perStep = -10.0, count = 5) // 68 now
         evaluate()
 
-        assertThat(alerts.raised.single().kind).isEqualTo(BgAlert.PREDICTED_LOW)
-    }
+        assertThat(soon.stage!!.covers(alarm().stage!!)).isTrue()
 
-    /** The loop runs after a reading is stored: until then its prediction is the one of the reading before (S10+, 2026-12-22). */
-    @Test
-    fun `a prediction made before the newest reading does not ring`() {
-        ruleList.value = listOf(predictedLow(70.0))
-        readings(50.0, 110.0)
-        // Made for the reading of 50, five minutes ago
-        masterPrediction(prediction(50.0, 45.0, 40.0, at = now - 5 * minute))
-
+        readings(68.0, 60.0, 52.0)
         evaluate()
 
-        assertThat(alerts.raised).isEmpty()
-
-        // The loop has run for the new reading
-        masterPrediction(prediction(110.0, 90.0, 60.0))
-
-        evaluate()
-
-        assertThat(alarm().kind).isEqualTo(BgAlert.PREDICTED_LOW)
-    }
-
-    @Test
-    fun `a predicted low stays on while the loop has not run for the new reading`() {
-        ruleList.value = listOf(predictedLow(70.0))
-        readings(100.0, newestAt = now - 5 * minute)
-        masterPrediction(prediction(100.0, 80.0, 60.0, at = now - 5 * minute))
-        evaluate()
-        val first = alarm()
-
-        readings(100.0, 95.0)
-        evaluate()
-
-        // Not ended and raised again: that would ring again for the same low
-        assertThat(alerts.resolved).isEmpty()
-        assertThat(alarm().kind).isEqualTo(BgAlert.PREDICTED_LOW)
-        assertThat(alarm().raisedAt).isEqualTo(first.raisedAt)
-    }
-
-    /** The loop runs once per 5 minutes also with a 1-minute sensor: the readings in between use its result. */
-    @Test
-    fun `a 1-minute sensor uses the prediction of the loop run a few minutes before`() {
-        whenever(dateUtil.timeString(any())).thenReturn("14:35")
-        ruleList.value = listOf(predictedLow(70.0))
-        readings = (0 until 8).map { i -> gv(now - i * minute, 100.0) }
-        masterPrediction(prediction(100.0, 80.0, 60.0, at = now - 3 * minute))
-
-        evaluate()
-
-        assertThat(alarm().kind).isEqualTo(BgAlert.PREDICTED_LOW)
-    }
-
-    @Test
-    fun `a prediction made a few seconds before a reading with a clock a little ahead is used`() {
-        ruleList.value = listOf(predictedLow(70.0))
-        readings(100.0, newestAt = now + 30_000L)
-        masterPrediction(prediction(100.0, 80.0, 60.0, at = now))
-
-        evaluate()
-
-        assertThat(alarm().kind).isEqualTo(BgAlert.PREDICTED_LOW)
+        assertThat(alarm().kind).isEqualTo(BgAlert.URGENT_LOW)
+        assertThat(soon.stage!!.covers(alarm().stage!!)).isFalse()
     }
 
     @Test
@@ -813,14 +733,15 @@ class BgAlarmsImplTest : TestBase() {
         whenever(dateUtil.timeString(any())).thenReturn("14:35")
         ruleList.value = listOf(rate(BgDirection.LOW, 1.5), low(80.0), predictedLow(60.0))
         line(first = 138.0, perStep = -10.0, count = 7)
-        masterPrediction(prediction(78.0, 68.0, 55.0))
 
         evaluate()
 
         assertThat(alerts.raised).hasSize(1)
-        assertThat(alarm().kind).isEqualTo(BgAlert.LOW)
-        assertThat(alarm().title).isEqualTo(BgAlert.LOW.title)
-        assertThat(shown(alarm().text!!)).isEqualTo("bg_alarm_text_and_others(bg_alarm_text(78 mg/dl), values_with_comma(alert_kind_bg_predicted_low, alert_kind_bg_falling_fast))")
+        assertThat(alarm().kind).isEqualTo(BgAlert.PREDICTED_LOW)
+        assertThat(alarm().title).isEqualTo(BgAlert.PREDICTED_LOW.title)
+        assertThat(shown(alarm().text!!)).isEqualTo(
+            "bg_alarm_text_and_others(values_with_comma(bg_alarm_text(78 mg/dl), bg_alarm_predicted_text(14:35, 60 mg/dl)), values_with_comma(alert_kind_bg_low, alert_kind_bg_falling_fast))"
+        )
     }
 
     @Test
@@ -832,7 +753,7 @@ class BgAlarmsImplTest : TestBase() {
 
         assertThat(alarm().kind).isEqualTo(BgAlert.FALLING_FAST)
         assertThat(alarm().severity).isEqualTo(AlertSeverity.CRITICAL)
-        assertThat(alarm().stage).isEqualTo(AlertStage(AlertSeverity.CRITICAL, low = AlertStage.Depth(6000, 920)))
+        assertThat(alarm().stage).isEqualTo(AlertStage(AlertSeverity.CRITICAL, low = AlertStage.Depth(5000, 920)))
     }
 
     @Test
@@ -863,7 +784,7 @@ class BgAlarmsImplTest : TestBase() {
         readings(50.0)
         assertThat(stageWith()).isEqualTo(AlertStage(AlertSeverity.CRITICAL, low = AlertStage.Depth(7000, 1000)))
         readings(65.0)
-        assertThat(stageWith(low(70.0))).isEqualTo(AlertStage(AlertSeverity.WARNING, low = AlertStage.Depth(6000, 930)))
+        assertThat(stageWith(low(70.0))).isEqualTo(AlertStage(AlertSeverity.WARNING, low = AlertStage.Depth(5000, 930)))
         line(first = 270.0, perStep = 10.0, count = 7)
         assertThat(stageWith(high(180.0), high(250.0), rate(BgDirection.HIGH, 1.5)))
             .isEqualTo(AlertStage(AlertSeverity.WARNING, high = AlertStage.Depth(2000, 250)))

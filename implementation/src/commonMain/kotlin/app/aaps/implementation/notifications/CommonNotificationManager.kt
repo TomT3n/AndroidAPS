@@ -290,7 +290,9 @@ class CommonNotificationManager(
 
             top.instanceKey != soundingKey -> {
                 soundingKey = top.instanceKey
-                platform.setAudibleAlarm(top.instanceKey, top.sound, top.breakThroughDnd, top.ringtoneUri, top.vibrateOnly)
+                val signal = top.alertCard?.signal
+                if (signal == null) platform.setAudibleAlarm(top.instanceKey, top.sound, top.breakThroughDnd, top.ringtoneUri, top.vibrateOnly)
+                else platform.setAudibleSignal(top.instanceKey, top.sound, top.breakThroughDnd, top.ringtoneUri, top.vibrateOnly, signal)
                 // Not for an alarm the watch rings by itself: the "time to eat" timer would otherwise show twice.
                 if (top.tellWatch) rxBus.send(
                     EventMobileToWear(

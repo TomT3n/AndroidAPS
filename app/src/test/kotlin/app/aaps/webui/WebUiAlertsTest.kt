@@ -2,6 +2,7 @@ package app.aaps.webui
 
 import app.aaps.core.interfaces.alerts.AlertChoice
 import app.aaps.core.interfaces.alerts.AlertKindCatalogue
+import app.aaps.core.interfaces.alerts.AlertNight
 import app.aaps.core.interfaces.alerts.Alerts
 import app.aaps.core.interfaces.alerts.BgAlarmRules
 import app.aaps.core.interfaces.alerts.BgAlert
@@ -36,6 +37,9 @@ class WebUiAlertsTest : TestBase() {
     fun setUp() {
         whenever(alerts.choices).thenReturn(choices)
         whenever(alerts.pauses).thenReturn(pauses)
+        whenever(alerts.signals).thenReturn(MutableStateFlow(emptyMap()))
+        whenever(alerts.sounds).thenReturn(MutableStateFlow(emptyMap()))
+        whenever(alerts.night).thenReturn(MutableStateFlow(AlertNight()))
         whenever(prefs.vibrating).thenReturn(emptySet())
         val rules: BgAlarmRules = mock()
         whenever(rules.rules).thenReturn(MutableStateFlow(BgAlarmRules.DEFAULT))
@@ -53,8 +57,8 @@ class WebUiAlertsTest : TestBase() {
         val ids = sut.rows().map { it.kind.id }
 
         assertThat(ids).containsNoDuplicates()
-        assertThat(ids).containsAtLeast(BgAlert.URGENT_LOW.id, CoreAlert.BOLUS_FAILED.id, CoreAlert.EAT_REMINDER.id)
-        assertThat(sut.rows().first { it.kind == BgAlert.URGENT_LOW }.choices).isEqualTo(AlertChoice.entries)
+        assertThat(ids).containsAtLeast(BgAlert.URGENT_LOW.id, CoreAlert.BOLUS_FAILED.id, CoreAlert.NO_ACTIVE_POD.id)
+        assertThat(ids).containsNoneOf(BgAlert.PERSISTENT_HIGH.id, CoreAlert.EAT_REMINDER.id, CoreAlert.BOLUS_CANCELLED.id)
     }
 
     @Test

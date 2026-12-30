@@ -14,17 +14,18 @@ import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
-import app.aaps.core.interfaces.logging.AAPSLogger
-import app.aaps.core.interfaces.logging.LTag
-import app.aaps.core.interfaces.notifications.AlarmIntent
-import app.aaps.core.interfaces.notifications.AlarmSound
 import app.aaps.core.interfaces.alerts.Alert
 import app.aaps.core.interfaces.alerts.AlertAnswers
 import app.aaps.core.interfaces.alerts.AlertPlatform
 import app.aaps.core.interfaces.alerts.AlertSeverity
+import app.aaps.core.interfaces.alerts.AlertSignal
 import app.aaps.core.interfaces.alerts.Alerts
 import app.aaps.core.interfaces.alerts.BgAlarms
 import app.aaps.core.interfaces.alerts.NightscoutAnnouncements
+import app.aaps.core.interfaces.logging.AAPSLogger
+import app.aaps.core.interfaces.logging.LTag
+import app.aaps.core.interfaces.notifications.AlarmIntent
+import app.aaps.core.interfaces.notifications.AlarmSound
 import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.ui.AndroidActivities
 import app.aaps.core.interfaces.ui.UiInteraction
@@ -301,18 +302,24 @@ class AndroidAlertPlatform(
     // A tablet may have no vibrator: there Vibrate is not offered, and a stored one rings
     override val canVibrate: Boolean by lazy { vibrator(context).hasVibrator() }
 
-    override fun chime(alert: Alert, sound: AlarmSound, ringtoneUri: String?, vibrateOnly: Boolean, breakThroughDnd: Boolean) {
+    override fun chime(alert: Alert, sound: AlarmSound, ringtoneUri: String?, vibrateOnly: Boolean, breakThroughDnd: Boolean) =
+        chime(alert, sound, ringtoneUri, vibrateOnly, breakThroughDnd, signal = null)
+
+    override fun chimeSignal(alert: Alert, sound: AlarmSound, ringtoneUri: String?, vibrateOnly: Boolean, breakThroughDnd: Boolean, signal: AlertSignal) =
+        chime(alert, sound, ringtoneUri, vibrateOnly, breakThroughDnd, signal)
+
+    private fun chime(alert: Alert, sound: AlarmSound, ringtoneUri: String?, vibrateOnly: Boolean, breakThroughDnd: Boolean, signal: AlertSignal?) {
         val code = requestCode(alert.source, alert.key)
         val manager = alarmNotificationManager()
         if (breakThroughDnd) {
             // A test of the sound: there is no alert behind it to answer
-            manager.postChime(code, AlertNotification(titleOf(alert), textOf(alert)), sound, ringtoneUri, vibrateOnly, breakThroughDnd = true)
+            manager.postChime(code, AlertNotification(titleOf(alert), textOf(alert)), sound, ringtoneUri, vibrateOnly, breakThroughDnd = true, signal = signal)
             return
         }
         synchronized(trayLock) {
             val notification = notificationOf(alert)
             // The sound the core chose: the user's for this kind on this phone, else the alert's own
-            val channelId = manager.postChime(code, notification, sound, ringtoneUri, vibrateOnly)
+            val channelId = manager.postChime(code, notification, sound, ringtoneUri, vibrateOnly, signal = signal)
             shown[code] = shownOf(alert, notification, channelId)
             // The core tells what rings at the end of this change. A refresh that runs before that must not take it away
             ringsNow(alert)

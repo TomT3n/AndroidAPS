@@ -5,10 +5,12 @@
     <string name="dexcom_g7_alert_failed_error_text">The CGM sensor reports an error. Glucose readings may stop. Check the sensor and replace it if needed.</string>
     <string name="dexcom_g7_alert_failed_early_text">The CGM sensor stopped before the end of its life. Replace the sensor.</string>
     <string name="dexcom_g7_alert_failed_other_text">Cannot connect to the CGM sensor. It may still work. Open the BG source screen to see why.</string>
-    <string name="dexcom_g7_alert_sensor_ended">Sensor ended</string>
+    <string name="dexcom_g7_alert_sensor_ended">Replace sensor now</string>
     <string name="dexcom_g7_alert_ended_text" comment="%1$s = date and time when the usable time of the sensor ended, e.g. 29.10.2026 14:05">The CGM sensor has ended. Replace the sensor. End of its usable time: %1$s.</string>
-    <string name="dexcom_g7_alert_ending_soon">Sensor ending soon</string>
-    <string name="dexcom_g7_alert_ending_soon_text" comment="%1$s = date and time when the usable time of the sensor ends, e.g. 29.10.2026 14:05">The usable time of the CGM sensor ends at %1$s. Prepare a new sensor.</string>
+    <string name="dexcom_g7_alert_ending_soon">Sensor expires soon</string>
+    <string name="dexcom_g7_alert_expired">Sensor expired</string>
+    <string name="dexcom_g7_alert_expired_text" comment="%1$s = date and time when the sensor stops, e.g. 30.10.2026 02:05">It works until %1$s. Have a new sensor ready.</string>
+    <string name="dexcom_g7_alert_ending_soon_text" comment="%1$s = date and time when the session of the sensor ends, e.g. 29.10.2026 14:05">The session ends %1$s. After that the sensor works for 12 more hours.</string>
     <string name="dexcom_g7_alert_sensor_issue">Sensor issue</string>
     <string name="dexcom_g7_alert_issue_text" comment="%1$s = time since when the sensor sends no usable value, e.g. 14:05">The CGM sensor sends no usable glucose value since %1$s. This often passes by itself. Check your glucose with a meter if you need to.</string>
     <string name="dexcom_g7_alert_action_switch_to_presoak" comment="Button on the Sensor failed and Sensor ended alarms">Switch to pre-soak sensor</string>

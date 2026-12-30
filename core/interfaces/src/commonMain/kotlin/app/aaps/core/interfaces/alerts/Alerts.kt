@@ -158,7 +158,7 @@ const val ALL_KINDS = "*"
 
 /** What this phone does with an alert of [kind] at [now]: [chosenFor], but Silent while the kind is paused ([Alerts.pauses]). */
 fun Alerts.choiceAt(kind: AlertKind, now: Long): AlertChoice {
-    val chosen = chosenFor(kind, choices.value)
+    val chosen = nightChoice(kind, now) ?: chosenFor(kind, choices.value)
     val paused = !kind.isProtected && (pauses.value[kind.id] ?: 0L) > now || (pauses.value[ALL_KINDS] ?: 0L) > now
     return if (chosen.rings && paused) AlertChoice.SILENT else chosen
 }
@@ -353,6 +353,20 @@ interface Alerts {
     /** Sets the sound of [setting] on this phone; null: the alert's own sound again. It applies from the next ring. */
     fun setSound(setting: AlertSetting, sound: AlertSound?)
 
+    /** How the kinds ring that have a rule of their own on this phone, by the id of the kind. */
+    val signals: StateFlow<Map<String, AlertSignal>> get() = NO_SIGNALS
+
+    /** Sets how alerts of [kind] ring on this phone; null: as a kind without a rule. It applies from the next ring. */
+    fun setSignal(kind: AlertKind, signal: AlertSignal?) {}
+
+    /** What some kinds do at night on this phone. */
+    val night: StateFlow<AlertNight> get() = NO_NIGHT
+
+    fun setNight(night: AlertNight) {}
+
+    /** What [kind] does at [now] because it is night, or null when it does what it does in the day. */
+    fun nightChoice(kind: AlertKind, now: Long): AlertChoice? = null
+
     /**
      * Plays [kind]'s sound on this phone (its group's, when it has one) as an alert of [severity] would ring, for
      * [TEST_SECONDS]: CRITICAL the alarm sound, WARNING the chime. The user asked for it, so it sounds also in Do Not
@@ -503,6 +517,8 @@ interface Alerts {
 
 
         private val NONE_ACTING: StateFlow<Set<Pair<String, String>>> = MutableStateFlow(emptySet())
+        private val NO_SIGNALS: StateFlow<Map<String, AlertSignal>> = MutableStateFlow(emptyMap())
+        private val NO_NIGHT: StateFlow<AlertNight> = MutableStateFlow(AlertNight())
         private val NO_SCREEN: StateFlow<Pair<String, String>?> = MutableStateFlow(null)
 
         /** A booking this late is dropped: a reminder for something long past is no use. */
@@ -568,6 +584,10 @@ interface AlertPlatform {
      * [breakThroughDnd]: it sounds in Do Not Disturb whatever the override says, for a test the user asked for.
      */
     fun chime(alert: Alert, sound: AlarmSound, ringtoneUri: String? = null, vibrateOnly: Boolean = false, breakThroughDnd: Boolean = false)
+
+    /** As [chime], for a kind with a rule of its own: the phone vibrates as [signal] says. */
+    fun chimeSignal(alert: Alert, sound: AlarmSound, ringtoneUri: String?, vibrateOnly: Boolean, breakThroughDnd: Boolean, signal: AlertSignal) =
+        chime(alert, sound, ringtoneUri, vibrateOnly, breakThroughDnd)
 
     /**
      * The test of a CRITICAL alert ([Alerts.test]): show [alert] as the system notification of an alarm, with no

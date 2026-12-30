@@ -1,5 +1,6 @@
 package app.aaps.core.interfaces.notifications
 
+import app.aaps.core.interfaces.alerts.AlertSignal
 import app.aaps.core.interfaces.notifications.AlarmSoundPlayer.Companion.OWNER_INTERNAL
 
 /**
@@ -51,6 +52,13 @@ interface AlarmSoundPlayer {
      * plays [sound] instead: an alarm must never be quiet because a choice could not be honoured.
      */
     fun vibrate(sound: AlarmSound, ownerTag: String)
+
+    /**
+     * As [play], or as [vibrate] with [vibrateOnly], for an alert of a kind with a rule of its own. An alarm that rests after
+     * some seconds plays at full volume from the start, because it has no time to become loud. The phone vibrates as [signal] says.
+     */
+    fun playSignal(sound: AlarmSound, ownerTag: String, breakThroughDnd: Boolean, ringtoneUri: String?, vibrateOnly: Boolean, signal: AlertSignal) =
+        if (vibrateOnly) vibrate(sound, ownerTag) else play(sound, ownerTag, breakThroughDnd, ringtoneUri)
 
     /** Stop and release playback **only if** [ownerTag] is the current owner. No-op otherwise. */
     fun stop(ownerTag: String)

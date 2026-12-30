@@ -1,6 +1,7 @@
 package app.aaps.implementation.alerts
 
 import app.aaps.core.data.model.TE
+import app.aaps.core.data.time.SystemTimeZone
 import app.aaps.core.data.ue.Action
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.data.ue.ValueWithUnit
@@ -11,18 +12,20 @@ import app.aaps.core.interfaces.alerts.AlertChoice
 import app.aaps.core.interfaces.alerts.AlertKind
 import app.aaps.core.interfaces.alerts.AlertKindCatalogue
 import app.aaps.core.interfaces.alerts.AlertLifetime
+import app.aaps.core.interfaces.alerts.AlertNight
 import app.aaps.core.interfaces.alerts.AlertOrigin
 import app.aaps.core.interfaces.alerts.AlertPlatform
 import app.aaps.core.interfaces.alerts.AlertSetting
 import app.aaps.core.interfaces.alerts.AlertSeverity
+import app.aaps.core.interfaces.alerts.AlertSignal
 import app.aaps.core.interfaces.alerts.AlertSound
+import app.aaps.core.interfaces.alerts.AlertStage
+import app.aaps.core.interfaces.alerts.Alerts
 import app.aaps.core.interfaces.alerts.BgAlert
 import app.aaps.core.interfaces.alerts.SharedSilence
 import app.aaps.core.interfaces.alerts.SharedSilenceLink
-import app.aaps.core.interfaces.alerts.AlertStage
 import app.aaps.core.interfaces.alerts.chosenFor
 import app.aaps.core.interfaces.alerts.ownChoiceKey
-import app.aaps.core.interfaces.alerts.Alerts
 import app.aaps.core.interfaces.concurrent.AapsLock
 import app.aaps.core.interfaces.concurrent.withLock
 import app.aaps.core.interfaces.configuration.Config
@@ -57,6 +60,8 @@ import app.aaps.implementation.notifications.soundingCard
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -64,6 +69,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.datetime.toLocalDateTime
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
@@ -74,7 +82,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 import kotlinx.serialization.json.put
-import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * The shared implementation of [Alerts]. Each alert is one card in the notification list (`NotificationId.ALERT`),
@@ -128,7 +135,15 @@ class AlertsImpl(
          * Its alarm screen stays open although it is quiet: the user started its action there and has to see how that
          * ends, or opened the screen. The next answer ends it.
          */
-        var held: Boolean = false
+        var held: Boolean = false,
+        /** Its sound has played for as long as its rule says ([AlertSignal.ringSeconds]). It waits for an answer without a sound. */
+        var rested: Boolean = false,
+        /** Epoch ms when it rings again because nobody answered ([AlertSignal.repeatMinutes]), or 0. */
+        var repeatAt: Long = 0L,
+        /** Epoch ms when the night ends that keeps it quiet, or 0. */
+        var nightEndsAt: Long = 0L,
+        var restTimer: Job? = null,
+        var repeatTimer: Job? = null
     )
 
     /** [at] is when it was given, 0 in one stored before 2026-12-17. It is used only with a [stage]. */
@@ -158,6 +173,8 @@ class AlertsImpl(
     private var choiceMap: MutableMap<String, AlertChoice>? = null
     private var pauseMap: MutableMap<String, Long>? = null
     private var soundMap: MutableMap<String, AlertSound>? = null
+    private var signalMap: MutableMap<String, AlertSignal>? = null
+    private var nightRule: AlertNight? = null
 
     /** Dismissed on another phone, for an alert this phone has not raised yet; used by [raise]. Guarded by [lock]. */
     private val pendingShared = mutableListOf<SharedSilence>()
@@ -274,6 +291,88 @@ class AlertsImpl(
     /** Caller holds [lock]. When the kind [id] may ring again: 0 when it is not paused. */
     private fun pauseEndOf(id: String): Long = maxOf(storedPauses()[id] ?: 0L, storedPauses()[ALL_KINDS] ?: 0L)
 
+    // ---- how a kind rings, and the night -----------------------------------------------------------
+
+    private val _signals = MutableStateFlow<Map<String, AlertSignal>>(emptyMap())
+    private val signalsView = _signals.asStateFlow()
+    override val signals: StateFlow<Map<String, AlertSignal>>
+        get() {
+            lock.withLock { storedSignals() }
+            return signalsView
+        }
+
+    override fun setSignal(kind: AlertKind, signal: AlertSignal?): Unit = lock.withLock {
+        val map = storedSignals()
+        if (map[kind.id] == signal) return@withLock
+        if (signal == null) map.remove(kind.id) else map[kind.id] = signal
+        preferences.put(StringNonKey.AlertSignals, Json.encodeToString(SIGNALS, map))
+        _signals.value = map.toMap()
+        aapsLogger.info(LTag.NOTIFICATION, "Alert kind ${kind.id} on this phone: $signal")
+    }
+
+    /** Caller holds [lock]. Read on first use. One that cannot be read is left out, and its kind rings as one without a rule. */
+    private fun storedSignals(): MutableMap<String, AlertSignal> =
+        signalMap ?: (runCatching { Json.parseToJsonElement(preferences.get(StringNonKey.AlertSignals)).jsonObject }.getOrNull().orEmpty()
+            .mapNotNull { (id, value) -> runCatching { id to Json.decodeFromJsonElement(AlertSignal.serializer(), value) }.getOrNull() }
+            .toMap(mutableMapOf())).also {
+            signalMap = it
+            _signals.value = it.toMap()
+        }
+
+    /** Caller holds [lock]. The rule of the kind of [alert], or null. */
+    private fun signalOf(alert: Alert): AlertSignal? = storedSignals()[alert.kind.id]
+
+    /** Caller holds [lock]. How long [alert] is quiet after an answer that names no time. */
+    private fun usualMinutes(alert: Alert): Int = when (val reminder = signalOf(alert)?.reminderMinutes) {
+        null -> alert.silenceMinutes
+        0    -> AlertSignal.NO_REMINDER_MINUTES
+        else -> reminder
+    }
+
+    private val _night = MutableStateFlow(AlertNight())
+    private val nightView = _night.asStateFlow()
+    override val night: StateFlow<AlertNight>
+        get() {
+            lock.withLock { storedNight() }
+            return nightView
+        }
+
+    override fun setNight(night: AlertNight): Unit = change {
+        if (storedNight() == night) return@change
+        val was = entries.values.associateWith { choiceFor(it.alert) }
+        nightRule = night
+        preferences.put(StringNonKey.AlertNight, Json.encodeToString(AlertNight.serializer(), night))
+        _night.value = night
+        aapsLogger.info(LTag.NOTIFICATION, "The night of the alerts on this phone: $night")
+        entries.values.filter { choiceFor(it.alert) != was[it] }.forEach { showCard(it, ring = choiceFor(it.alert).rings) }
+        showNextScreen()
+    }
+
+    /** Caller holds [lock]. A night that cannot be read is off: an alert must not be quiet because of it. */
+    private fun storedNight(): AlertNight =
+        nightRule ?: (runCatching { Json.decodeFromString(AlertNight.serializer(), preferences.get(StringNonKey.AlertNight)) }.getOrNull() ?: AlertNight()).also {
+            nightRule = it
+            _night.value = it
+        }
+
+    override fun nightChoice(kind: AlertKind, now: Long): AlertChoice? = lock.withLock { nightChoiceOf(kind, now) }
+
+    /** Caller holds [lock]. The night never makes a kind ring that the user turned off or made silent for the day. */
+    private fun nightChoiceOf(kind: AlertKind, now: Long): AlertChoice? {
+        val night = storedNight()
+        val choice = night.choices[kind.id] ?: return null
+        return choice.takeIf { night.isOnAt(minuteOfDay(now)) && chosenFor(kind, storedChoices()).rings }
+    }
+
+    private fun minuteOfDay(at: Long): Int = Instant.fromEpochMilliseconds(at).toLocalDateTime(SystemTimeZone.current()).let { it.hour * 60 + it.minute }
+
+    /** Caller holds [lock]. The first full minute after [now] when the night is over. Counted on the clock, so a change to summer time is right. */
+    private fun nightEnd(now: Long): Long {
+        val night = storedNight()
+        val start = now - now % 60_000L
+        return (1..24 * 60 + 60).map { start + it * 60_000L }.first { !night.isOnAt(minuteOfDay(it)) }
+    }
+
     private val _sounds = MutableStateFlow<Map<String, AlertSound>>(emptyMap())
     private val soundsView = _sounds.asStateFlow()
     override val sounds: StateFlow<Map<String, AlertSound>>
@@ -318,10 +417,12 @@ class AlertsImpl(
         val (sound, ringtone) = lock.withLock { soundFor(testAlert) to ringtoneFor(testAlert) }
         // As a real alert: Vibrate rings where the phone can vibrate
         val vibrates = vibrate && platform.canVibrate
+        val signal = lock.withLock { signalOf(testAlert) }
         aapsLogger.info(LTag.NOTIFICATION, "Alert test of ${kind.id}: $severity, $sound${ringtone?.let { ", ringtone $it" } ?: ""}${if (vibrates) ", vibrate" else ""}")
         // The user asked for the test: it sounds in Do Not Disturb too, or they would hear nothing and not know why
         if (critical) {
-            if (vibrates) soundPlayer.vibrate(sound, OWNER_TEST)
+            if (signal != null) soundPlayer.playSignal(sound, OWNER_TEST, breakThroughDnd = true, ringtoneUri = ringtone, vibrateOnly = vibrates, signal = signal)
+            else if (vibrates) soundPlayer.vibrate(sound, OWNER_TEST)
             else soundPlayer.play(sound, OWNER_TEST, breakThroughDnd = true, ringtoneUri = ringtone)
             // As a real alarm: its notification here and the alarm on the watch, so the user sees that it gets there.
             // The watch shows Silence for an alarm with no answers, and that answer ends the test ([silence]).
@@ -339,7 +440,8 @@ class AlertsImpl(
                     )
                 )
             )
-        } else platform.chime(testAlert, sound, ringtone, vibrateOnly = vibrates, breakThroughDnd = true)
+        } else if (signal != null) platform.chimeSignal(testAlert, sound, ringtone, vibrateOnly = vibrates, breakThroughDnd = true, signal = signal)
+        else platform.chime(testAlert, sound, ringtone, vibrateOnly = vibrates, breakThroughDnd = true)
         testLock.withLock {
             val number = ++testCount
             // Its own test only: a timer that fires as a new test starts must not end the new one
@@ -382,13 +484,13 @@ class AlertsImpl(
      * cannot be played.
      */
     private fun soundFor(alert: Alert): AlarmSound =
-        (storedSounds()[soundId(alert.kind)] as? AlertSound.Bundled)?.sound ?: alert.sound ?: AlarmSound.ALARM
+        (chosenSound(alert.kind) as? AlertSound.Bundled)?.sound ?: alert.sound ?: AlarmSound.ALARM
 
     /** Caller holds [lock]. The phone ringtone the user chose for the alert's kind (Android), or null. */
-    private fun ringtoneFor(alert: Alert): String? = (storedSounds()[soundId(alert.kind)] as? AlertSound.Ringtone)?.uri
+    private fun ringtoneFor(alert: Alert): String? = (chosenSound(alert.kind) as? AlertSound.Ringtone)?.uri
 
-    /** Where the sound of [kind] is stored: a kind of a group has its group's, there is no exception for a sound. */
-    private fun soundId(kind: AlertKind): String = kind.group?.id ?: kind.id
+    /** Caller holds [lock]. The sound the user chose for [kind], else for its group. */
+    private fun chosenSound(kind: AlertKind): AlertSound? = storedSounds()[kind.id] ?: kind.group?.let { storedSounds()[it.id] }
 
     /** Caller holds [lock]. The stored sound choices, read on first use. */
     private fun storedSounds(): MutableMap<String, AlertSound> =
@@ -485,7 +587,7 @@ class AlertsImpl(
         pendingTaps.remove(match)
         // An answer ends an event, it does not quiet it: kept, it would hide a new one
         if (alert.lifetime == AlertLifetime.EVENT) return null
-        val until = match.at + cappedMinutes(alert, match.minutes ?: alert.silenceMinutes) * 60_000L
+        val until = match.at + cappedMinutes(alert, match.minutes ?: usualMinutes(alert)) * 60_000L
         if (until <= now) return null
         val answer = if (match.dismiss) "dismissed" else "silenced"
         aapsLogger.info(LTag.NOTIFICATION, "Alert ${alert.source}/${alert.key} raised quiet: $answer from its notification until ${dateUtil.timeString(until)}")
@@ -509,12 +611,14 @@ class AlertsImpl(
         return null
     }
 
-    /** A protected kind is quiet only briefly, whatever was asked for. */
+    /** Caller holds [lock]. A protected kind is quiet only briefly, whatever was asked for, unless the user gave it a rule of its own. */
+    private fun isCapped(alert: Alert): Boolean = alert.kind.isProtected && signalOf(alert) == null
+
     private fun cappedMinutes(alert: Alert, minutes: Int): Int =
-        if (alert.kind.isProtected) minOf(minutes, Alerts.PROTECTED_SILENCE_MAX_MINUTES) else minutes
+        if (isCapped(alert)) minOf(minutes, Alerts.PROTECTED_SILENCE_MAX_MINUTES) else minutes
 
     private fun cappedUntil(alert: Alert, until: Long): Long =
-        if (alert.kind.isProtected) minOf(until, dateUtil.now() + Alerts.PROTECTED_SILENCE_MAX_MINUTES * 60_000L) else until
+        if (isCapped(alert)) minOf(until, dateUtil.now() + Alerts.PROTECTED_SILENCE_MAX_MINUTES * 60_000L) else until
 
     /** Caller holds [lock]. Whether [new] shows anything on its card that [old] did not. */
     private fun cardChanged(old: Alert, new: Alert): Boolean =
@@ -696,7 +800,7 @@ class AlertsImpl(
         val alert = lock.withLock { activeOrKeep(PendingTap(source, key, minutes, dismiss = false, at = dateUtil.now())) } ?: return
         if (minutes == null && alert.lifetime == AlertLifetime.EVENT) return endEvent(source, key)
         change {
-            entries[source to key]?.let { silenceEntry(it, minutes ?: it.alert.silenceMinutes) }
+            entries[source to key]?.let { silenceEntry(it, minutes ?: usualMinutes(it.alert)) }
             showNextScreen()
         }
     }
@@ -709,7 +813,7 @@ class AlertsImpl(
                 entries.remove(entry.alert.source to entry.alert.key)
                 end(entry)
             }
-            lasting.forEach { silenceEntry(it, it.alert.silenceMinutes) }
+            lasting.forEach { silenceEntry(it, usualMinutes(it.alert)) }
             publish()
             showNextScreen()
             events.map { it.alert }
@@ -723,7 +827,7 @@ class AlertsImpl(
         if (alert.lifetime == AlertLifetime.EVENT) return endEvent(source, key)
         val (dismissed, until) = change {
             val entry = entries[source to key] ?: return
-            val until = dateUtil.now() + cappedMinutes(entry.alert, entry.alert.silenceMinutes) * 60_000L
+            val until = dateUtil.now() + cappedMinutes(entry.alert, usualMinutes(entry.alert)) * 60_000L
             aapsLogger.debug(LTag.NOTIFICATION, "Alert $source/$key dismissed")
             dismissEntry(entry, until)
             showNextScreen()
@@ -816,6 +920,7 @@ class AlertsImpl(
             }
             // Set before the silence: the card the silence posts then has its button off
             entry.acting = entry.alert.action != null
+            // The time of the raiser: when the action did not help, the alert has to come back
             if (entry.alert.lifetime == AlertLifetime.CONDITION) silenceEntry(entry, entry.alert.silenceMinutes)
             // After the silence, which is an answer. The screen shows the progress of the action, and its failure
             entry.held = entry.acting
@@ -875,7 +980,59 @@ class AlertsImpl(
             clearSilence(entry)
             if (!read && entry.alert.kind.id !in pausesOver && ALL_KINDS !in pausesOver) ringAfterSilence(entry)
         }
+        ringUnanswered(now)
         endPauses(now)
+    }
+
+    /** Caller holds [lock]. An alert that nobody answered rings again when its rule says so, and one that the night kept quiet when it ends. */
+    private fun ringUnanswered(now: Long) = entries.values.toList().forEach { entry ->
+        val repeat = entry.repeatAt in 1..now + EARLY_MS
+        val morning = entry.nightEndsAt in 1..now + EARLY_MS
+        if (!repeat && !morning) return@forEach
+        entry.repeatAt = 0L
+        entry.nightEndsAt = 0L
+        // Answered or paused meanwhile: the end of that rings it
+        if (waits(entry)) ringAfterSilence(entry)
+        // Still quiet, for example a night that the user made longer: the new end is booked
+        else if (morning && entry.silencedUntil <= now) showCard(entry, ring = false)
+    }
+
+    /** Caller holds [lock]. [entry] starts to ring now: books its rest and the time it rings again without an answer. */
+    private fun bookSignal(entry: Entry) {
+        val signal = signalOf(entry.alert) ?: return
+        val now = dateUtil.now()
+        entry.restTimer?.cancel()
+        if (entry.alert.severity == AlertSeverity.CRITICAL && signal.ringSeconds > 0) entry.restTimer = appScope.launch {
+            delay(signal.ringSeconds * 1000L)
+            change {
+                if (entries[entry.alert.source to entry.alert.key] === entry && waits(entry) && !entry.rested) {
+                    entry.rested = true
+                    showCard(entry, ring = false)
+                }
+            }
+        }
+        entry.repeatTimer?.cancel()
+        entry.repeatAt = if (signal.repeatMinutes > 0) now + signal.repeatMinutes * 60_000L else 0L
+        if (entry.repeatAt > 0L) entry.repeatTimer = wakeAt(entry, entry.repeatAt)
+    }
+
+    /** Caller holds [lock]. Looks at the alerts again at [at], also when the phone sleeps then. */
+    private fun wakeAt(entry: Entry, at: Long): Job {
+        platform.snoozed(entry.alert, at)
+        val wait = at - dateUtil.now()
+        return appScope.launch {
+            delay(wait)
+            checkSilences()
+        }
+    }
+
+    /** Caller holds [lock]. [entry] was answered, or it is over: it does not ring again by itself. */
+    private fun forgetSignal(entry: Entry) {
+        entry.restTimer?.cancel()
+        entry.repeatTimer?.cancel()
+        entry.repeatAt = 0L
+        entry.nightEndsAt = 0L
+        entry.rested = false
     }
 
     /** Caller holds [lock]. The pauses that are over end: what is active of their kinds rings. */
@@ -1036,7 +1193,10 @@ class AlertsImpl(
     private fun postCard(entry: Entry, ring: Boolean) {
         val alert = entry.alert
         val choice = choiceFor(alert)
+        val signal = signalOf(alert)
+        if (ring) entry.rested = false
         if (choice == AlertChoice.OFF) {
+            forgetSignal(entry)
             // Not shown on this phone; the announcement still records it, and its raiser still resolves it
             if (ring) aapsLogger.info(LTag.NOTIFICATION, "Alert ${alert.source}/${alert.key} not shown: ${alert.kind.id} is off on this phone")
             entry.silenceEnd?.cancel()
@@ -1045,6 +1205,7 @@ class AlertsImpl(
         }
         val quiet = choice == AlertChoice.SILENT
         val paused = quiet && chosenFor(alert).rings
+        val byNight = paused && pauseEndOf(alert.kind.id) <= dateUtil.now()
         // Rings as usual, alarm screen and chime included, but the phone and the watch only vibrate
         val vibrate = choice == AlertChoice.VIBRATE
         val silenced = entry.silencedUntil > dateUtil.now()
@@ -1062,8 +1223,8 @@ class AlertsImpl(
             level = level,
             date = alert.raisedAt,
             validTo = 0L,
-            sound = if (alert.severity == AlertSeverity.CRITICAL && !silenced && !quiet) soundFor(alert) else null,
-            ringtoneUri = if (alert.severity == AlertSeverity.CRITICAL && !silenced && !quiet) ringtoneFor(alert) else null,
+            sound = if (alert.severity == AlertSeverity.CRITICAL && !silenced && !quiet && !entry.rested) soundFor(alert) else null,
+            ringtoneUri = if (alert.severity == AlertSeverity.CRITICAL && !silenced && !quiet && !entry.rested) ringtoneFor(alert) else null,
             // Off while the action runs. Only for a condition: its card is posted again when the action starts and when
             // it ends, the card of an event is not.
             actions = alert.action?.let {
@@ -1083,7 +1244,8 @@ class AlertsImpl(
                 // Only a card that is no alarm on this phone: what rings has a system notification of its own, and what was
                 // silenced or paused has none
                 inSystemTray = alert.severity == AlertSeverity.INFO || (quiet && !paused),
-                silenced = silenced
+                silenced = silenced,
+                signal = signal
             ),
             tellWatch = alert.tellWatch,
             breakThroughDnd = alert.breakThroughDnd,
@@ -1096,11 +1258,30 @@ class AlertsImpl(
         if (ring && !quiet && !silenced) entry.told = alert.stage
         when {
             alert.severity == AlertSeverity.INFO     -> Unit
+            // The end of the night rings it
+            byNight && silenced                      -> platform.snoozed(alert, entry.silencedUntil)
+
+            byNight                                  -> {
+                entry.repeatTimer?.cancel()
+                entry.repeatAt = 0L
+                entry.nightEndsAt = nightEnd(dateUtil.now())
+                entry.repeatTimer = wakeAt(entry, entry.nightEndsAt)
+            }
             // The end of the pause rings it, booked so it does also when the app does not run then
             // Nothing to book when the user turns the sounds on again by hand
             paused                                   -> maxOf(pauseEndOf(alert.kind.id), entry.silencedUntil).let { if (it < Alerts.NO_END) platform.snoozed(alert, it) }
             quiet || silenced || !ring               -> Unit
-            alert.severity == AlertSeverity.CRITICAL -> showScreen(alert, vibrate = !vibrate)
+            alert.severity == AlertSeverity.CRITICAL -> {
+                bookSignal(entry)
+                // With a rule of its own the sound brings its vibration
+                showScreen(alert, vibrate = !vibrate && signal == null)
+            }
+
+            signal != null                           -> {
+                bookSignal(entry)
+                platform.chimeSignal(alert, soundFor(alert), ringtoneFor(alert), vibrateOnly = vibrate, breakThroughDnd = false, signal = signal)
+            }
+
             else                                     -> platform.chime(alert, soundFor(alert), ringtoneFor(alert), vibrateOnly = vibrate)
         }
     }
@@ -1150,6 +1331,7 @@ class AlertsImpl(
 
     /** Caller holds [lock]. */
     private fun removeCard(entry: Entry) {
+        forgetSignal(entry)
         entry.silenceEnd?.cancel()
         entry.silenceEnd = null
         entry.card?.let { card ->
@@ -1185,6 +1367,7 @@ class AlertsImpl(
         entry.silencedUntil = cappedUntil(entry.alert, until)
         entry.told = stage
         entry.held = false
+        forgetSignal(entry)
         rememberSilence(entry)
         bookRing(entry)
         showCard(entry, ring = false)
@@ -1335,14 +1518,14 @@ class AlertsImpl(
                 // A kind the user may silence: removing its card means "not now"
                 !alert.kind.isProtected                                      -> {
                     aapsLogger.debug(LTag.NOTIFICATION, "Alert card removed, hidden until its silence ends: ${alert.source}/${alert.key}")
-                    dismissEntry(entry, dateUtil.now() + alert.silenceMinutes * 60_000L)
+                    dismissEntry(entry, dateUtil.now() + usualMinutes(alert) * 60_000L)
                 }
 
                 // A safety kind keeps its card for as long as it lasts.
                 else                                                         -> {
                     aapsLogger.debug(LTag.NOTIFICATION, "Protected alert card removed while active, shown again silenced: ${alert.source}/${alert.key}")
                     if (entry.silencedUntil > dateUtil.now()) showCard(entry, ring = false)
-                    else silenceEntry(entry, alert.silenceMinutes)
+                    else silenceEntry(entry, usualMinutes(alert))
                 }
             }
         }
@@ -1456,8 +1639,8 @@ class AlertsImpl(
 
     /** Caller holds [lock]. What this phone does with [alert] by [choices]: [chosenFor], but Silent while its kind is paused. */
     private fun choiceFor(alert: Alert, choices: Map<String, AlertChoice> = storedChoices()): AlertChoice {
-        val chosen = chosenFor(alert, choices)
         val now = dateUtil.now()
+        val chosen = nightChoiceOf(alert.kind, now) ?: chosenFor(alert, choices)
         val paused = !alert.kind.isProtected && (storedPauses()[alert.kind.id] ?: 0L) > now || (storedPauses()[ALL_KINDS] ?: 0L) > now
         return if (chosen.rings && paused) AlertChoice.SILENT else chosen
     }
@@ -1641,6 +1824,8 @@ class AlertsImpl(
     private companion object {
 
         /** An alarm of the phone may come a moment before its time; that is still its time. */
+        val SIGNALS = MapSerializer(String.serializer(), AlertSignal.serializer())
+
         const val EARLY_MS = 1_000L
 
         /** The owner of a test sound: its stop never stops a real alarm. */

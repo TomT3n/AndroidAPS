@@ -3,6 +3,7 @@ package app.aaps.implementation.alerts
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.TE
 import app.aaps.core.data.pump.defs.PumpType
+import app.aaps.core.data.time.SystemTimeZone
 import app.aaps.core.data.ue.Sources
 import app.aaps.core.interfaces.alerts.Alert
 import app.aaps.core.interfaces.alerts.AlertAction
@@ -12,17 +13,20 @@ import app.aaps.core.interfaces.alerts.AlertGroup
 import app.aaps.core.interfaces.alerts.AlertKind
 import app.aaps.core.interfaces.alerts.AlertKindCatalogue
 import app.aaps.core.interfaces.alerts.AlertLifetime
+import app.aaps.core.interfaces.alerts.AlertNight
 import app.aaps.core.interfaces.alerts.AlertOrigin
 import app.aaps.core.interfaces.alerts.AlertPlatform
 import app.aaps.core.interfaces.alerts.AlertSeverity
+import app.aaps.core.interfaces.alerts.AlertSignal
 import app.aaps.core.interfaces.alerts.AlertSound
 import app.aaps.core.interfaces.alerts.AlertStage
+import app.aaps.core.interfaces.alerts.AlertVibration
+import app.aaps.core.interfaces.alerts.Alerts
 import app.aaps.core.interfaces.alerts.BgAlert
+import app.aaps.core.interfaces.alerts.CoreAlert
 import app.aaps.core.interfaces.alerts.NightscoutAlert
 import app.aaps.core.interfaces.alerts.SharedSilence
 import app.aaps.core.interfaces.alerts.SharedSilenceLink
-import app.aaps.core.interfaces.alerts.Alerts
-import app.aaps.core.interfaces.alerts.CoreAlert
 import app.aaps.core.interfaces.configuration.Config
 import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.notifications.AapsNotification
@@ -50,6 +54,7 @@ import app.aaps.core.ui.CoreUiStrings
 import app.aaps.implementation.notifications.CommonNotificationManager
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
+import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
@@ -57,6 +62,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
+import kotlinx.datetime.toLocalDateTime
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
@@ -200,6 +206,8 @@ class AlertsImplTest : TestBase() {
     private var storedBookings = "[]"
     private var storedPauses = "{}"
     private var storedSounds = "{}"
+    private var storedSignals = "{}"
+    private var storedNight = "{}"
 
     private lateinit var notificationManager: CommonNotificationManager
     private lateinit var sut: AlertsImpl
@@ -217,6 +225,10 @@ class AlertsImplTest : TestBase() {
         doAnswer { storedBookings = it.arguments[1] as String; Unit }.whenever(preferences).put(eq(StringNonKey.AlertBookings), any<String>())
         whenever(preferences.get(StringNonKey.AlertPauses)).thenAnswer { storedPauses }
         whenever(preferences.get(StringNonKey.AlertSounds)).thenAnswer { storedSounds }
+        whenever(preferences.get(StringNonKey.AlertSignals)).thenAnswer { storedSignals }
+        doAnswer { storedSignals = it.arguments[1] as String; Unit }.whenever(preferences).put(eq(StringNonKey.AlertSignals), any<String>())
+        whenever(preferences.get(StringNonKey.AlertNight)).thenAnswer { storedNight }
+        doAnswer { storedNight = it.arguments[1] as String; Unit }.whenever(preferences).put(eq(StringNonKey.AlertNight), any<String>())
         whenever(preferences.get(StringNonKey.AlertSharedSilences)).thenAnswer { storedShared }
         doAnswer { storedShared = it.arguments[1] as String; Unit }.whenever(preferences).put(eq(StringNonKey.AlertSharedSilences), any<String>())
         doAnswer { storedSounds = it.arguments[1] as String; Unit }.whenever(preferences).put(eq(StringNonKey.AlertSounds), any<String>())
@@ -3123,5 +3135,156 @@ class AlertsImplTest : TestBase() {
         sut.screenShown(BgAlert.SOURCE, "low")
         sut.screenShown(BgAlert.SOURCE, "not there")
         assertThat(sut.alarmScreen.value).isEqualTo(before)
+    }
+
+    // ---- a rule of its own: rest, repeat, reminder and night ----------------------------------------
+
+    private fun signal(kind: AlertKind, ring: Int = 0, repeat: Int = 0, reminder: Int = 0, vibration: AlertVibration = AlertVibration.STEADY) =
+        sut.setSignal(kind, AlertSignal(ring, repeat, reminder, vibration))
+
+    private fun of(kind: AlertKind, severity: AlertSeverity, lifetime: AlertLifetime = AlertLifetime.CONDITION) =
+        Alert(kind = kind, key = "k", severity = severity, title = TextRef.Literal("t"), raisedAt = now, lifetime = lifetime)
+
+    /** The clock and the timers go on together. */
+    private fun passes(ms: Long) {
+        now += ms
+        scope.testScheduler.advanceTimeBy(ms)
+        scope.testScheduler.runCurrent()
+    }
+
+    private val minutes = 60_000L
+
+    @Test
+    fun `an alarm with a rule rests after its seconds, waits, and rings again until it is answered`() {
+        signal(BgAlert.LOW, ring = 10, repeat = 5)
+        sut.raise(of(BgAlert.LOW, AlertSeverity.CRITICAL))
+        assertThat(systemPlatform.soundingKey).isNotNull()
+
+        passes(10_000L)
+        assertThat(systemPlatform.soundingKey).isNull()
+        // It still waits for an answer: its notification and its screen stay
+        assertThat(alertPlatform.ringingKeys).containsExactly("k")
+        assertThat(sut.alarmScreen.value).isEqualTo(BgAlert.SOURCE to "k")
+
+        passes(4 * minutes)
+        assertThat(systemPlatform.soundingKey).isNull()
+        // Five minutes after it began to ring
+        passes(50_000L)
+        assertThat(systemPlatform.soundingKey).isNotNull()
+        passes(10_000L)
+        assertThat(systemPlatform.soundingKey).isNull()
+
+        sut.silence(BgAlert.SOURCE, "k", 15)
+        passes(14 * minutes)
+        assertThat(systemPlatform.soundingKey).isNull()
+        passes(1 * minutes)
+        assertThat(systemPlatform.soundingKey).isNotNull()
+    }
+
+    @Test
+    fun `a warning with a rule sounds again every time until it is answered`() {
+        signal(BgAlert.HIGH, repeat = 5)
+        sut.raise(of(BgAlert.HIGH, AlertSeverity.WARNING))
+        assertThat(alertPlatform.chimes).hasSize(1)
+
+        passes(5 * minutes)
+        passes(5 * minutes)
+        assertThat(alertPlatform.chimes).hasSize(3)
+
+        sut.dismiss(BgAlert.SOURCE, "k")
+        passes(6 * 60 * minutes)
+        assertThat(alertPlatform.chimes).hasSize(3)
+    }
+
+    @Test
+    fun `a reminder comes after the time of the rule, and none without it`() {
+        signal(BgAlert.LOW, ring = 5, reminder = 45)
+        sut.raise(of(BgAlert.LOW, AlertSeverity.CRITICAL))
+        sut.dismiss(BgAlert.SOURCE, "k")
+        passes(44 * minutes)
+        assertThat(systemPlatform.soundingKey).isNull()
+        passes(1 * minutes)
+        assertThat(systemPlatform.soundingKey).isNotNull()
+
+        signal(BgAlert.LOW, ring = 5, reminder = 0)
+        sut.dismiss(BgAlert.SOURCE, "k")
+        passes(24 * 60 * minutes)
+        assertThat(systemPlatform.soundingKey).isNull()
+    }
+
+    @Test
+    fun `an alert that is over does not ring again`() {
+        signal(BgAlert.LOW, ring = 5, repeat = 5)
+        sut.raise(of(BgAlert.LOW, AlertSeverity.CRITICAL))
+        sut.resolve(BgAlert.SOURCE, "k")
+        val screens = alertPlatform.screens.size
+        passes(30 * minutes)
+        assertThat(systemPlatform.soundingKey).isNull()
+        assertThat(alertPlatform.screens).hasSize(screens)
+    }
+
+    @Test
+    fun `a kind without a rule rings as before`() {
+        sut.raise(of(CoreAlert.BOLUS_FAILED, AlertSeverity.CRITICAL))
+        passes(60 * minutes)
+        assertThat(systemPlatform.soundingKey).isNotNull()
+        assertThat(alertPlatform.screens).hasSize(1)
+    }
+
+    @Test
+    fun `the user's rule counts for a protected kind too`() {
+        signal(CoreAlert.BOLUS_FAILED, ring = 5, reminder = 60)
+        sut.raise(of(CoreAlert.BOLUS_FAILED, AlertSeverity.CRITICAL))
+        sut.silence(CoreAlert.BOLUS_FAILED.source, "k", null)
+        passes(59 * minutes)
+        assertThat(systemPlatform.soundingKey).isNull()
+        passes(1 * minutes)
+        assertThat(systemPlatform.soundingKey).isNotNull()
+    }
+
+    @Test
+    fun `a sound for one kind goes before the sound of its group`() {
+        sut.setSound(BgAlert.LOW.group!!, AlertSound.Bundled(AlarmSound.PULSE))
+        sut.setSound(BgAlert.FALLING_FAST, AlertSound.Bundled(AlarmSound.TONE_FALLING))
+        sut.raise(of(BgAlert.FALLING_FAST, AlertSeverity.WARNING))
+        sut.resolve(BgAlert.SOURCE, "k")
+        sut.raise(of(BgAlert.PREDICTED_LOW, AlertSeverity.WARNING))
+        assertThat(alertPlatform.chimeSounds).containsExactly(AlarmSound.TONE_FALLING, AlarmSound.PULSE).inOrder()
+    }
+
+    private fun minuteNow() = Instant.fromEpochMilliseconds(now).toLocalDateTime(SystemTimeZone.current()).let { it.hour * 60 + it.minute }
+
+    @Test
+    fun `a kind that is silent at night rings when the night ends`() {
+        val from = minuteNow()
+        sut.setNight(AlertNight(true, from, (from + 60) % 1440, mapOf(BgAlert.HIGH.id to AlertChoice.SILENT)))
+        signal(BgAlert.HIGH, repeat = 5)
+        sut.raise(of(BgAlert.HIGH, AlertSeverity.WARNING))
+        sut.raise(Alert(kind = BgAlert.LOW, key = "low", severity = AlertSeverity.WARNING, title = TextRef.Literal("t"), raisedAt = now))
+        assertThat(alertPlatform.chimes).containsExactly("low")
+
+        passes(58 * minutes)
+        assertThat(alertPlatform.chimes).containsExactly("low")
+        passes(3 * minutes)
+        assertThat(alertPlatform.chimes).containsExactly("low", "k").inOrder()
+    }
+
+    @Test
+    fun `the night does not turn on what the user turned off`() {
+        val from = minuteNow()
+        sut.setChoice(BgAlert.HIGH, AlertChoice.OFF)
+        sut.setNight(AlertNight(true, from, (from + 60) % 1440, mapOf(BgAlert.HIGH.id to AlertChoice.VIBRATE)))
+        sut.raise(of(BgAlert.HIGH, AlertSeverity.WARNING))
+        assertThat(alertPlatform.chimes).isEmpty()
+    }
+
+    @Test
+    fun `the rules and the night are read again after a restart`() {
+        signal(BgAlert.LOW, ring = 10, repeat = 5, vibration = AlertVibration.LONG)
+        val night = AlertNight(true, 1380, 420, mapOf(BgAlert.HIGH.id to AlertChoice.SILENT))
+        sut.setNight(night)
+        sut = newAlerts()
+        assertThat(sut.signals.value[BgAlert.LOW.id]).isEqualTo(AlertSignal(10, 5, 0, AlertVibration.LONG))
+        assertThat(sut.night.value).isEqualTo(night)
     }
 }

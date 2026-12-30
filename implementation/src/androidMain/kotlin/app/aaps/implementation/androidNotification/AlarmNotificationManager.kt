@@ -16,6 +16,8 @@ import android.os.Handler
 import android.os.Looper
 import android.os.VibrationEffect
 import androidx.core.app.NotificationCompat
+import app.aaps.core.interfaces.alerts.AlertSignal
+import app.aaps.core.interfaces.alerts.AlertVibration
 import app.aaps.core.interfaces.alerts.EatReminder
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
@@ -25,8 +27,8 @@ import app.aaps.core.interfaces.notifications.AlarmSoundPlayer
 import app.aaps.core.interfaces.notifications.DoNotDisturbRule
 import app.aaps.core.interfaces.notifications.NotificationHolder
 import app.aaps.core.interfaces.resources.ResourceHelper
-import app.aaps.core.interfaces.ui.IconsProvider
 import app.aaps.core.interfaces.ui.AndroidActivities
+import app.aaps.core.interfaces.ui.IconsProvider
 import app.aaps.core.keys.BooleanKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.ui.CoreUiStrings
@@ -38,6 +40,7 @@ import app.aaps.implementation.androidNotification.AlarmNotificationManager.Comp
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -100,6 +103,9 @@ class AlarmNotificationManager(
         const val CHANNEL_SILENT_URGENT = "${CHANNEL_PREFIX}silent_urgent"
         const val CHANNEL_SILENT = "${CHANNEL_PREFIX}silent"
 
+        /** No sound and no vibration: for an alert with a rule of its own, which this class plays and vibrates itself. */
+        const val CHANNEL_STILL = "${CHANNEL_PREFIX}still"
+
         /**
          * Since Android 8 a notification vibrates only as its channel says: `setVibrate` on the
          * notification is ignored. And an app cannot change the vibration of a channel that exists, only
@@ -148,7 +154,16 @@ class AlarmNotificationManager(
             AlarmSound.MARIMBA to "marimba",
             AlarmSound.PULSE to "pulse",
             AlarmSound.RISE to "rise",
-            AlarmSound.ECHO to "echo"
+            AlarmSound.ECHO to "echo",
+            AlarmSound.TONE_LOW_SOON to "tone_low_soon",
+            AlarmSound.TONE_URGENT_LOW to "tone_urgent_low",
+            AlarmSound.TONE_LOW to "tone_low",
+            AlarmSound.TONE_HIGH to "tone_high",
+            AlarmSound.TONE_RISING to "tone_rising",
+            AlarmSound.TONE_FALLING to "tone_falling",
+            AlarmSound.TONE_SIGNAL_LOSS to "tone_signal_loss",
+            AlarmSound.TONE_SENSOR to "tone_sensor",
+            AlarmSound.TONE_REMINDER to "tone_reminder"
         )
     }
 
@@ -211,6 +226,15 @@ class AlarmNotificationManager(
             )
         }
 
+        mgr.createNotificationChannel(
+            NotificationChannel(CHANNEL_STILL, context.getString(R.string.alarm_channel_silent), NotificationManager.IMPORTANCE_HIGH).apply {
+                setSound(null, null)
+                enableVibration(false)
+                group = GROUP_ID
+                description = context.getString(R.string.alarm_channel_silent_description)
+            }
+        )
+
         // Two sound-bearing channels per R.raw sound: one routed to STREAM_ALARM (overrides DND),
         // one routed to STREAM_NOTIFICATION (respects silent mode). Picked at post time based on
         // the user's AlertOverrideDoNotDisturb preference. The second one does not respect DND: the
@@ -222,7 +246,7 @@ class AlarmNotificationManager(
         // for one alarm. They all vibrate with the urgent pattern.
         for (sound in AlarmSound.entries) {
             val displayName = rh.gs(sound.title)
-            val uri: Uri = Uri.parse("android.resource://${context.packageName}/${sound.rawRes}")
+            val uri: Uri = Uri.parse(uriOf(sound))
 
             val alarmAttrs = AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_ALARM)
@@ -262,6 +286,8 @@ class AlarmNotificationManager(
             )
         }
     }
+
+    private fun uriOf(sound: AlarmSound): String = "android.resource://${context.packageName}/${sound.rawRes}"
 
     private fun channelIdForSound(sound: AlarmSound, overrideDnd: Boolean): String {
         val name = SOUND_NAMES[sound] ?: "error"
@@ -391,7 +417,8 @@ class AlarmNotificationManager(
      * ringtone plays once, for [CHIME_RINGTONE_MS] at most: a channel's sound is fixed when it is made, so it cannot be
      * the ringtone. A ringtone that cannot be opened chimes with [sound] instead. [vibrateOnly]: the user chose Vibrate
      * for its kind, so it only vibrates, as in Do Not Disturb. [breakThroughDnd]: it sounds in Do Not Disturb whatever
-     * the override says, for a test the user asked for.
+     * the override says, for a test the user asked for. With a [signal] the sound and the vibration are played here, on a
+     * channel that has neither: the vibration of a channel cannot change.
      *
      * @return the channel it is on, for [postAlert] with a new text: on another channel a sound that still plays stops
      */
@@ -401,11 +428,20 @@ class AlarmNotificationManager(
         sound: AlarmSound = AlarmSound.ALARM,
         ringtoneUri: String? = null,
         vibrateOnly: Boolean = false,
-        breakThroughDnd: Boolean = false
+        breakThroughDnd: Boolean = false,
+        signal: AlertSignal? = null
     ): String {
         channels // created on first post, see the field
         val overrideDnd = breakThroughDnd || preferences.get(BooleanKey.AlertOverrideDoNotDisturb)
         val quiet = vibrateOnly || DoNotDisturbRule.staysQuiet(overrideDnd, mgr.currentInterruptionFilter)
+        if (signal != null) {
+            val played = !quiet && (ringtoneUri != null && playRingtoneOnce(ringtoneUri, overrideDnd) || playRingtoneOnce(uriOf(sound), overrideDnd))
+            // It vibrates when it has no sound, also when the user chose no vibration with the sound
+            val pattern = signal.vibration.pattern.takeIf { it.isNotEmpty() } ?: AlertVibration.STEADY.pattern.takeIf { !played }
+            pattern?.let { vibrator(context).vibrateFor(VibrationEffect.createWaveform(it, -1), alarm = overrideDnd) }
+            notifyAlert(alertKey, alertBuilder(notification, CHANNEL_STILL, critical = false).build(), "signal: ${notification.title}")
+            return CHANNEL_STILL
+        }
         val ringtonePlayed = !quiet && ringtoneUri != null && playRingtoneOnce(ringtoneUri, overrideDnd)
         val channelId =
             if (quiet || ringtonePlayed) CHANNEL_SILENT
@@ -469,7 +505,9 @@ class AlarmNotificationManager(
 
     /** Plays [uri] once on the stream the alarms use, stopped after [CHIME_RINGTONE_MS]. False when it cannot be played. */
     private fun playRingtoneOnce(uri: String, overrideDnd: Boolean): Boolean = try {
-        val ringtone = RingtoneManager.getRingtone(context, Uri.parse(uri))
+        // A ringtone of a file that is gone plays nothing and says nothing
+        val gone = Uri.parse(uri).let { it.scheme == "file" && !File(it.path.orEmpty()).canRead() }
+        val ringtone = if (gone) null else RingtoneManager.getRingtone(context, Uri.parse(uri))
         if (ringtone == null) {
             aapsLogger.error(LTag.NOTIFICATION, "Ringtone $uri cannot be opened, the chime plays its bundled sound")
             false

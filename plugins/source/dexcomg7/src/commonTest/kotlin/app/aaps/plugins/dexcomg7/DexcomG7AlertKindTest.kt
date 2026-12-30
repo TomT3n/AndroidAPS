@@ -13,7 +13,7 @@ class DexcomG7AlertKindTest {
         assertEquals(
             listOf(
                 "sensor_failed", "sensor_ended", "sensor_issue", "link_broken", "switch_not_complete", "ending_soon",
-                "watch_only", "pre_soak_ready", "switched", "warmup_done"
+                "expired", "watch_only", "pre_soak_ready", "switched", "warmup_done"
             ).map { "dexcom_oneplus.dexcom_oneplus_alert_$it" },
             DexcomG7AlertKind.entries.map { it.id }
         )

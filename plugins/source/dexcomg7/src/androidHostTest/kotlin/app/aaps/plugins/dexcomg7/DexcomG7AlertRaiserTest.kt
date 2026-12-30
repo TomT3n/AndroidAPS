@@ -177,7 +177,7 @@ class DexcomG7AlertRaiserTest : TestBase() {
 
     @Test
     fun `ending soon does not come back after the user answered it`() {
-        val end = now + 10 * hour
+        val end = now + 30 * hour
         update(CgmSensorAlertState.Expiring(end))
         update(CgmSensorAlertState.Expiring(end), at = now + minute)
         val alert = alerts.raised.single()
@@ -196,11 +196,40 @@ class DexcomG7AlertRaiserTest : TestBase() {
         assertThat(shown()).containsExactly(DexcomG7AlertKind.ENDING_SOON)
     }
 
+    /** As the Dexcom app: a day before, two hours before, and when the extra 12 hours begin. */
+    @Test
+    fun `the end of the session is told three times`() {
+        val end = now + 36 * hour // with the extra time
+        fun at(time: Long) = update(CgmSensorAlertState.Expiring(end), at = time)
+        at(now - minute)
+        assertThat(shown()).isEmpty()
+
+        at(now)
+        assertThat(alerts.raised.map { it.kind to it.raisedAt }).containsExactly(DexcomG7AlertKind.ENDING_SOON to now)
+        answer(DexcomG7AlertKind.ENDING_SOON)
+        at(now + 21 * hour)
+        assertThat(shown()).isEmpty()
+
+        // Not answered: the next one replaces it
+        at(now + 22 * hour)
+        assertThat(shown()).containsExactly(DexcomG7AlertKind.ENDING_SOON)
+        at(now + 24 * hour)
+        assertThat(shown()).containsExactly(DexcomG7AlertKind.EXPIRED)
+        at(now + 24 * hour + minute)
+        assertThat(alerts.raised).hasSize(3)
+
+        answer(DexcomG7AlertKind.EXPIRED)
+        at(now + 30 * hour)
+        assertThat(shown()).isEmpty()
+        update(CgmSensorAlertState.Expired(end), at = end)
+        assertThat(shown()).containsExactly(DexcomG7AlertKind.SENSOR_ENDED)
+    }
+
     @Test
     fun `ending soon comes again after a restart when nobody answered it`() {
-        update(CgmSensorAlertState.Expiring(now + hour))
+        update(CgmSensorAlertState.Expiring(now + 20 * hour))
         start()
-        update(CgmSensorAlertState.Expiring(now + hour), at = now + minute)
+        update(CgmSensorAlertState.Expiring(now + 20 * hour), at = now + minute)
 
         assertThat(shown()).containsExactly(DexcomG7AlertKind.ENDING_SOON)
     }
@@ -218,7 +247,7 @@ class DexcomG7AlertRaiserTest : TestBase() {
     /** A pre-soak is started because the sensor ends, so both are true at the same time. */
     @Test
     fun `a ready pre-soak sensor is told also while the sensor in use ends`() {
-        update(CgmSensorAlertState.Expiring(now + hour), preSoakReadyAtMs = now, preSoakStartedAtMs = now - 12 * hour)
+        update(CgmSensorAlertState.Expiring(now + 13 * hour), preSoakReadyAtMs = now, preSoakStartedAtMs = now - 12 * hour)
         assertThat(shown()).containsExactly(DexcomG7AlertKind.ENDING_SOON, DexcomG7AlertKind.PRE_SOAK_READY)
 
         answer(DexcomG7AlertKind.PRE_SOAK_READY)
@@ -238,7 +267,7 @@ class DexcomG7AlertRaiserTest : TestBase() {
     @Test
     fun `warm-up done is told once and only while it is news`() {
         update(CgmSensorAlertState.WarmupDone(now), at = now + minute)
-        assertThat(alerts.raised.single().severity).isEqualTo(AlertSeverity.INFO)
+        assertThat(alerts.raised.single().severity).isEqualTo(AlertSeverity.WARNING)
         answer(DexcomG7AlertKind.WARMUP_DONE)
         update(CgmSensorAlertState.WarmupDone(now), at = now + 2 * minute)
         assertThat(shown()).isEmpty()

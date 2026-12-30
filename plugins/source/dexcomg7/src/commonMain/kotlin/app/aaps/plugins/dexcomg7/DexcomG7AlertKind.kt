@@ -38,20 +38,23 @@ enum class DexcomG7AlertKind(
     /** The pre-soak sensor became the sensor in use, but a step after that failed: maybe no readings come. */
     SWITCH_NOT_COMPLETE("switch_not_complete", DexcomG7Strings.dexcom_g7_alert_switch_not_complete, DosingEffect.NOW),
 
-    /** The usable time ends soon. */
+    /** The session of the sensor ends in a day, and again in two hours. */
     ENDING_SOON("ending_soon", DexcomG7Strings.dexcom_g7_alert_ending_soon, DosingEffect.ACTION),
+
+    /** The session is over, and the extra time of 12 hours began. */
+    EXPIRED("expired", DexcomG7Strings.dexcom_g7_alert_expired, DosingEffect.ACTION),
 
     /** The phone lost the sensor, and the loop runs on the readings of the watch. */
     WATCH_ONLY("watch_only", DexcomG7Strings.dexcom_g7_alert_watch_only, DosingEffect.INFO),
 
     /** The pre-soak sensor is ready to take over. */
-    PRE_SOAK_READY("pre_soak_ready", DexcomG7Strings.dexcom_g7_alert_pre_soak_ready, DosingEffect.INFO),
+    PRE_SOAK_READY("pre_soak_ready", DexcomG7Strings.dexcom_g7_alert_pre_soak_ready, DosingEffect.ACTION),
 
     /** The pre-soak sensor took over by itself. */
-    SWITCHED("switched", DexcomG7Strings.dexcom_g7_alert_switched, DosingEffect.INFO),
+    SWITCHED("switched", DexcomG7Strings.dexcom_g7_alert_switched, DosingEffect.ACTION),
 
     /** The first usable reading after a warm-up. */
-    WARMUP_DONE("warmup_done", DexcomG7Strings.dexcom_g7_alert_warmup_done, DosingEffect.INFO);
+    WARMUP_DONE("warmup_done", DexcomG7Strings.dexcom_g7_alert_warmup_done, DosingEffect.ACTION);
 
     override val id: String get() = "$SOURCE.${SOURCE}_alert_$idName"
     override val source: String get() = SOURCE

@@ -94,4 +94,12 @@ class GlookoExportTest {
         assertThat(month.carbs).isEqualTo(250.0)
         assertThat(Reports.Month.read(month.write())).isEqualTo(month)
     }
+
+    @Test
+    fun `the name and the date of birth come from the files`() {
+        assertThat(GlookoExport.nameIn(listOf("cgm_data_1.csv" to "\uFEFFName:Test Person,Date range:01/03/2026 - 02/03/2026\nTimestamp"))).isEqualTo("Test Person")
+        assertThat(GlookoExport.nameIn(listOf("cgm_data_1.csv" to "Timestamp,Value"))).isNull()
+        assertThat(GlookoExport.bornIn(listOf("Side 1", "Test Person\nDOB: 1 Jan 2000\nDiabetes: Type 1"))).isEqualTo("1 Jan 2000")
+        assertThat(GlookoExport.bornIn(listOf("Side 1"))).isNull()
+    }
 }

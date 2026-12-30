@@ -118,7 +118,7 @@ class AlertSettingsSectionsTest {
         val rows = sections().of(AlertSection.APP).rows
 
         assertEquals(
-            listOf(CoreAlert.EAT_REMINDER, CoreAlert.AUTOMATION_ALARM, CoreAlert.CARBS_NOT_SAVED, CoreAlert.CARBS_REQUIRED, NightscoutAlert.ANNOUNCEMENT),
+            listOf(CoreAlert.EAT_REMINDER, CoreAlert.AUTOMATION_ALARM, CoreAlert.CARBS_NOT_SAVED, CoreAlert.CARBS_REQUIRED, CoreAlert.LOOP_SUGGESTION, CoreAlert.CHECK_BG, NightscoutAlert.ANNOUNCEMENT),
             rows.map { it.setting }
         )
     }

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The learning goals in the words of a user with a pod, a G7 and Tidepool. The questions and the right answers are the same. -->
+<resources>
+    <string name="objectives_0_gate">Kontroller at blodsukker og insulin fra podden kommer til Tidepool</string>
+    <string name="objectives_bgavailableinns">Blodsukkeret vises i Tidepool</string>
+    <string name="objectives_pumpstatusavailableinns">Podden vises i Tidepool</string>
+    <string name="synchaswritepermission">Tidepool er logget inn</string>
+    <string name="objectives_useprofileswitch">Sett insulinbehovet til 90 % i 10 minutter</string>
+    <string name="objectives_usedisconnectpump">Sett insulinet på pause i 1 time</string>
+    <string name="objectives_usereconnectpump">Start insulinet igjen</string>
+    <string name="objectives_usetemptarget">Sett et eget midlertidig mål i 10 minutter</string>
+    <string name="objectives_useloop">Se siste beregning</string>
+    <string name="objectives_usescale">Dra eller zoom i blodsukkergrafen</string>
+    <string name="pumpdisconnect_label">Hvorfor sette insulinet på pause i appen</string>
+    <string name="pumpdisconnect_unnecessary">Det er unødvendig hvis podden har løsnet, for da får du uansett ikke insulin.</string>
+    <string name="pumpdisconnect_missinginsulin">Det hindrer at appen regner med insulin du ikke fikk, for eksempel når podden har løsnet.</string>
+    <string name="pumpdisconnect_notstop">Podden gir fortsatt basal så lenge den sitter på kroppen.</string>
+    <string name="pumpdisconnect_openloop">Det setter appen i åpen sløyfe.</string>
+    <string name="objectives_exam_learned_pumpdisconnect">Appen må vite når du ikke får insulin, for å beregne aktivt insulin riktig.</string>
+    <string name="wronginsulin_whattodo">Hva gjør du hvis du har fått mindre insulin enn loggen viser, for eksempel fordi podden er tilstoppet eller har løsnet?</string>
+    <string name="wronginsulin_careportal">Slette insulindata i Nightscout eller Tidepool, slik at de fjernes fra loggen i appen.</string>
+    <string name="wronginsulin_compare">Sammenligne loggen i appen med det podden faktisk har gitt.</string>
+    <string name="wronginsulin_prime">Ta en del av det beregnede «manglende» insulinet, for eksempel med sprøyte eller penn.</string>
+    <string name="sensitivity_cannula">Når du logger et podbytte, settes følsomheten (Autosens) tilbake til 100 %.</string>
+    <string name="switch_u100_u200_tube">Jeg skal aldri gi bolus utenom appen fra selve pumpen. Det gjelder pumper med slange, en pod har ingen knapper.</string>
+</resources>

@@ -13,7 +13,6 @@ import app.aaps.core.ui.CoreUiStrings
 import app.aaps.plugins.dexcomg7.driver.session.G7BondRepairState
 import app.aaps.plugins.dexcomg7.keys.DexcomG7LongKey
 import dev.zacsweers.metro.Inject
-import kotlin.math.abs
 
 /**
  * Raises and ends the alerts of the sensor ([DexcomG7AlertKind]) from its state ([CgmSensorAlertState]).
@@ -61,7 +60,7 @@ class DexcomG7AlertRaiser(
         when (state) {
             is CgmSensorAlertState.Failed      -> {
                 forget(DexcomG7LongKey.SensorIssueSince)
-                resolve(DexcomG7AlertKind.SENSOR_ENDED, DexcomG7AlertKind.SENSOR_ISSUE, DexcomG7AlertKind.ENDING_SOON, DexcomG7AlertKind.WARMUP_DONE)
+                resolve(DexcomG7AlertKind.SENSOR_ENDED, DexcomG7AlertKind.SENSOR_ISSUE, DexcomG7AlertKind.ENDING_SOON, DexcomG7AlertKind.EXPIRED, DexcomG7AlertKind.WARMUP_DONE)
                 raise(
                     DexcomG7AlertKind.SENSOR_FAILED, failedText(state.reason),
                     raisedAt = since(DexcomG7LongKey.SensorFailedSince, nowMs), lifetime = AlertLifetime.CONDITION,
@@ -72,7 +71,7 @@ class DexcomG7AlertRaiser(
             is CgmSensorAlertState.Expired     -> {
                 forget(DexcomG7LongKey.SensorFailedSince)
                 forget(DexcomG7LongKey.SensorIssueSince)
-                resolve(DexcomG7AlertKind.SENSOR_FAILED, DexcomG7AlertKind.SENSOR_ISSUE, DexcomG7AlertKind.ENDING_SOON, DexcomG7AlertKind.WARMUP_DONE)
+                resolve(DexcomG7AlertKind.SENSOR_FAILED, DexcomG7AlertKind.SENSOR_ISSUE, DexcomG7AlertKind.ENDING_SOON, DexcomG7AlertKind.EXPIRED, DexcomG7AlertKind.WARMUP_DONE)
                 raise(
                     DexcomG7AlertKind.SENSOR_ENDED, DexcomG7Strings.dexcom_g7_alert_ended_text.withArgs(dateUtil.dateAndTimeString(state.atEpochMs)),
                     raisedAt = state.atEpochMs, lifetime = AlertLifetime.CONDITION,
@@ -97,17 +96,12 @@ class DexcomG7AlertRaiser(
 
             is CgmSensorAlertState.Expiring    -> {
                 noProblem(sensorAnswered)
-                // Not "the same number": the end moves a little when the sensor reports its own start
-                if (abs(state.endsAtEpochMs - preferences.get(DexcomG7LongKey.EndingSoonAnsweredFor)) > SAME_END_MS)
-                    raiseEvent(
-                        DexcomG7AlertKind.ENDING_SOON, DexcomG7Strings.dexcom_g7_alert_ending_soon_text.withArgs(dateUtil.dateAndTimeString(state.endsAtEpochMs)),
-                        raisedAt = state.endsAtEpochMs - ENDING_SOON_LEAD_MS
-                    ) { preferences.put(DexcomG7LongKey.EndingSoonAnsweredFor, state.endsAtEpochMs) }
+                expiring(state.endsAtEpochMs, nowMs)
             }
 
             is CgmSensorAlertState.WarmupDone  -> {
                 noProblem(sensorAnswered)
-                resolve(DexcomG7AlertKind.ENDING_SOON)
+                resolve(DexcomG7AlertKind.ENDING_SOON, DexcomG7AlertKind.EXPIRED)
                 if (warmupDoneAnswered != state.atEpochMs && nowMs - state.atEpochMs < WARMUP_DONE_SHOWN_MS)
                     raiseEvent(
                         DexcomG7AlertKind.WARMUP_DONE, DexcomG7Strings.dexcom_g7_alert_warmup_done_text.withArgs(dateUtil.timeString(state.atEpochMs)),
@@ -117,7 +111,7 @@ class DexcomG7AlertRaiser(
 
             CgmSensorAlertState.Ok             -> {
                 noProblem(sensorAnswered)
-                resolve(DexcomG7AlertKind.ENDING_SOON)
+                resolve(DexcomG7AlertKind.ENDING_SOON, DexcomG7AlertKind.EXPIRED)
             }
         }
         preSoak(preSoakReadyAtMs, preSoakStartedAtMs)
@@ -176,7 +170,7 @@ class DexcomG7AlertRaiser(
         forget(DexcomG7LongKey.SensorIssueSince)
         resolve(
             DexcomG7AlertKind.SENSOR_FAILED, DexcomG7AlertKind.SENSOR_ENDED, DexcomG7AlertKind.SENSOR_ISSUE,
-            DexcomG7AlertKind.SWITCH_NOT_COMPLETE, DexcomG7AlertKind.ENDING_SOON, DexcomG7AlertKind.WARMUP_DONE
+            DexcomG7AlertKind.SWITCH_NOT_COMPLETE, DexcomG7AlertKind.ENDING_SOON, DexcomG7AlertKind.EXPIRED, DexcomG7AlertKind.WARMUP_DONE
         )
     }
 
@@ -184,6 +178,27 @@ class DexcomG7AlertRaiser(
     internal fun stop() {
         linkBrokenSinceMs = 0L
         alerts().resolveAll(DexcomG7AlertKind.SOURCE)
+    }
+
+    /**
+     * As the Dexcom app does it: 24 hours and 2 hours before the end of the session, and when the session ends and the extra
+     * time begins. [endMs] is the end of the extra time. Each of them is told one time, and a later one replaces an earlier one.
+     */
+    private fun expiring(endMs: Long, nowMs: Long) {
+        val sessionEndMs = endMs - DexcomG7Staging.SENSOR_GRACE_MS
+        val dueMs = listOf(sessionEndMs, sessionEndMs - TWO_HOURS_MS, sessionEndMs - DAY_MS).firstOrNull { nowMs >= it } ?: return
+        val expired = dueMs == sessionEndMs
+        if (expired) resolve(DexcomG7AlertKind.ENDING_SOON)
+        // Not "the same number": the end moves a little when the sensor reports its own start
+        if (preferences.get(DexcomG7LongKey.EndingSoonAnsweredFor) > dueMs - SAME_END_MS) return
+        val kind = if (expired) DexcomG7AlertKind.EXPIRED else DexcomG7AlertKind.ENDING_SOON
+        if (shown(kind)?.let { it.raisedAt > dueMs - SAME_END_MS } == true) return
+        raise(
+            kind,
+            if (expired) DexcomG7Strings.dexcom_g7_alert_expired_text.withArgs(dateUtil.dateAndTimeString(endMs))
+            else DexcomG7Strings.dexcom_g7_alert_ending_soon_text.withArgs(dateUtil.dateAndTimeString(sessionEndMs)),
+            raisedAt = dueMs, lifetime = AlertLifetime.EVENT
+        ) { preferences.put(DexcomG7LongKey.EndingSoonAnsweredFor, dueMs) }
     }
 
     private fun preSoak(readyAtMs: Long?, startedAtMs: Long) {
@@ -251,8 +266,11 @@ class DexcomG7AlertRaiser(
 
         private const val MINUTE_MS = 60_000L
 
-        /** "Ending soon" comes this long before the end. */
-        const val ENDING_SOON_LEAD_MS = 12L * 60L * MINUTE_MS
+        private const val TWO_HOURS_MS = 2L * 60L * MINUTE_MS
+        private const val DAY_MS = 24L * 60L * MINUTE_MS
+
+        /** The first message about the end of the session comes this long before the end of the extra time. */
+        const val ENDING_SOON_LEAD_MS = DAY_MS + DexcomG7Staging.SENSOR_GRACE_MS
 
         /**
          * No usable value often passes by itself within some readings, so the alert waits this long. 15 minutes: 20 was a

@@ -44,9 +44,15 @@ class WebUiPrefs(private val preferences: Preferences) {
         get() = preferences.get(WebUiBooleanKey.ControllerLimitsTaken)
         set(value) = preferences.put(WebUiBooleanKey.ControllerLimitsTaken, value)
 
-    var alertDefaultsTaken: Boolean
-        get() = preferences.get(WebUiBooleanKey.AlertDefaultsTaken)
-        set(value) = preferences.put(WebUiBooleanKey.AlertDefaultsTaken, value)
+    /** Which standard of the alerts this phone took last. */
+    var alertStandard: Int
+        get() = preferences.get(WebUiDoubleKey.AlertStandard).toInt()
+        set(value) = preferences.put(WebUiDoubleKey.AlertStandard, value.toDouble())
+
+    /** Minutes from a dose to the message about measuring the glucose. */
+    var checkAfterDose: Double
+        get() = preferences.get(WebUiDoubleKey.CheckAfterDose)
+        set(value) = preferences.put(WebUiDoubleKey.CheckAfterDose, value)
 
     var lowestForDose: Double
         get() = preferences.get(WebUiDoubleKey.LowestForDose)
