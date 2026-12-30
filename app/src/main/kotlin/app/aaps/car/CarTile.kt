@@ -19,6 +19,7 @@ import app.aaps.R
 import app.aaps.core.interfaces.alerts.Alert
 import app.aaps.core.interfaces.alerts.AlertSeverity
 import app.aaps.core.interfaces.alerts.Alerts
+import app.aaps.core.interfaces.alerts.BgAlert
 import app.aaps.core.interfaces.alerts.choiceAt
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
@@ -41,6 +42,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The glucose on the screen of the car.
@@ -143,8 +145,7 @@ class CarTile(
             launch {
                 for (one in taken) {
                     // A new song comes as several messages. The last word shall be ours
-                    delay(SETTLE_MS)
-                    taken.tryReceive()
+                    withTimeoutOrNull(SETTLE_MS) { while (withTimeoutOrNull(QUIET_AFTER_MS) { taken.receive() } != null) Unit }
                     if (prefs.carHold || alert != null) claim()
                 }
             }
@@ -178,9 +179,11 @@ class CarTile(
         if (waits != null) claim() else state()
     }
 
-    private suspend fun picture(now: Glance) {
+    private suspend fun picture(latest: Glance) {
+        val waits = alert
+        val now = latest.copy(alerted = waits?.let(::stateOf))
         val picture = withContext(Dispatchers.Default) { GlucosePicture.forCar(now) }
-        val (title, line) = CarText.of(now, alert?.let { it.notificationTitle ?: rh.gs(it.title) })
+        val (title, line) = CarText.of(now, waits?.let { it.notificationTitle ?: rh.gs(it.title) })
         session().setMetadata(
             MediaMetadata.Builder()
                 .putString(MediaMetadata.METADATA_KEY_MEDIA_ID, ITEM)
@@ -277,11 +280,20 @@ class CarTile(
         private const val MINUTE_MS = 60_000L
         private const val LOOK_MS = 3_000L
         private const val SETTLE_MS = 1_000L
+        private const val QUIET_AFTER_MS = 300L
         private const val RESTART_MS = 150L
         private const val TICK_MS = 20_000L
         private const val QUIET_MS = 15 * 60_000L
         private const val BACK_MS = 400L
         private val SPOTIFY = listOf("com.spotify.music.metadatachanged", "com.spotify.music.playbackstatechanged", "com.spotify.music.queuechanged")
+
+        /** What the picture says while [alert] waits. Null for an alert that is not about the glucose now. */
+        internal fun stateOf(alert: Alert): Glance.State? = when (alert.kind) {
+            BgAlert.URGENT_LOW                    -> Glance.State.VERY_LOW
+            BgAlert.LOW                           -> Glance.State.LOW
+            BgAlert.HIGH, BgAlert.PERSISTENT_HIGH -> Glance.State.HIGH
+            else                                  -> null
+        }
 
         /** What rings on this phone and has no answer yet, as the notifications of the phone show it. */
         internal fun waiting(alerts: Alerts, now: Long): Alert? = alerts.active.value
@@ -291,12 +303,10 @@ class CarTile(
     }
 }
 
-/** The two lines that Android Auto writes under the picture. */
+/** The two lines that Android Auto writes under the picture. The picture has the value and its word, so they are not said again here. */
 internal object CarText {
 
-    fun of(glance: Glance, alert: String?): Pair<String, String> {
-        val value = if (glance.state == Glance.State.NONE) null else listOfNotNull(glance.number, glance.arrow?.symbol?.takeIf { glance.fresh && WebUiRules.degrees(glance.arrow) != null }).joinToString(" ")
-        return if (alert != null) listOfNotNull(alert, value).joinToString("  ") to "Trykk ✓ for mottatt"
-        else (value?.let { "$it  ${glance.state.word}" } ?: glance.state.word) to glance.since
-    }
+    /** The age of the reading alone. An alert that the picture does not show, for example of the pod, comes first with its name. */
+    fun of(glance: Glance, alert: String?): Pair<String, String> =
+        if (alert != null && (glance.alerted == null || glance.state != glance.alerted)) alert to glance.since else glance.since to ""
 }

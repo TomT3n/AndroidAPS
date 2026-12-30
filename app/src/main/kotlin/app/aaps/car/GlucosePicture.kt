@@ -2,6 +2,7 @@ package app.aaps.car
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
@@ -16,15 +17,22 @@ import app.aaps.webui.WebUiText
 import kotlin.math.max
 import kotlin.math.min
 
-/** What the car and the widget show. All glucose values are mmol/L. [value] is the last reading, also when it is old. */
-data class Glance(val value: Double?, val measuredAt: Long?, val arrow: TrendArrow?, val low: Double, val high: Double, val readings: List<GV>, val now: Long) {
+/**
+ * What the car and the widget show. All glucose values are mmol/L. [value] is the last reading, also when it is old.
+ *
+ * @param alerted what an alert that waits for an answer says. Its line can be another one than the target that the user sees, and
+ * the picture must not say "in the target" while the phone rings for a high.
+ */
+data class Glance(
+    val value: Double?, val measuredAt: Long?, val arrow: TrendArrow?, val low: Double, val high: Double, val readings: List<GV>, val now: Long, val alerted: State? = null
+) {
 
-    enum class State(val word: String, internal val landscape: Landscape, internal val color: String) {
+    enum class State(val word: String, internal val landscape: Landscape, internal val color: String, internal val inCar: Landscape = Landscape.NONE) {
 
-        VERY_LOW("Svært lavt", Landscape.LOW, "#FF8F87"),
-        LOW("Lavt", Landscape.LOW, "#FF8F87"),
-        HIGH("Høyt", Landscape.HIGH, "#FFCF85"),
-        TARGET("I målet", Landscape.TARGET, "#F2F5FA"),
+        VERY_LOW("Svært lavt", Landscape.LOW, "#FF8F87", Landscape.CAR_LOW),
+        LOW("Lavt", Landscape.LOW, "#FF8F87", Landscape.CAR_LOW),
+        HIGH("Høyt", Landscape.HIGH, "#FFCF85", Landscape.CAR_HIGH),
+        TARGET("I målet", Landscape.TARGET, "#F2F5FA", Landscape.CAR_TARGET),
 
         /** The last value is some minutes late. It is still shown, but in grey and without its arrow. */
         LATE("Venter på ny verdi", Landscape.NONE, "#A9B4C4"),
@@ -41,9 +49,9 @@ data class Glance(val value: Double?, val measuredAt: Long?, val arrow: TrendArr
                 WebUiRules.Age.LATE  -> State.LATE
                 WebUiRules.Age.FRESH -> when {
                     value < VERY_LOW -> State.VERY_LOW
-                    value < low      -> State.LOW
+                    value < low      -> if (alerted == State.VERY_LOW) alerted else State.LOW
                     value > high     -> State.HIGH
-                    else             -> State.TARGET
+                    else             -> alerted ?: State.TARGET
                 }
             }
         }
@@ -72,8 +80,11 @@ data class Glance(val value: Double?, val measuredAt: Long?, val arrow: TrendArr
 /** Draws a [Glance] on the landscape of the home page. */
 object GlucosePicture {
 
-    /** The picture of a song. The car cuts it to its own shape and writes over the lower half, so everything stands in the middle, above that. */
-    fun forCar(glance: Glance): Bitmap = draw(glance, 600, 1000, RectF(44f, 205f, 556f, 600f), glance.state.word, graph = true)
+    /**
+     * The picture of a song. A square, because the large view shows it whole. Beside the map the car cuts its sides and writes over the
+     * lower third, so everything stands in the middle, above that.
+     */
+    fun forCar(glance: Glance): Bitmap = draw(glance, 800, 800, RectF(120f, 118f, 680f, 500f), glance.state.word, graph = true, car = true)
 
     /** @param beside stands next to the word. A widget is not drawn when the app does not run, so it says the time of the reading and not its age. */
     fun forWidget(glance: Glance, width: Int, height: Int, beside: String?, graph: Boolean): Bitmap {
@@ -81,13 +92,15 @@ object GlucosePicture {
         return draw(glance, width, height, RectF(edge, edge, width - edge, height - edge), listOfNotNull(glance.state.word, beside).joinToString("  "), graph)
     }
 
-    private fun draw(glance: Glance, width: Int, height: Int, box: RectF, line: String, graph: Boolean): Bitmap {
+    private fun draw(glance: Glance, width: Int, height: Int, box: RectF, line: String, graph: Boolean, car: Boolean = false): Bitmap {
         val bitmap = createBitmap(width, height)
         val canvas = Canvas(bitmap)
         val state = glance.state
-        state.landscape.drawOn(canvas, bitmap)
+        if (car) state.inCar.drawOn(canvas, bitmap, .19f, 1.03f) else state.landscape.drawOn(canvas, bitmap)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        val color = state.color.toColorInt()
+        // In the car the sky has the colour, and white is what can be read on it
+        val white = car && glance.fresh
+        val color = if (white) Color.WHITE else state.color.toColorInt()
         val degrees = WebUiRules.degrees(glance.arrow).takeIf { glance.fresh }
 
         // The number, as large as the box lets it be
@@ -96,12 +109,12 @@ object GlucosePicture {
         paint.letterSpacing = -.03f
         paint.textSize = 100f
         val room = box.width() * if (degrees == null) 1f else .7f
-        paint.textSize = min(box.height() * (if (graph) .46f else .68f), 100f * room / paint.measureText(glance.number))
+        paint.textSize = min(box.height() * (if (car) .54f else if (graph) .46f else .68f), 100f * room / paint.measureText(glance.number))
         val size = paint.textSize
         val baseline = box.top + size * .74f
         canvas.drawText(glance.number, box.left - size * .04f, baseline, paint)
 
-        if (degrees != null) arrow(canvas, box.right, box.top + size * .37f, size * .27f, degrees, state)
+        if (degrees != null) arrow(canvas, box.right, box.top + size * .37f, size * if (car) .3f else .27f, degrees, color, filled = white || state != Glance.State.TARGET)
 
         paint.letterSpacing = 0f
         paint.textSize = size * .24f
@@ -109,16 +122,15 @@ object GlucosePicture {
         val under = baseline + size * .19f + paint.textSize
         canvas.drawText(line, box.left, under, paint)
 
-        if (graph) graph(canvas, glance, RectF(0f, under + size * .16f, width.toFloat(), box.bottom), size)
+        if (graph) graph(canvas, glance, RectF(0f, under + size * .16f, width.toFloat(), box.bottom), size, if (car) box.left else 0f, color.takeIf { white })
         return bitmap
     }
 
     /** In a ring in the target, and filled with the colour outside it, as on the home page. [right] is the right side of the ring. */
-    private fun arrow(canvas: Canvas, right: Float, y: Float, radius: Float, degrees: Int, state: Glance.State) {
+    private fun arrow(canvas: Canvas, right: Float, y: Float, radius: Float, degrees: Int, color: Int, filled: Boolean) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         val x = right - radius
-        val filled = state != Glance.State.TARGET
-        paint.color = state.color.toColorInt()
+        paint.color = color
         if (filled) canvas.drawCircle(x, y, radius, paint)
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = radius * .1f
@@ -139,19 +151,20 @@ object GlucosePicture {
         canvas.restore()
     }
 
-    private fun graph(canvas: Canvas, glance: Glance, area: RectF, size: Float) {
+    /** @param margin the band goes to the sides of [area], and the points stay this far from them. @param one the colour of all points, or null for one after the value. */
+    private fun graph(canvas: Canvas, glance: Glance, area: RectF, size: Float, margin: Float, one: Int?) {
         val points = glance.readings.map { it.timestamp to it.value * Constants.MGDL_TO_MMOLL }.filter { glance.now - it.first in 0..SPAN_MS }
         if (points.isEmpty() || area.height() < size * .2f) return
         val top = max(12.0, points.maxOf { it.second }) + .6
         val bottom = min(2.8, points.minOf { it.second }) - .4
         fun y(value: Double) = (area.bottom - area.height() * (value - bottom) / (top - bottom)).toFloat()
         val edge = size * .1f
-        fun x(time: Long) = area.right - edge * 1.6f - (glance.now - time) / SPAN_MS.toFloat() * (area.width() - edge * 2.6f)
+        fun x(time: Long) = area.right - margin - edge * 1.6f - (glance.now - time) / SPAN_MS.toFloat() * (area.width() - 2 * margin - edge * 2.6f)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         paint.color = TARGET_BAND.toColorInt()
         canvas.drawRect(area.left, y(glance.high), area.right, y(glance.low), paint)
         points.forEachIndexed { index, (time, value) ->
-            paint.color = when {
+            paint.color = one ?: when {
                 !glance.fresh        -> glance.state.color.toColorInt()
                 value < glance.low   -> Glance.State.LOW.color.toColorInt()
                 value > glance.high  -> Glance.State.HIGH.color.toColorInt()

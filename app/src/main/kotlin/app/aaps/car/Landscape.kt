@@ -11,7 +11,10 @@ import androidx.core.graphics.toColorInt
 
 /**
  * The sky and the mountains of the home page (`himmel.html`), for the pictures that are not a page: the car and the widget.
- * The shapes are the same as there, in a field of [WIDTH] x [HEIGHT]. The dark look always: a car is dark at night too.
+ * The shapes are the same as there. The dark look always: a car is dark at night too.
+ *
+ * The car has stronger colours of its own. Android Auto lays a film in the main colour of the picture over it, and the calm
+ * colours of the page became grey behind that.
  */
 enum class Landscape(private val sky: List<String>, private val hills: List<Pair<String, String>>, private val ridges: List<Ridge>) {
 
@@ -32,24 +35,29 @@ enum class Landscape(private val sky: List<String>, private val hills: List<Pair
     NONE(
         listOf("#1E2733", "#2B3543", "#414B5A"),
         listOf("#414A58" to "#3C4452", "#363E4B" to "#323946", "#2D3441" to "#28303C", "#212835" to "#1D2331"), Ridges.ALL[0]
-    );
+    ),
+    CAR_TARGET(listOf("#0E4C8C", "#2E86C9", "#8FC3E6"), plain("#5E93C4", "#36699F", "#1E4674", "#102B4C"), Ridges.ALL[0]),
+    CAR_HIGH(listOf("#9A5508", "#D98C1E", "#FFD27F"), plain("#DB9A45", "#B8752C", "#875322", "#4A2E18"), Ridges.ALL[1]),
+    CAR_LOW(listOf("#7A1026", "#C4283C", "#F0685F"), plain("#B53642", "#8A2234", "#6B1A2C", "#3E1220"), Ridges.ALL[2]);
 
-    fun drawOn(canvas: Canvas, bitmap: Bitmap) {
+    /** The hills stand between [from] and [to], as shares of the height of the picture. */
+    fun drawOn(canvas: Canvas, bitmap: Bitmap, from: Float = 0f, to: Float = 1f) {
         val width = bitmap.width.toFloat()
         val height = bitmap.height.toFloat()
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         paint.shader = LinearGradient(0f, 0f, 0f, height, sky.map { it.toColorInt() }.toIntArray(), floatArrayOf(0f, .38f, .62f), Shader.TileMode.CLAMP)
         canvas.drawRect(0f, 0f, width, height, paint)
         ridges.forEach { ridge ->
-            val scale = height / HEIGHT
+            val scale = height * (to - from) / HEIGHT
+            val above = height * from
             val heights = ridge.heights
             val path = Path().apply {
                 moveTo(0f, height)
-                heights.forEachIndexed { index, y -> lineTo(width * index / (heights.size - 1), y * scale) }
+                heights.forEachIndexed { index, y -> lineTo(width * index / (heights.size - 1), above + y * scale) }
                 lineTo(width, height)
                 close()
             }
-            paint.shader = LinearGradient(0f, ridge.top * scale, 0f, (ridge.top + FADE) * scale, colour(ridge.place) { it.first }, colour(ridge.place) { it.second }, Shader.TileMode.CLAMP)
+            paint.shader = LinearGradient(0f, above + ridge.top * scale, 0f, above + (ridge.top + FADE) * scale, colour(ridge.place) { it.first }, colour(ridge.place) { it.second }, Shader.TileMode.CLAMP)
             canvas.drawPath(path, paint)
         }
     }
@@ -66,6 +74,8 @@ enum class Landscape(private val sky: List<String>, private val hills: List<Pair
         const val FADE = 150f
     }
 }
+
+private fun plain(vararg colours: String): List<Pair<String, String>> = colours.map { it to it }
 
 /** One line of hills: its place in the depth, where its light begins, and its height from the left to the right. */
 class Ridge(val place: Float, val top: Float, line: String) {

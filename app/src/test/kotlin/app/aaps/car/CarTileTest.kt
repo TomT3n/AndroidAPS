@@ -3,8 +3,10 @@ package app.aaps.car
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.interfaces.alerts.Alert
 import app.aaps.core.interfaces.alerts.AlertChoice
+import app.aaps.core.interfaces.alerts.AlertKind
 import app.aaps.core.interfaces.alerts.AlertSeverity
 import app.aaps.core.interfaces.alerts.Alerts
+import app.aaps.core.interfaces.alerts.BgAlert
 import app.aaps.core.interfaces.alerts.CoreAlert
 import app.aaps.core.keys.interfaces.TextRef
 import com.google.common.truth.Truth.assertThat
@@ -50,21 +52,48 @@ class CarTileTest {
     fun `an old value is never shown as a number`() {
         val old = glance(3.2, minutes = 18)
         assertThat(old.number).isEqualTo("– –")
-        assertThat(CarText.of(old, null)).isEqualTo("Ingen ny verdi" to "18 min siden")
-        assertThat(CarText.of(old, "Mangler verdi").first).isEqualTo("Mangler verdi")
-        assertThat(CarText.of(glance(null), null)).isEqualTo("Ingen ny verdi" to "Ingen verdier")
+        assertThat(CarText.of(old, null)).isEqualTo("18 min siden" to "")
+        assertThat(CarText.of(old, "Mangler verdi")).isEqualTo("Mangler verdi" to "18 min siden")
+        assertThat(CarText.of(glance(null), null)).isEqualTo("Ingen verdier" to "")
     }
 
     @Test
     fun `a late value has no arrow and no colour of its own`() {
         val late = glance(3.2, minutes = 8)
         assertThat(late.state).isEqualTo(Glance.State.LATE)
-        assertThat(CarText.of(late, null)).isEqualTo("3,2  Venter på ny verdi" to "8 min siden")
+        assertThat(CarText.of(late, null)).isEqualTo("8 min siden" to "")
     }
 
     @Test
-    fun `an alert comes before the value and tells how to answer it`() =
-        assertThat(CarText.of(glance(3.2), "Lavt blodsukker")).isEqualTo("Lavt blodsukker  3,2 →" to "Trykk ✓ for mottatt")
+    fun `an alert is named only when the picture does not say it`() {
+        assertThat(CarText.of(glance(3.2).copy(alerted = Glance.State.LOW), "Lavt blodsukker")).isEqualTo("1 min siden" to "")
+        assertThat(CarText.of(glance(8.3), "Podden er tom")).isEqualTo("Podden er tom" to "1 min siden")
+        // The value is late, so the picture is grey and says nothing of a high
+        assertThat(CarText.of(glance(8.3, minutes = 8).copy(alerted = Glance.State.HIGH), "Høyt blodsukker")).isEqualTo("Høyt blodsukker" to "8 min siden")
+    }
+
+    @Test
+    fun `while a high alert waits the picture says high, also inside the target`() {
+        assertThat(glance(8.3).copy(alerted = Glance.State.HIGH).state).isEqualTo(Glance.State.HIGH)
+        assertThat(glance(4.2).copy(alerted = Glance.State.LOW).state).isEqualTo(Glance.State.LOW)
+        assertThat(glance(3.5).copy(alerted = Glance.State.VERY_LOW).state).isEqualTo(Glance.State.VERY_LOW)
+    }
+
+    @Test
+    fun `an old alert never hides what the sensor says now`() {
+        assertThat(glance(3.5).copy(alerted = Glance.State.HIGH).state).isEqualTo(Glance.State.LOW)
+        assertThat(glance(12.0).copy(alerted = Glance.State.LOW).state).isEqualTo(Glance.State.HIGH)
+        assertThat(glance(2.9).copy(alerted = Glance.State.LOW).state).isEqualTo(Glance.State.VERY_LOW)
+        assertThat(glance(8.3, minutes = 18).copy(alerted = Glance.State.HIGH).state).isEqualTo(Glance.State.NONE)
+    }
+
+    @Test
+    fun `only the alerts for a low and a high change the picture`() {
+        fun of(kind: AlertKind) = CarTile.stateOf(Alert(kind, "x", AlertSeverity.WARNING, TextRef.Literal("x"), raisedAt = now))
+        assertThat(listOf(BgAlert.URGENT_LOW, BgAlert.LOW, BgAlert.HIGH, BgAlert.PERSISTENT_HIGH).map(::of))
+            .containsExactly(Glance.State.VERY_LOW, Glance.State.LOW, Glance.State.HIGH, Glance.State.HIGH).inOrder()
+        assertThat(listOf(BgAlert.STALE, BgAlert.FALLING_FAST, BgAlert.PREDICTED_LOW, CoreAlert.CHECK_BG).mapNotNull(::of)).isEmpty()
+    }
 
     @Test
     fun `the worst alert waits first, and then the newest`() {
