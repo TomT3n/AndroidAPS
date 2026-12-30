@@ -189,10 +189,34 @@ class Reports(private val context: Context, private val persistenceLayer: Persis
         }
     }
 
+    /** The numbers of the page with statistics, for the last [days]. */
+    suspend fun statistics(days: Int, low: Double, high: Double): JsonObject = lock.withLock {
+        val zone = ZoneId.systemDefault()
+        val now = dateUtil.now()
+        val from = now - T.days(days.toLong()).msecs()
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        // Insulin is counted for whole days. For the last day it is the one that goes on now
+        val first = if (days == 1) today else today.minusDays(days.toLong())
+        val firstMs = first.atStartOfDay(zone).toInstant().toEpochMilli()
+        val span = span(minOf(from, firstMs), now, zone)
+        fun counts(day: LocalDate) = days == 1 && day == today || days > 1 && day >= first && day < today
+        val insulin = span.days.filter { counts(it.key) && it.value.first + it.value.second > 0 }.map { Statistics.Day(it.key, it.value.first, it.value.second) }
+        val carbs = span.carbs.filter { counts(Instant.ofEpochMilli(it.first).atZone(zone).toLocalDate()) }
+        fun readings(list: List<Pair<Long, Double>>) = list.map { Statistics.Reading(it.first, it.second) }
+        val before = merge(glooko().glucose.filter { it.first in from - (now - from) until from }, ownReadings(from - (now - from), from))
+        Statistics(low, high, zone).of(
+            days, now, readings(span.glucose.filter { it.first > from }), readings(before), insulin,
+            if (carbs.isEmpty()) null else carbs.sumOf { it.second } / insulin.size.coerceAtLeast(carbs.map { Instant.ofEpochMilli(it.first).atZone(zone).toLocalDate() }.distinct().size)
+        )
+    }
+
+    private suspend fun ownReadings(from: Long, to: Long): List<Pair<Long, Double>> =
+        persistenceLayer.getBgReadingsDataFromTimeToTime(from, to, ascending = true).filter { it.isValid && it.value > MIN_BG }.map { it.timestamp to it.value * Constants.MGDL_TO_MMOLL }
+
     private suspend fun span(from: Long, to: Long, zone: ZoneId): Span {
         val glooko = glooko()
         val taken = glooko.glucose.filter { it.first in from until to }
-        val own = persistenceLayer.getBgReadingsDataFromTimeToTime(from, to, ascending = true).filter { it.isValid && it.value > MIN_BG }.map { it.timestamp to it.value * Constants.MGDL_TO_MMOLL }
+        val own = ownReadings(from, to)
         val events = persistenceLayer.getTherapyEventDataFromToTime(from - POD_MS, to).filter { it.isValid }.sortedBy { it.timestamp }
         val pods = events.filter { it.type == TE.Type.CANNULA_CHANGE }.map { it.timestamp }
         // The app counts its basal also when no pod is on. Insulin of the app counts only while a pod of the app can give it

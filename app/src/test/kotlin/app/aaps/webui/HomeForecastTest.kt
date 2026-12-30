@@ -1,10 +1,14 @@
 package app.aaps.webui
 
+import app.aaps.core.data.model.GV
 import app.aaps.core.data.model.RM
+import app.aaps.core.data.model.SourceSensor
+import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.interfaces.aps.APS
 import app.aaps.core.interfaces.aps.APSResult
 import app.aaps.core.interfaces.aps.Loop
 import app.aaps.core.interfaces.aps.Predictions
+import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.utils.DateUtil
@@ -15,6 +19,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.withSettings
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doAnswer
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -25,6 +30,8 @@ class HomeForecastTest : TestBase() {
     private var now = 1_000_000_000L
     private val loop: Loop = mock()
     private val prefs: WebUiPrefs = mock()
+    private val persistence: PersistenceLayer = mock()
+    private var kept = ""
     private val algorithm: PluginBase = org.mockito.Mockito.mock(PluginBase::class.java, withSettings().extraInterfaces(APS::class.java))
     private val aps get() = algorithm as APS
     private val lines = Predictions(IOB = listOf(100, 90, 80))
@@ -41,8 +48,10 @@ class HomeForecastTest : TestBase() {
         whenever(result.predictions()).thenReturn(lines)
         whenever(aps.lastAPSResult).thenReturn(result)
         whenever(prefs.forecast).thenReturn(true)
+        whenever(prefs.forecastErrors).thenAnswer { kept }
+        doAnswer { kept = it.arguments[0] as String }.whenever(prefs).forecastErrors = any()
         mode(RM.Mode.DISABLED_LOOP)
-        sut = HomeForecast(loop, active, rxBus, prefs, dateUtil, aapsLogger)
+        sut = HomeForecast(loop, active, rxBus, prefs, persistence, dateUtil, aapsLogger)
     }
 
     private fun mode(mode: RM.Mode) = runBlocking { whenever(loop.runningModeRecord()).thenReturn(RM(timestamp = now, mode = mode, duration = 0)) }
@@ -53,6 +62,29 @@ class HomeForecastTest : TestBase() {
         verify(aps).invoke(any(), any())
         assertThat(sut.predictions(now)).isEqualTo(lines)
         assertThat(sut.predictions(now + 11 * 60_000L)).isNull()
+    }
+
+    private fun reading(at: Long, mgdl: Double) = GV(timestamp = at, value = mgdl, raw = null, noise = null, trendArrow = TrendArrow.FLAT, sourceSensor = SourceSensor.UNKNOWN)
+
+    @Test
+    fun `what was shown is compared with the readings that came, once for each step`() = runBlocking<Unit> {
+        val start = now
+        val readings = mutableListOf(reading(start, 100.0))
+        whenever(persistence.getBgReadingsDataFromTimeToTime(any(), any(), any())).thenAnswer { readings.toList() }
+        sut.calculate()
+        sut.learn()
+        assertThat(kept).isEmpty()
+
+        // It said 90 for five minutes ahead, and 108 came: 1 mmol/L wrong
+        now += 5 * 60_000L
+        readings += reading(now, 108.0)
+        sut.learn()
+        sut.learn()
+
+        val step = kept.split(';')[0].split(',')
+        assertThat(step[1]).isEqualTo("1")
+        assertThat(step[0].toDouble()).isWithin(0.01).of(1.0)
+        assertThat(kept.split(';')[1]).isEqualTo("0.0,0")
     }
 
     @Test

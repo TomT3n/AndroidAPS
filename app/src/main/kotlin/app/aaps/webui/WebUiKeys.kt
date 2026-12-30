@@ -28,6 +28,9 @@ enum class WebUiStringKey(override val key: String, override val defaultValue: S
     /** The last doses the user asked the pod for: see [WebUiRules.writeAsked]. */
     AskedDoses("home_asked_doses", exportable = false),
 
+    /** How far off the forecast was: see [app.aaps.webui.ForecastErrors]. */
+    ForecastErrors("home_forecast_errors"),
+
     /** What stands on the report for the clinic. */
     ReportName("home_report_name"),
     ReportBorn("home_report_born")

@@ -48,7 +48,6 @@ import app.aaps.core.interfaces.source.CgmDriver
 import app.aaps.core.interfaces.source.CgmSecondSensor
 import app.aaps.core.interfaces.source.CgmSecondSensorSwitch
 import app.aaps.core.interfaces.source.PromotionResult
-import app.aaps.core.interfaces.stats.TddCalculator
 import app.aaps.core.interfaces.ui.AppIcon
 import app.aaps.core.interfaces.ui.AppIconSwitcher
 import app.aaps.core.interfaces.utils.DateUtil
@@ -68,6 +67,7 @@ import app.aaps.core.objects.wizard.BolusWizard
 import app.aaps.persistentNotification.PersistentNotificationPlugin
 import app.aaps.plugins.source.DexcomSharePlugin
 import app.aaps.plugins.source.dexcomshare.ShareRegion
+import app.aaps.plugins.dexcomg7.DexcomG7Home
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -150,7 +150,6 @@ class WebUiController(
     private val importExportPrefs: ImportExportPrefs,
     private val iconSwitcher: AppIconSwitcher,
     private val homePrefs: WebUiPrefs,
-    private val tddCalculator: TddCalculator,
     private val uel: UserEntryLogger,
     private val panel: PersistentNotificationPlugin,
     private val podGuard: PodGuard,
@@ -295,7 +294,7 @@ class WebUiController(
         "foods"    -> foods(a)
         "mattlag"  -> saveFood(a)
         "rapport"  -> report(a, host)
-        "stats"    -> stats()
+        "stats"    -> stats(a.int("d"))
         "kilde"    -> chooseSource(a.text("v"))
         "byttsensor" -> switchToSecondSensor()
         "share"    -> share(a)
@@ -352,6 +351,7 @@ class WebUiController(
         "laas"     -> lock(a.text("v"), host)
         "kopi"     -> backup(a.text("p"))
         "kopiut"   -> shareBackup(host)
+        "kalibrer" -> calibrate(a.getValue("a").jsonPrimitive.double)
         "bil"      -> {
             val on = a.getValue("v").jsonPrimitive.boolean
             if (a.text("k") == "hold") homePrefs.carHold = on else homePrefs.carTile = on
@@ -716,14 +716,23 @@ class WebUiController(
             "måling"  -> {
                 if (amount !in 1.0..33.3) return no("Skriv en måling mellom 1 og 33 mmol/L.")
                 val mgdl = amount * Constants.MMOLL_TO_MGDL
-                val calibration = if (a["kal"]?.jsonPrimitive?.booleanOrNull == true) listOf(BatchAction.Calibration(mgdl)) else emptyList()
-                apply(BatchAction.TherapyEvent(TE.Type.FINGER_STICK_BG_VALUE, time, glucoseMgdl = mgdl, glucoseType = TE.MeterType.FINGER, source = Sources.BgCheck), Sources.BgCheck, calibration)
+                apply(BatchAction.TherapyEvent(TE.Type.FINGER_STICK_BG_VALUE, time, glucoseMgdl = mgdl, glucoseType = TE.MeterType.FINGER, source = Sources.BgCheck), Sources.BgCheck)
             }
 
             "trening" -> apply(BatchAction.TherapyEvent(TE.Type.EXERCISE, time, durationMinutes = amount.roundToInt(), note = note.ifEmpty { null }, source = Sources.Exercise), Sources.Exercise)
             "notat"   -> apply(BatchAction.TherapyEvent(TE.Type.NOTE, time, note = note, source = Sources.Note), Sources.Note)
             else      -> no("Ukjent type.")
         }
+    }
+
+    /** To the sensor in use, which keeps it. The driver checks the sensor again, and stores the finger prick itself. */
+    private suspend fun calibrate(value: Double): JsonObject {
+        val sensor = sources.plugin(WebUiSource.DIRECT)?.takeIf { sources.current() == WebUiSource.DIRECT } as? DexcomG7Home ?: return no("Velg «Direkte fra sensoren» som kilde først.")
+        if (value !in SensorCalibration.RANGE) return no("Sensoren tar bare imot verdier mellom 2,3 og 22,2.")
+        val facts = sensor.calibrationFacts()
+        SensorCalibration.refusal(facts.refusal)?.let { return no(it) }
+        if (facts.answer == "WAITING") return no("En verdi venter allerede på å bli sendt.")
+        return apply(BatchAction.Calibration(value * Constants.MMOLL_TO_MGDL), Sources.BgCheck)
     }
 
     private suspend fun edit(a: JsonObject): JsonObject {
@@ -970,24 +979,8 @@ class WebUiController(
         }
     }
 
-    private suspend fun stats(): JsonObject {
-        val now = dateUtil.now()
-        val readings = persistenceLayer.getBgReadingsDataFromTimeToTime(now - T.days(14).msecs(), now, ascending = true).filter { it.isValid && it.value > 38 }
-        val days = tddCalculator.calculate(7, allowMissingDays = true)
-        return buildJsonObject {
-            put("ok", true)
-            put("days", readings.map { it.timestamp / T.days(1).msecs() }.distinct().size)
-            put("avg", if (readings.isEmpty()) JsonNull else JsonPrimitive(readings.map { it.value }.average() * Constants.MGDL_TO_MMOLL))
-            putJsonArray("tdd") {
-                if (days != null) for (i in 0 until days.size()) addJsonObject {
-                    val day = days.valueAt(i)
-                    put("t", day.timestamp)
-                    put("a", day.bolusAmount)
-                    put("b", day.basalAmount)
-                }
-            }
-        }
-    }
+    private suspend fun stats(days: Int): JsonObject =
+        if (days in STATISTICS) reports.statistics(days, homePrefs.shownLow, homePrefs.shownHigh) else no("Ukjent periode.")
 
     // endregion
 
@@ -1162,6 +1155,9 @@ class WebUiController(
         val GOAL_TASKS = setOf("behov", "modus", "maal", "beregning")
 
         const val POD = "pod"
+
+        /** The days the page with statistics can show. */
+        val STATISTICS = setOf(1, 7, 14, 30, 90)
         const val RUNNING = "run"
         const val TICK_MS = 30_000L
         const val PACE_MS = 200L

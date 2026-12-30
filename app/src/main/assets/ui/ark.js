@@ -9,6 +9,7 @@ let tid;const toast=t=>{$('toast').textContent=t;$('toast').classList.add('on');
 let holder=false;function hold(b){let t;const go=()=>{if(b.classList.contains('go')||b.disabled)return;holder=true;b.classList.add('go');t=setTimeout(()=>{holder=false;b.disabled=true;bro.tikk?.();done()},1300)},no=()=>{holder=false;clearTimeout(t);b.classList.remove('go')};b.onpointerdown=go;b.onpointerup=b.onpointerleave=b.onpointercancel=no;b.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();go()}};b.onkeyup=b.onblur=no;b.oncontextmenu=e=>e.preventDefault()}
 async function done(){const [k,...r]=cur.split(':'),a=r.join(':');
 if(k==='nattstille'){N.al.find(x=>x.id===a).nt='SILENT';await kall('nattvalg',{id:a,c:'SILENT'});open('natt',1);return}
+if(k==='kalibrer'){const v=p2($('kv').value);kalv=$('kv').value;if(await gjor('kalibrer',{a:v},'Verdien sendes til sensoren')){kalv='';open('sensor',1)}else redo();return}
 if(k==='byttsensor'){if(await gjor('byttsensor',{},''))close();else redo();return}
 if(k==='nestedel'){if(await gjor('fortsett',{},'Neste del er på vei'))close();else redo();return}
 if(k==='vei')return jobb(steg().job0);

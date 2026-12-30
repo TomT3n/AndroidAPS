@@ -38,6 +38,11 @@ class WebUiPrefs(private val preferences: Preferences) {
         get() = preferences.get(WebUiBooleanKey.Forecast)
         set(value) = preferences.put(WebUiBooleanKey.Forecast, value)
 
+    /** See [ForecastErrors]. */
+    var forecastErrors: String
+        get() = preferences.get(WebUiStringKey.ForecastErrors)
+        set(value) = preferences.put(WebUiStringKey.ForecastErrors, value)
+
     /**
      * The target as the user wants to see it, in mmol/L: the colours, the graph and the time in range. It is not the line of AAPS
      * (`OverviewLowMark`), because that one also stops a dose in parts. No alert and no dose depends on this one.

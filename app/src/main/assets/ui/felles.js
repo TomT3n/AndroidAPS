@@ -14,7 +14,7 @@ const M5=3e5,hm=t=>new Date(t).toTimeString().slice(0,5),mk=m=>String(Math.floor
 const dag=t=>{const d=new Date(t),n=new Date();return d.toDateString()===n.toDateString()?'kl. '+hm(t):d.toLocaleDateString('nb-NO',{day:'numeric',month:'short'})+' kl. '+hm(t)};
 const varer=h=>h<0?'0 min':h>=24?`${Math.floor(h/24)} d ${Math.floor(h%24)} t`:h>=1?`${Math.floor(h)} t ${Math.floor(h%1*60)} min`:`${Math.round(h*60)} min`,naar=t=>new Date(t).toLocaleString('nb-NO',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).replace(/\.?,/,'. kl.');
 
-let N=null,tab='hjem',cur=null,hrs=3,filt='Alt',lv='logg',open5=0,cat='',q='',meal=[],D=null,wz=null,ed=null,al=null,va=null,po=0,ct=1,MK=null,egen=[7,60],behov=100,behovT=2,dra=false,finger=false,nr=0,klar={},FOOD=[],foodInfo={},busy=false,STAT=null,prep=null,skjul='',altT=4,AKT=null,MB={r:0,t:60};
+let N=null,tab='hjem',cur=null,hrs=3,filt='Alt',lv='logg',open5=0,cat='',q='',meal=[],D=null,wz=null,ed=null,al=null,va=null,po=0,ct=1,MK=null,egen=[7,60],behov=100,behovT=2,dra=false,finger=false,nr=0,klar={},FOOD=[],foodInfo={},busy=false,STAT=null,prep=null,skjul='',altT=4,kalv='',AKT=null,MB={r:0,t:60};
 const bro=window.AAPS||window.PROVE,kall=(m,a={})=>new Promise(r=>{const i=++nr;klar[i]=r;bro.call(i,m,JSON.stringify(a))});
 window.onSvar=(i,s)=>{const r=klar[i];delete klar[i];r?.(typeof s==='string'?JSON.parse(s):s)};
 const gjor=async(m,a,ok)=>{const s=await kall(m,a);if(s.ok){if(ok)toast(ok)}else toast(s.msg||'Det gikk ikke. Prøv igjen.');return s.ok};

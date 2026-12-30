@@ -1,8 +1,10 @@
 package app.aaps.webui
 
+import app.aaps.core.data.configuration.Constants
 import app.aaps.core.data.model.RM
 import app.aaps.core.interfaces.aps.Loop
 import app.aaps.core.interfaces.aps.Predictions
+import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.plugin.ActivePlugin
@@ -14,6 +16,8 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import kotlinx.coroutines.CancellationException
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * The points ahead of the last reading.
@@ -29,6 +33,7 @@ class HomeForecast(
     private val activePlugin: ActivePlugin,
     private val rxBus: RxBus,
     private val prefs: WebUiPrefs,
+    private val persistenceLayer: PersistenceLayer,
     private val dateUtil: DateUtil,
     private val aapsLogger: AAPSLogger
 ) {
@@ -37,8 +42,17 @@ class HomeForecast(
 
     @Volatile private var made: Made? = null
 
+    /** A line that was shown, from the reading at [from], and the steps of it that a reading has been compared with. */
+    private class Shown(val from: Long, val line: List<Int>, val done: MutableSet<Int> = mutableSetOf())
+
+    private val shown = ArrayDeque<Shown>()
+    @Volatile private var errors: ForecastErrors? = null
+
     /** Runs until it is cancelled. */
-    suspend fun watch() = rxBus.toFlow(EventAutosensCalculationFinished::class).collect { calculate() }
+    suspend fun watch() = rxBus.toFlow(EventAutosensCalculationFinished::class).collect {
+        calculate()
+        learn()
+    }
 
     internal suspend fun calculate() {
         if (!prefs.forecast || loop.runningModeRecord().mode != RM.Mode.DISABLED_LOOP) return
@@ -62,8 +76,50 @@ class HomeForecast(
         return listOfNotNull(byLoop, byMe).maxByOrNull { it.at }?.predictions
     }
 
+    /** Half the width of the forecast at [step], in mmol/L: see [ForecastErrors]. */
+    fun width(step: Int): Double = errors().width(step)
+
+    private fun errors() = errors ?: ForecastErrors.read(prefs.forecastErrors).also { errors = it }
+
+    /** Compares what was shown with the readings that came, and keeps what is shown now for the next ones. */
+    internal suspend fun learn() {
+        try {
+            val now = dateUtil.now()
+            val readings = persistenceLayer.getBgReadingsDataFromTimeToTime(now - SPAN_MS, now, ascending = true).filter { it.isValid && it.value > MIN_BG }
+            val newest = readings.lastOrNull() ?: return
+            var known = errors()
+            shown.removeAll { now - it.from > SPAN_MS }
+            shown.forEach { old ->
+                readings.forEach { reading ->
+                    val step = ((reading.timestamp - old.from).toDouble() / WebUiRules.SLOT_MS).roundToInt()
+                    val predicted = old.line.getOrNull(step)
+                    if (step in 1..ForecastErrors.STEPS && predicted != null && abs(reading.timestamp - old.from - step * WebUiRules.SLOT_MS) <= NEAR_MS && old.done.add(step))
+                        known = known.with(step, (reading.value - predicted) * Constants.MGDL_TO_MMOLL)
+                }
+            }
+            if (known !== errors) {
+                errors = known
+                prefs.forecastErrors = known.write()
+            }
+            val line = predictions(now)?.line() ?: return
+            // One for each reading: the line may be worked out more than once
+            if (shown.none { it.from == newest.timestamp }) shown.addLast(Shown(newest.timestamp, line))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            aapsLogger.error(LTag.UI, "The forecast was not compared", e)
+        }
+    }
+
     private companion object {
 
+        const val SPAN_MS = 65 * 60_000L
+        const val NEAR_MS = 150_000L
+        const val MIN_BG = 38.0
         const val FRESH_MS = 10 * 60_000L
     }
 }
+
+/** The lines to look at, the best first: with carbs on board it is theirs. The line for "no basal at all" is not going to happen. */
+internal fun Predictions.lines(): List<List<Int>> = listOfNotNull(COB, UAM, IOB).filter { it.isNotEmpty() }
+internal fun Predictions.line(): List<Int>? = lines().firstOrNull()

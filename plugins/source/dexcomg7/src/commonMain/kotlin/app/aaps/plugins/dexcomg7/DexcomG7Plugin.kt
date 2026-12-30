@@ -46,6 +46,7 @@ import app.aaps.plugins.dexcomg7.driver.G7GlucoseWatcher
 import app.aaps.plugins.dexcomg7.driver.G7WarmupState
 import app.aaps.plugins.dexcomg7.driver.identity.G7SensorStore
 import app.aaps.plugins.dexcomg7.driver.oem.DeviceProfileRegistry
+import app.aaps.plugins.dexcomg7.driver.G7CalibrationOutcome
 import app.aaps.plugins.dexcomg7.driver.parse.G7CalibrateTx
 import app.aaps.plugins.dexcomg7.driver.parse.G7CalibrationState
 import app.aaps.plugins.dexcomg7.driver.session.G7AuthRefusals
@@ -1754,6 +1755,30 @@ class DexcomG7Plugin(
 
     /** What the status screen shows about the sensor in use. Only reads. */
     override fun sensorFacts(): DexcomG7SensorFacts = factsOf(sensorStore, lastConnectAtMs = lastSessionUpAtMs.takeIf { it > 0L })
+
+    /** What the home page of the app shows about a calibration. Only reads. */
+    override fun calibrationFacts(): DexcomG7CalibrationFacts {
+        val sent = driver.lastSentCalibration()
+        val outcome = driver.lastCalibrationOutcome()
+        // The value that the answer is about, and not an older one
+        val about = sent?.takeIf { it.outcome == outcome && !driver.calibrationPending() }
+        return DexcomG7CalibrationFacts(
+            refusal = G7CalibrationGate.checkSensor(nowMs(), warmupPhase, lastProductionReading)?.name,
+            answer = when {
+                driver.calibrationPending()              -> "WAITING"
+                outcome == null                          -> null
+                outcome is G7CalibrationOutcome.Pending  -> "WAITING"
+                outcome is G7CalibrationOutcome.Accepted -> if (outcome.progress == G7CalibrationOutcome.Progress.WORKING) "WORKING" else "ACCEPTED"
+                outcome is G7CalibrationOutcome.Refused  -> "REFUSED"
+                outcome is G7CalibrationOutcome.NotArrived -> "NOT_ARRIVED"
+                outcome is G7CalibrationOutcome.NotSent  -> "NOT_SENT"
+                sent?.wantsStateRead() == true           -> "ASKING"
+                else                                     -> "UNKNOWN"
+            },
+            sentMgdl = about?.glucoseMgdl,
+            sentAtMs = about?.bloodAtMs
+        )
+    }
 
     /** What the Pre-soak tab shows about the pre-soak sensor. Only reads. */
     fun stagingFacts(): DexcomG7SensorFacts = factsOf(stagingStore, lastConnectAtMs = null)

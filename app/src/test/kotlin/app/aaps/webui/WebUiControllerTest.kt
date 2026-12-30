@@ -18,6 +18,10 @@ import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.BooleanNonKey
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.shared.tests.TestBase
+import app.aaps.core.interfaces.plugin.PluginBaseWithPreferences
+import app.aaps.plugins.dexcomg7.DexcomG7CalibrationFacts
+import app.aaps.plugins.dexcomg7.DexcomG7Home
+import org.mockito.kotlin.argThat
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -53,6 +57,7 @@ class WebUiControllerTest : TestBase() {
     private val progress: BolusProgressData = mock()
     private val host: WebUiController.Host = mock()
     private val files: PrefsFileInfo = mock()
+    private val sources: WebUiSources = mock()
     private val queue: CommandQueue = mock()
     private val insulin = ICfg("Test", 75, 5.0, 1.0)
     private val plan = MutableStateFlow<SplitDose.Plan?>(null)
@@ -76,7 +81,7 @@ class WebUiControllerTest : TestBase() {
     private fun controller(pods: Set<PodControl>) = WebUiController(
         state = mock(), executor = executor, bolusWizard = { mock() }, persistenceLayer = persistence, iobCobCalculator = mock(), profileFunction = profiles, profileRepository = mock(), profileUtil = mock(),
         loop = mock(), commandQueue = queue, bolusProgressData = progress, splitDose = split, activePlugin = mock(), notificationManager = mock(), alerts = mock(), alertSettings = mock(),
-        sources = mock(), foodTable = mock(), reports = mock(), insulinManager = mock(), importExportPrefs = mock(), iconSwitcher = mock(), homePrefs = prefs, tddCalculator = mock(), uel = mock(),
+        sources = sources, foodTable = mock(), reports = mock(), insulinManager = mock(), importExportPrefs = mock(), iconSwitcher = mock(), homePrefs = prefs, uel = mock(),
         panel = mock(), podGuard = mock(), podReminder = reminder, ownSounds = mock(), objectiveProgress = mock(), forecast = mock(), carTile = mock(), backupFiles = files, preferences = settings, rxBus = mock(), dateUtil = dateUtil, aapsLogger = aapsLogger, appScope = CoroutineScope(Dispatchers.Default), podControls = pods
     )
 
@@ -87,6 +92,37 @@ class WebUiControllerTest : TestBase() {
         whenever(executor.prepareBatch(any(), anyOrNull())).thenReturn(MasterActionExecutor.PrepareResult.Preview(insulin = insulin, carbs = 40, bolusId = 7L))
 
     private suspend fun confirmed(times: Int) = verify(executor, times(times)).confirm(any(), any(), any(), any(), any(), anyOrNull(), any())
+
+    private val g7: PluginBaseWithPreferences = org.mockito.Mockito.mock(PluginBaseWithPreferences::class.java, org.mockito.Mockito.withSettings().extraInterfaces(DexcomG7Home::class.java))
+
+    private fun sensor(refusal: String? = null, answer: String? = null, source: WebUiSource = WebUiSource.DIRECT) {
+        whenever(sources.current()).thenReturn(source)
+        whenever(sources.plugin(WebUiSource.DIRECT)).thenReturn(g7)
+        whenever((g7 as DexcomG7Home).calibrationFacts()).thenReturn(DexcomG7CalibrationFacts(refusal, answer, null, null))
+    }
+
+    @Test
+    fun `a calibration goes to the sensor alone, so the finger prick is stored once`() = runBlocking<Unit> {
+        sensor()
+        prepared(0.0)
+        assertThat(call("kalibrer", """{"a":6.5}""").isOk()).isTrue()
+        verify(executor).prepareBatch(argThat { size == 1 && (single() as BatchAction.Calibration).glucoseMgdl in 117.0..117.3 }, anyOrNull())
+    }
+
+    @Test
+    fun `nothing is sent when the sensor cannot take it`() = runBlocking<Unit> {
+        prepared(0.0)
+        sensor(refusal = "CHANGING_TOO_FAST")
+        assertThat(call("kalibrer", """{"a":6.5}""").isOk()).isFalse()
+        sensor(answer = "WAITING")
+        assertThat(call("kalibrer", """{"a":6.5}""").isOk()).isFalse()
+        sensor(source = WebUiSource.ACCOUNT)
+        assertThat(call("kalibrer", """{"a":6.5}""").isOk()).isFalse()
+        sensor()
+        assertThat(call("kalibrer", """{"a":0}""").isOk()).isFalse()
+        assertThat(call("kalibrer", """{"a":25}""").isOk()).isFalse()
+        verify(executor, never()).prepareBatch(any(), anyOrNull())
+    }
 
     @Test
     fun `the newest backup goes out of the phone and nothing else`() = runBlocking<Unit> {

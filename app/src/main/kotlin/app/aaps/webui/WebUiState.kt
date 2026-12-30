@@ -277,14 +277,15 @@ class WebUiState(
 
     private fun JsonObjectBuilder.putPredictions(newest: Long?, now: Long) {
         val predictions = if (newest == null) null else forecast.predictions(now)
-        // The same order as the home graph had: with carbs on board their line is the one to look at
-        val lines = listOfNotNull(predictions?.COB, predictions?.UAM, predictions?.IOB).filter { it.isNotEmpty() }
+        val lines = predictions?.lines().orEmpty()
         val line = lines.firstOrNull()
         // The first value of a line is the reading itself
         putJsonArray("pred") { line?.drop(1)?.take(PREDICTED).orEmpty().forEach { add(mmol(it.toDouble())) } }
-        val spread = WebUiRules.spread(lines, PREDICTED)
-        putJsonArray("predL") { spread.forEach { add(mmol(it.first.toDouble())) } }
-        putJsonArray("predH") { spread.forEach { add(mmol(it.last.toDouble())) } }
+        // As wide as the forecast usually is wrong, and never less than the lines are apart
+        val spread = line?.let { WebUiRules.spread(lines, PREDICTED) }.orEmpty()
+        val steps = 1..minOf(PREDICTED, line?.lastIndex ?: 0)
+        putJsonArray("predL") { steps.forEach { add(WebUiRules.round1((mmol(line!![it].toDouble()) - forecast.width(it)).coerceAtMost(spread.getOrNull(it - 1)?.let { apart -> mmol(apart.first.toDouble()) } ?: 99.0).coerceAtLeast(LOWEST))) } }
+        putJsonArray("predH") { steps.forEach { add(WebUiRules.round1((mmol(line!![it].toDouble()) + forecast.width(it)).coerceAtLeast(spread.getOrNull(it - 1)?.let { apart -> mmol(apart.last.toDouble()) } ?: 0.0))) } }
     }
 
     private suspend fun JsonObjectBuilder.putProfile(running: Profile?, now: Long) {
@@ -357,6 +358,15 @@ class WebUiState(
         put("id", facts.deviceName.orEmpty())
         put("kode", facts.pairingCode.orEmpty())
         put("kont", facts.lastConnectAtMs)
+        (direct as? DexcomG7Home)?.calibrationFacts()?.let { calibration ->
+            putJsonObject("kal") {
+                put("nei", SensorCalibration.refusal(calibration.refusal))
+                put("svar", SensorCalibration.answer(calibration.answer))
+                put("v", calibration.sentMgdl?.let { WebUiRules.round1(it * Constants.MGDL_TO_MMOLL) })
+                put("t", calibration.sentAtMs)
+                put("venter", calibration.answer == "WAITING")
+            }
+        }
         (direct as? CgmDriver)?.sensorState?.value?.secondSensor?.let { second ->
             putJsonObject("pre") {
                 put("p", second.phase.name)
@@ -414,6 +424,7 @@ class WebUiState(
         /** What the user can choose, in mmol/L. The Omnipod controller has the same range. */
         val LOWEST_FOR_DOSE = 2.8..3.9
         private const val PREDICTED = 12
+        private const val LOWEST = 1.5
         private const val MIN_BG = 39.0 - 1
         private const val SETTLED_MS = 20 * 60_000L
         private val THEMES = setOf("system", "light", "dark")
