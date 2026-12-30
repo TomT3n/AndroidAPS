@@ -9,11 +9,12 @@
 --glkant:light-dark(inset 0 1px 1px rgba(255,255,255,.95),inset 0 1px 1px rgba(255,255,255,.30)),light-dark(inset 0 -1px 1px rgba(255,255,255,.5),inset 0 -1px 1px rgba(255,255,255,.08));
 }
 /* ---- the sky: one layer for each state, and they fade into each other ---- */
-#sky{position:absolute;z-index:0;inset:0 0 auto;height:56%;pointer-events:none;overflow:hidden}
+#sky{position:absolute;z-index:0;inset:0 0 auto;height:80%;pointer-events:none;overflow:hidden}
 #sky i{position:absolute;inset:0;opacity:0;transition:opacity .8s}#sky .n{opacity:1}
-#sky::after{content:"";position:absolute;inset:auto 0 0;height:55%;background:linear-gradient(transparent,var(--bg))}
-:root{--n:linear-gradient(180deg,#7FB2E3 0%,#A9CBEA 30%,#E7D3D0 58%,#F8DCC8 78%,#F3F4F6 100%);--h:linear-gradient(180deg,#E9A23C 0%,#F4BE68 32%,#F9DBA6 62%,#F3F4F6 100%);--l:linear-gradient(180deg,#DD5B55 0%,#EA867E 32%,#F6BDB6 62%,#F3F4F6 100%);--u:linear-gradient(180deg,#A3ADB9 0%,#C0C7D0 40%,#DEE2E7 70%,#F3F4F6 100%)}
-:root[data-mode=dark]{--n:linear-gradient(180deg,#21435F 0%,#35506E 28%,#5B5069 52%,#6A4B58 66%,#1D2331 100%);--h:linear-gradient(180deg,#24374F 0%,#45486A 30%,#77596C 50%,#BE8452 65%,#66505C 78%,#1D2331 100%);--l:linear-gradient(180deg,#3B1F36 0%,#6A2438 30%,#A8353C 58%,#8E2D38 70%,#1D2331 100%);--u:linear-gradient(180deg,#39424F 0%,#333B48 45%,#272E3A 75%,#1D2331 100%)}
+#sky::after{content:"";position:absolute;inset:auto 0 0;height:26%;background:linear-gradient(transparent,var(--bg))}
+/* The light lies behind the graph, and is weaker than the points on it. Yellow and red only when the glucose is high or low */
+:root[data-mode=light]{--n:linear-gradient(180deg,#7FB2E3 0%,#A9CBEA 24%,#D9DCE8 40%,#EFE4E2 54%,#F3F4F6 76%);--h:linear-gradient(180deg,#8DB9E4 0%,#CFD2E2 14%,#FBDCB2 26%,#FFD08A 33%,#FBEBD6 44%,#F3F4F6 58%);--l:linear-gradient(180deg,#E4736C 0%,#EE938B 20%,#F8C6C0 38%,#F3F4F6 60%);--u:linear-gradient(180deg,#A3ADB9 0%,#C0C7D0 28%,#DEE2E7 50%,#F3F4F6 72%)}
+:root[data-mode=dark]{--n:linear-gradient(180deg,#21435F 0%,#2F4D6B 24%,#4A5070 40%,#604F69 52%,#5E4860 62%,#3C374C 78%,#1D2331 100%);--h:linear-gradient(180deg,#24374F 0%,#434869 22%,#62536B 38%,#7E6456 50%,#705953 60%,#4A414F 74%,#2F3040 86%,#1D2331 100%);--l:linear-gradient(180deg,#3B1F36 0%,#642339 22%,#94303C 42%,#8A2D3A 54%,#5A2636 70%,#2E2432 86%,#1D2331 100%);--u:linear-gradient(180deg,#39424F 0%,#333B48 40%,#272E3A 74%,#1D2331 100%)}
 #sky .n{background:var(--n)}#sky .h{background:var(--h)}#sky .l{background:var(--l)}#sky .u{background:var(--u)}
 #app[data-bg=hoy] #sky .h{opacity:var(--styrke,1)}#app[data-bg=lav] #sky .l{opacity:1}#app[data-bg=uten] #sky .u{opacity:1}
 #app::before{display:none}#logg,#mat,#mer{-webkit-mask-image:linear-gradient(transparent calc(var(--topp,0px) - 6px),#000 calc(var(--topp,0px) + 8px));mask-image:linear-gradient(transparent calc(var(--topp,0px) - 6px),#000 calc(var(--topp,0px) + 8px))}
@@ -72,9 +73,6 @@ nav>button{min-height:0;position:relative;font-size:12.500px;border-radius:31px;
 .note .g{text-wrap:balance}
 @container (max-width:400px){.two button{gap:0 9px;padding:11px 10px}.two .l2{font-size:12.500px;gap:5px}}
 
-/* ===== second round ===== */
-:root{--h:linear-gradient(180deg,#8DB9E4 0%,#CBD3E4 24%,#F7DDBB 46%,#FFCF85 62%,#FDEBD0 82%,#F3F4F6 100%);--l:linear-gradient(180deg,#FF8F87 0%,#FFA59E 34%,#FFCDC8 64%,#F3F4F6 100%)}
-:root[data-mode=dark]{--h:linear-gradient(180deg,#24374F 0%,#45486A 30%,#7C6374 50%,#C9A07D 64%,#6E5A66 77%,#1D2331 100%)}
 #hjem .hero{display:flex;align-items:center;gap:0;padding:22px 18px 22px 22px;min-height:134px}
 #hjem .hero .u{display:grid;gap:1px;align-self:flex-end;margin:0 0 7px 5px;font-size:13.500px;line-height:1.25;color:color-mix(in srgb,var(--ink) 74%,transparent);white-space:nowrap}#hjem .hero .u b{font-size:16px;font-weight:600;color:var(--ink)}
 #hjem .val{font-size:clamp(78px,25cqw,108px)}#hjem .val.to{font-size:clamp(66px,20.500cqw,90px)}
@@ -109,14 +107,17 @@ nav>button{min-height:0;position:relative;font-size:12.500px;border-radius:31px;
 :root[data-mode=light] .pill[style*="--warn"]{background:var(--warn);color:var(--paagul)!important}
 :root[data-mode=dark] .note:not(.w),:root[data-mode=dark] #app[data-bg=uten] #hjem .note:not(.w){background:linear-gradient(180deg,rgba(62,20,32,.62),rgba(48,16,28,.62))}
 
-/* ===== the glass: the inner light of the second sketch, with the quiet edge of the first ===== */
-#hjem .hero.glass{background:linear-gradient(180deg,rgba(255,255,255,.50),rgba(255,255,255,.26));box-shadow:0 14px 34px rgba(30,50,90,.16),inset 0 1px 1px rgba(255,255,255,.75),inset 0 0 20px rgba(255,255,255,.38),inset 0 0 0 1px rgba(255,255,255,.18)}
-:root[data-mode=dark] :is(#hjem .hero.glass){background:linear-gradient(180deg,rgba(120,132,152,.40),rgba(70,80,100,.26));box-shadow:0 14px 34px rgba(0,0,0,.30),inset 0 1px 1px rgba(255,255,255,.20),inset 0 0 20px rgba(255,255,255,.07),inset 0 0 0 1px rgba(255,255,255,.06)}
-:root[data-mode=dark] #app[data-bg=lav] #hjem .hero.glass{background:linear-gradient(180deg,rgba(104,58,80,.62),rgba(66,20,36,.62))}
-#hjem .hero.glass::before{content:"";position:absolute;z-index:-1;inset:0 0 auto;height:52%;border-radius:34px 34px 0 0;background:linear-gradient(180deg,rgba(255,255,255,.24),transparent);pointer-events:none}
-:root[data-mode=dark] #hjem .hero.glass::before{background:linear-gradient(180deg,rgba(255,255,255,.10),transparent)}
+/* ===== the glass ===== Clear, with no colour of its own: what is behind it comes through at its own place, and bends a little at the edge */
+#hjem .hero.glass{background:linear-gradient(180deg,rgba(255,255,255,.44),rgba(255,255,255,.24));backdrop-filter:url(#linse) blur(2px) saturate(1.15);-webkit-backdrop-filter:blur(8px) saturate(1.15);box-shadow:0 14px 34px rgba(30,50,90,.16),inset 0 1px 1px rgba(255,255,255,.75),inset 0 0 20px rgba(255,255,255,.34),inset 0 0 0 1px rgba(255,255,255,.18)}
+:root[data-mode=dark] #hjem .hero.glass{background:linear-gradient(180deg,rgba(255,255,255,.13),rgba(255,255,255,.05));box-shadow:0 14px 34px rgba(0,0,0,.26),inset 0 1px 1px rgba(255,255,255,.34),inset 0 -1px 1px rgba(255,255,255,.12),inset 0 0 0 1px rgba(255,255,255,.08),inset 0 0 22px rgba(255,255,255,.07)}
+/* The red number needs a darker ground than the clear glass gives */
+:root[data-mode=dark] #app[data-bg=lav] #hjem .hero.glass{background:linear-gradient(180deg,rgba(40,14,30,.40),rgba(36,12,26,.50))}
+#hjem .hero.glass::before{content:"";position:absolute;z-index:-1;inset:0 0 auto;height:52%;border-radius:34px 34px 0 0;background:linear-gradient(180deg,rgba(255,255,255,.20),transparent);pointer-events:none}
+:root[data-mode=dark] #hjem .hero.glass::before{background:linear-gradient(180deg,rgba(255,255,255,.06),transparent)}
+:root[data-mode=dark] nav{background:linear-gradient(180deg,rgba(70,74,82,.50),rgba(70,74,82,.30));backdrop-filter:blur(16px) saturate(1.9);-webkit-backdrop-filter:blur(16px) saturate(1.9)}
+:root[data-mode=dark] :is(#hjem .pill,#hjem .ib,#logg>.row .ib,#mat>.row .ib){background:rgba(255,255,255,.09)}
 /* The same yellow and red by day as by night */
-:root[data-mode=light]{--kant:transparent;--vifte:.8;--h:linear-gradient(180deg,#8DB9E4 0%,#CFD2E2 22%,#FBDCB2 42%,#FFC772 60%,#FDE7C8 80%,#F3F4F6 100%);--l:linear-gradient(180deg,#E4736C 0%,#EE938B 32%,#F8C6C0 62%,#F3F4F6 100%)}
+:root[data-mode=light]{--kant:transparent;--vifte:.8}
 /* The theme that is chosen in the app wins over the theme of what shows the page */
 :root[data-mode=light],:root[data-mode=light] body,:root[data-mode=light] #app{color-scheme:light!important}
 :root[data-mode=dark],:root[data-mode=dark] body,:root[data-mode=dark] #app{color-scheme:dark!important}
@@ -155,3 +156,22 @@ nav svg{transition:transform .28s cubic-bezier(.3,1.5,.5,1)}nav>button:active{tr
 #sheet{grid-auto-rows:max-content;align-content:start}
 /* A button that gives insulin or moves the pod never moves itself: a finger may already be on it */
 #sheet.skift:has(#hold)>*{animation-name:inn}
+
+/* ===== Fjell: the same page with a landscape in the haze under the sky ===== The nearest one is the ground */
+#fjell{display:none;position:absolute;inset:0;width:100%;height:100%}#app[data-design=FJELL] #fjell{display:block}
+#fjell stop{transition:stop-color .8s}
+:root[data-mode=dark]{--f1a:#5B6080;--f1b:#57526F;--f2a:#474864;--f2b:#443F56;--f3a:#3B3C56;--f3b:#2F3246;--f4a:#222938;--f4b:#1D2331}
+:root[data-mode=dark] #app[data-bg=hoy]{--f1a:#806776;--f1b:#745B6C;--f2a:#5E4C60;--f2b:#544459;--f3a:#473D50;--f3b:#343144;--f4a:#242736;--f4b:#1D2331}
+:root[data-mode=dark] #app[data-bg=lav]{--f1a:#83303F;--f1b:#74293A;--f2a:#642436;--f2b:#562033;--f3a:#4C1F30;--f3b:#38202E;--f4a:#251F2C;--f4b:#1D2331}
+:root[data-mode=dark] #app[data-bg=uten]{--f1a:#414A58;--f1b:#3C4452;--f2a:#363E4B;--f2b:#323946;--f3a:#2D3441;--f3b:#28303C;--f4a:#212835;--f4b:#1D2331}
+:root[data-mode=light]{--f1a:#A9BEDA;--f1b:#B9C6DC;--f2a:#BECDE2;--f2b:#CBD4E3;--f3a:#D3DCE8;--f3b:#DFE4EC;--f4a:#EBEEF3;--f4b:#F3F4F6}
+:root[data-mode=light] #app[data-bg=hoy]{--f1a:#E6D6CB;--f1b:#EFE3DA;--f2a:#EEE4DD;--f2b:#F1EBE6;--f3a:#F1ECE8;--f3b:#F3F1EF;--f4a:#EFEFF1;--f4b:#F3F4F6}
+:root[data-mode=light] #app[data-bg=lav]{--f1a:#EFB4AF;--f1b:#F4C8C4;--f2a:#F4D3D0;--f2b:#F5E0DE;--f3a:#F4E4E3;--f3b:#F4ECEC;--f4a:#EFEFF1;--f4b:#F3F4F6}
+:root[data-mode=light] #app[data-bg=uten]{--f1a:#B9C1CB;--f1b:#C4CBD3;--f2a:#CDD3DA;--f2b:#D6DBE1;--f3a:#DDE1E6;--f3b:#E5E8EC;--f4a:#EDEFF2;--f4b:#F3F4F6}
+:root[data-mode=dark] #app[data-design=FJELL]{--n:linear-gradient(180deg,#14283F 0%,#24405C 16%,#45557A 27%,#6E6987 36%,#1D2331 100%);--h:linear-gradient(180deg,#22344C 0%,#454A6C 16%,#6F5F78 27%,#957868 37%,#1D2331 100%);--l:linear-gradient(180deg,#33192F 0%,#5C2036 16%,#8E2F3B 28%,#A83B3E 38%,#1D2331 100%)}
+:root[data-mode=light] #app[data-design=FJELL]{--n:linear-gradient(180deg,#7FB2E3 0%,#A6C9EA 18%,#D5DEEB 34%,#F3F4F6 100%);--h:linear-gradient(180deg,#8DB9E4 0%,#C6D0E4 16%,#FFD594 34%,#F3F4F6 100%);--l:linear-gradient(180deg,#E4736C 0%,#EC8981 18%,#F6BDB6 36%,#F3F4F6 100%)}
+
+/* By day the yellow and the red are light on a light ground: a whiter card, and a thin edge on the points, so that a high or a low curve never disappears */
+:root[data-mode=light]{--kant:rgba(110,66,20,.62)}:root[data-mode=light] #app[data-bg=lav]{--kant:rgba(140,24,24,.62)}
+:root[data-mode=light] #app:is([data-bg=hoy],[data-bg=lav]) #hjem .hero.glass{background:linear-gradient(180deg,rgba(255,255,255,.86),rgba(255,255,255,.74))}
+:root{--frem:var(--blue)}:root[data-mode=dark]{--frem:#D3E4FF}

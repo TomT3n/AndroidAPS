@@ -3,10 +3,13 @@ package app.aaps.webui
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-/** The two looks of the home page. They share every file that has to do with doses, the pod, the sensor and the alerts. */
+/** The looks of the home page. They share every file that has to do with doses, the pod, the sensor and the alerts. */
 enum class HomeDesign(val page: String) {
 
     HIMMEL("himmel.html"),
+
+    /** As [HIMMEL], with a landscape under the sky. The page changes between the two by itself. */
+    FJELL("himmel.html"),
     ORIGINAL("index.html");
 
     companion object {

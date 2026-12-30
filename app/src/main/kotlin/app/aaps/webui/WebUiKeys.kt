@@ -48,6 +48,9 @@ enum class WebUiBooleanKey(override val key: String, override val defaultValue: 
     /** A glucose under the target makes the dose for a meal smaller, as "reverse correction" of the Omnipod controller. */
     ReverseCorrection("home_reverse_correction", false),
 
+    /** The points ahead of the last reading, see [HomeForecast]. */
+    Forecast("home_forecast"),
+
     /** The app deactivates a pod with a fault, which ends its alarm tone: see [PodGuard]. */
     StopPodTone("home_stop_pod_tone", false),
 
@@ -77,5 +80,9 @@ enum class WebUiDoubleKey(override val key: String, override val defaultValue: D
     AlertStandard("home_alert_standard", 0.0, exportable = false),
 
     /** Minutes from a dose to "measure the glucose". */
-    CheckAfterDose("home_check_after_dose", 120.0)
+    CheckAfterDose("home_check_after_dose", 120.0),
+
+    /** What the page and the panel show as the target, in mmol/L. 0: the lines of AAPS. See [WebUiPrefs.shownLow]. */
+    ShownLow("home_shown_low", 0.0),
+    ShownHigh("home_shown_high", 0.0)
 }

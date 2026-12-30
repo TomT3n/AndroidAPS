@@ -1,5 +1,7 @@
 package app.aaps.webui
 
+import app.aaps.core.data.configuration.Constants
+import app.aaps.core.keys.UnitDoubleKey
 import app.aaps.core.keys.interfaces.Preferences
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
@@ -31,6 +33,25 @@ class WebUiPrefs(private val preferences: Preferences) {
     var doseLock: DoseLock
         get() = preferences.get(WebUiStringKey.DoseLock).let { name -> DoseLock.entries.firstOrNull { it.name == name } } ?: DoseLock.OFF
         set(value) = preferences.put(WebUiStringKey.DoseLock, value.name)
+
+    var forecast: Boolean
+        get() = preferences.get(WebUiBooleanKey.Forecast)
+        set(value) = preferences.put(WebUiBooleanKey.Forecast, value)
+
+    /**
+     * The target as the user wants to see it, in mmol/L: the colours, the graph and the time in range. It is not the line of AAPS
+     * (`OverviewLowMark`), because that one also stops a dose in parts. No alert and no dose depends on this one.
+     */
+    val shownLow: Double
+        get() = preferences.get(WebUiDoubleKey.ShownLow).takeIf { it > 0.0 } ?: (preferences.getRaw(UnitDoubleKey.OverviewLowMark) * Constants.MGDL_TO_MMOLL)
+    val shownHigh: Double
+        get() = preferences.get(WebUiDoubleKey.ShownHigh).takeIf { it > 0.0 } ?: (preferences.getRaw(UnitDoubleKey.OverviewHighMark) * Constants.MGDL_TO_MMOLL)
+
+    /** A low must always look like a low, so the lower line cannot go under 3.9. */
+    fun showRange(low: Double, high: Double) {
+        preferences.put(WebUiDoubleKey.ShownLow, WebUiRules.round1(low.coerceIn(SHOWN_LOW)))
+        preferences.put(WebUiDoubleKey.ShownHigh, WebUiRules.round1(high.coerceIn(SHOWN_HIGH)))
+    }
 
     var design: HomeDesign
         get() = HomeDesign.of(preferences.get(WebUiStringKey.Design)) ?: HomeDesign.HIMMEL
@@ -137,4 +158,10 @@ class WebUiPrefs(private val preferences: Preferences) {
     var panelOnLockScreen: Boolean
         get() = preferences.get(WebUiBooleanKey.PanelOnLockScreen)
         set(value) = preferences.put(WebUiBooleanKey.PanelOnLockScreen, value)
+
+    companion object {
+
+        val SHOWN_LOW = 3.9..6.0
+        val SHOWN_HIGH = 7.0..15.0
+    }
 }

@@ -154,6 +154,7 @@ home_check_after_dose|WebUiDoubleKey|true
 home_controller_limits_taken|WebUiBooleanKey|false
 home_design|WebUiStringKey|true
 home_dose_lock|WebUiStringKey|true
+home_forecast|WebUiBooleanKey|true
 home_lowest_for_dose|WebUiDoubleKey|true
 home_panel_active|WebUiBooleanKey|true
 home_panel_basal|WebUiBooleanKey|true
@@ -168,6 +169,8 @@ home_pod_site|WebUiStringKey|false
 home_report_born|WebUiStringKey|true
 home_report_name|WebUiStringKey|true
 home_reverse_correction|WebUiBooleanKey|true
+home_shown_high|WebUiDoubleKey|true
+home_shown_low|WebUiDoubleKey|true
 home_split_doses|WebUiBooleanKey|true
 home_split_part|WebUiDoubleKey|true
 home_split_pause|WebUiDoubleKey|true

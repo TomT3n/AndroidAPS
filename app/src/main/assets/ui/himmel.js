@@ -1,5 +1,5 @@
 // The sky behind the pages, and the pictures of the pod and the sensor.
-const himmel=()=>{requestAnimationFrame(()=>linse());const A=$('app'),b=bg(),lav=b&&!gml()&&b.v<N.lo,hoy=b&&!gml()&&b.v>N.hi;A.dataset.bg=gml()?'uten':lav?'lav':hoy?'hoy':'ok';A.dataset.fane=tab==='hjem'?'hjem':'andre';
+const himmel=()=>{requestAnimationFrame(()=>linse());const A=$('app'),b=bg(),lav=b&&!gml()&&b.v<N.lo,hoy=b&&!gml()&&b.v>N.hi;A.dataset.bg=gml()?'uten':lav?'lav':hoy?'hoy':'ok';A.dataset.design=N.design;A.dataset.fane=tab==='hjem'?'hjem':'andre';
   // A little over the limit gives a little colour
   if(hoy)A.style.setProperty('--styrke',cl(.35+(b.v-N.hi)/6,.35,1).toFixed(2));
   const i=['hjem','logg','mat','mer'].indexOf(tab),n=$('nav').style;n.setProperty('--at',i);n.setProperty('--hopp',i>1?'84px':'0px')};
@@ -40,5 +40,6 @@ const rolige=matchMedia('(prefers-reduced-motion:reduce)');
 let vent=0;new MutationObserver(()=>{if(S.classList.contains('on')&&!S.dataset.oppe){S.dataset.oppe=1;vent=performance.now()+60}else if(!S.classList.contains('on'))delete S.dataset.oppe}).observe(S,{attributes:true,attributeFilter:['class']})}
 {const f=X.tema;X.tema=v=>document.startViewTransition&&!rolige.matches?void document.startViewTransition(()=>f(v)):f(v)}
 {const f=X.lv;X.lv=v=>{const L=$('logg');f(v);L.classList.remove('bytt');void L.offsetWidth;L.classList.add('bytt');setTimeout(()=>L.classList.remove('bytt'),340)}}
-{const f=X.design;X.design=v=>{if(v!==N.design)$('app').classList.add('ut');return f(v).finally(()=>setTimeout(()=>$('app').classList.remove('ut'),1500))}}
+// Himmel and Fjell are the same page: the landscape fades in. The original one is another page, which the app loads
+{const f=X.design,ny=()=>{himmel();redo()};X.design=async v=>{if(v===N.design)return;const samme=v!=='ORIGINAL';if(!samme)$('app').classList.add('ut');await f(v);if(!samme)setTimeout(()=>$('app').classList.remove('ut'),1500);else document.startViewTransition&&!rolige.matches?document.startViewTransition(ny):ny()}}
 $('app').classList.add('forst');

@@ -36,6 +36,7 @@ import app.aaps.core.interfaces.profile.ProfileUtil
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.rx.bus.RxBus
+import app.aaps.core.interfaces.rx.events.EventAPSCalculationFinished
 import app.aaps.core.interfaces.rx.events.EventAutosensCalculationFinished
 import app.aaps.core.interfaces.rx.events.EventLoopUpdateGui
 import app.aaps.core.interfaces.rx.events.EventPumpStatusChanged
@@ -154,6 +155,7 @@ class WebUiController(
     private val podReminder: PodReminder,
     private val ownSounds: OwnSounds,
     private val objectiveProgress: ObjectiveProgress,
+    private val forecast: HomeForecast,
     private val preferences: Preferences,
     private val rxBus: RxBus,
     private val dateUtil: DateUtil,
@@ -216,6 +218,7 @@ class WebUiController(
         persistenceLayer.observeAnyChange().map { },
         rxBus.toFlow(EventAutosensCalculationFinished::class).map { },
         rxBus.toFlow(EventRefreshOverview::class).map { },
+        rxBus.toFlow(EventAPSCalculationFinished::class).map { },
         rxBus.toFlow(EventPumpStatusChanged::class).map { },
         rxBus.toFlow(EventQueueChanged::class).map { },
         rxBus.toFlow(EventLoopUpdateGui::class).map { },
@@ -325,7 +328,16 @@ class WebUiController(
         "varslene" -> { alertSettings.saveAll(a.ids(), AlertChoice.valueOf(a.text("c")), signalOf(a)); ok() }
         "melding"  -> message(a.text("i"), a.int("j"), host)
         "tema"     -> { useOwnSettings(); preferences.put(StringKey.GeneralDarkMode, a.text("v")); host.setTheme(); ok() }
-        "design"   -> HomeDesign.of(a.text("v"))?.let { homePrefs.design = it; host.showDesign(); ok() } ?: no("Ukjent design.")
+        "design"   -> HomeDesign.of(a.text("v"))?.let { design -> (homePrefs.design.page != design.page).also { homePrefs.design = design }.let { if (it) host.showDesign() }; ok() } ?: no("Ukjent design.")
+        "prognose" -> { homePrefs.forecast = a.getValue("v").jsonPrimitive.boolean; appScope.launch { forecast.calculate(); changed() }; ok() }
+        "omraade"  -> {
+            val low = a.getValue("lo").jsonPrimitive.double
+            val high = a.getValue("hi").jsonPrimitive.double
+            if (low !in WebUiPrefs.SHOWN_LOW) no("Nedre grense må være mellom 3,9 og 6,0.")
+            else if (high !in WebUiPrefs.SHOWN_HIGH) no("Øvre grense må være mellom 7,0 og 15,0.")
+            else { homePrefs.showRange(low, high); panel.updateSoon(); ok() }
+        }
+
         "bilde"    -> host.pickPicture().let { picture -> buildJsonObject { put("ok", picture != null); put("v", picture.orEmpty()) } }
         "bilder"   -> pictures(a["b"] as? JsonObject)
         "ikon"     -> AppIcon.entries.firstOrNull { it.name == a.text("v") }?.let { iconSwitcher.choose(it); ok() } ?: no("Ukjent ikon.")

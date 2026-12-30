@@ -45,8 +45,6 @@ import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.DecimalFormatter
 import app.aaps.core.interfaces.utils.TrendCalculator
 import app.aaps.core.interfaces.utils.fabric.FabricPrivacy
-import app.aaps.core.keys.UnitDoubleKey
-import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
 import app.aaps.core.objects.extensions.apsAdjustedTargetMgdl
 import app.aaps.core.objects.extensions.convertedToAbsolute
@@ -59,6 +57,7 @@ import app.aaps.core.utils.DeferredForegroundStart
 import app.aaps.plugins.main.R
 import app.aaps.webui.BluetoothGuard
 import app.aaps.webui.PodGuard
+import app.aaps.webui.HomeForecast
 import app.aaps.webui.ObjectiveProgress
 import app.aaps.webui.PodReminder
 import app.aaps.webui.SplitDose
@@ -120,13 +119,13 @@ class PersistentNotificationPlugin(
     private val processedDeviceStatusData: ProcessedDeviceStatusData,
     private val dateUtil: DateUtil,
     private val trendCalculator: TrendCalculator,
-    private val preferences: Preferences,
-    homePrefs: WebUiPrefs,
+    private val homePrefs: WebUiPrefs,
     private val podGuard: PodGuard,
     private val splitDose: SplitDose,
     private val bluetoothGuard: BluetoothGuard,
     private val podReminder: PodReminder,
     private val objectiveProgress: ObjectiveProgress,
+    private val forecast: HomeForecast,
     notificationManager: NotificationManager
 ) : PluginBase(
     PluginDescription()
@@ -173,6 +172,7 @@ class PersistentNotificationPlugin(
         newScope.launch { bluetoothGuard.watch() }
         newScope.launch { podReminder.watch() }
         newScope.launch { objectiveProgress.watch() }
+        newScope.launch { forecast.watch() }
         // A new reading is shown as soon as it is stored. Its arrow and its change follow when they are worked out
         persistenceLayer.observeChanges(GV::class).map { }
             .collectResilient(newScope, aapsLogger, LTag.CORE) { triggerNotificationUpdate() }
@@ -297,8 +297,8 @@ class PersistentNotificationPlugin(
             basal = rate?.let { "Basal ${WebUiText.number(it, 2)} E per time" } ?: "Ingen aktiv dosering",
             readings = readings,
             doses = persistenceLayer.getBolusesFromTime(now - HomePanel.SPAN_MS, ascending = true).filter { it.isValid && it.type == BS.Type.NORMAL && it.timestamp <= now },
-            low = preferences.getRaw(UnitDoubleKey.OverviewLowMark) * Constants.MGDL_TO_MMOLL,
-            high = preferences.getRaw(UnitDoubleKey.OverviewHighMark) * Constants.MGDL_TO_MMOLL,
+            low = homePrefs.shownLow,
+            high = homePrefs.shownHigh,
             now = now
         )
     }

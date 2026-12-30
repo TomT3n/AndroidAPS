@@ -31,11 +31,11 @@ internal fun alarmLook(tone: AlarmTone): AlarmLook {
     val ink = if (dark) Color(0xFFF1F4F9) else Color(0xFF152033)
     val sky = when (tone) {
         AlarmTone.LOW      ->
-            if (dark) arrayOf(0f to Color(0xFF3B1F36), 0.23f to Color(0xFF6A2438), 0.45f to Color(0xFFA8353C), 0.55f to Color(0xFF8E2D38), 0.78f to ground)
+            if (dark) arrayOf(0f to Color(0xFF3B1F36), 0.18f to Color(0xFF642339), 0.34f to Color(0xFF94303C), 0.43f to Color(0xFF8A2D3A), 0.56f to Color(0xFF5A2636), 0.69f to Color(0xFF2E2432), 0.8f to ground)
             else arrayOf(0f to Color(0xFFE4736C), 0.25f to Color(0xFFEE938B), 0.48f to Color(0xFFF8C6C0), 0.78f to ground)
 
         AlarmTone.HIGH     ->
-            if (dark) arrayOf(0f to Color(0xFF24374F), 0.23f to Color(0xFF45486A), 0.39f to Color(0xFF7C6374), 0.5f to Color(0xFFC9A07D), 0.6f to Color(0xFF6E5A66), 0.78f to ground)
+            if (dark) arrayOf(0f to Color(0xFF24374F), 0.18f to Color(0xFF434869), 0.3f to Color(0xFF62536B), 0.4f to Color(0xFF7E6456), 0.48f to Color(0xFF705953), 0.59f to Color(0xFF4A414F), 0.69f to Color(0xFF2F3040), 0.8f to ground)
             else arrayOf(0f to Color(0xFF8DB9E4), 0.17f to Color(0xFFCFD2E2), 0.33f to Color(0xFFFBDCB2), 0.47f to Color(0xFFFFC772), 0.62f to Color(0xFFFDE7C8), 0.78f to ground)
 
         AlarmTone.NO_VALUE ->
@@ -43,9 +43,9 @@ internal fun alarmLook(tone: AlarmTone): AlarmLook {
             else arrayOf(0f to Color(0xFFA3ADB9), 0.31f to Color(0xFFC0C7D0), 0.55f to Color(0xFFDEE2E7), 0.78f to ground)
     }
     val card = when {
-        dark && tone == AlarmTone.LOW -> listOf(Color(0x9E683A50), Color(0x9E421424))
-        dark                          -> listOf(Color(0x66788498), Color(0x42465064))
-        else                          -> listOf(Color(0xB3FFFFFF), Color(0x73FFFFFF))
+        dark && tone == AlarmTone.LOW -> listOf(Color(0x66280E1E), Color(0x80240C1A))
+        dark                          -> listOf(Color(0x21FFFFFF), Color(0x0DFFFFFF))
+        else                          -> listOf(Color(0xDBFFFFFF), Color(0xBDFFFFFF))
     }
     return AlarmLook(
         sky = Brush.verticalGradient(*sky),

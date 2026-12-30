@@ -83,6 +83,7 @@ class WebUiState(
     private val pluginPermissions: PluginPermissions,
     private val objectives: Objectives,
     private val objectiveProgress: ObjectiveProgress,
+    private val forecast: HomeForecast,
     private val iconSwitcher: AppIconSwitcher,
     private val homePrefs: WebUiPrefs,
     private val sources: WebUiSources,
@@ -118,8 +119,9 @@ class WebUiState(
             put("gammel", WebUiRules.OLD_MS)
             put("ver", config.VERSION_NAME)
             put("dev", !config.isEngineeringModeOrRelease())
-            put("lo", mmol(preferences.getRaw(UnitDoubleKey.OverviewLowMark)))
-            put("hi", mmol(preferences.getRaw(UnitDoubleKey.OverviewHighMark)))
+            put("lo", WebUiRules.round1(homePrefs.shownLow))
+            put("hi", WebUiRules.round1(homePrefs.shownHigh))
+            put("prog", homePrefs.forecast)
             if (newest == null) put("bg", JsonNull) else putJsonObject("bg") {
                 put("v", mmol(newest.value))
                 put("t", newest.timestamp)
@@ -273,8 +275,7 @@ class WebUiState(
     fun forgetOldBasal() = oldBasal.clear()
 
     private fun JsonObjectBuilder.putPredictions(newest: Long?, now: Long) {
-        val run = loop.lastRun?.takeIf { newest != null && now - it.lastAPSRun < T.mins(10).msecs() }
-        val predictions = run?.constraintsProcessed?.predictions()
+        val predictions = if (newest == null) null else forecast.predictions(now)
         // The same order as the home graph had: with carbs on board their line is the one to look at
         val lines = listOfNotNull(predictions?.COB, predictions?.UAM, predictions?.IOB).filter { it.isNotEmpty() }
         val line = lines.firstOrNull()
