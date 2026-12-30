@@ -1,5 +1,5 @@
 // Draws the tabs, pull to refresh, and each new state from the app.
-const nav=()=>sett($('nav'),[['hjem','Hjem','home'],['logg','Logg','log'],0,['mat','Mat','food'],['mer','Mer','more']].map(a=>a?`<button data-tab="${a[0]}" ${a[0]===tab?'aria-current="page"':''}>${ic(a[2])}${a[1]}</button>`:`<button class="dose" data-open="dose" aria-label="Måltidsdose">${ic('drop')}Dose</button>`).join(''));
+const nav=()=>{sett($('nav'),[['hjem','Hjem','home'],['logg','Logg','log'],0,['mat','Mat','food'],['mer','Mer','more']].map(a=>a?`<button data-tab="${a[0]}" ${a[0]===tab?'aria-current="page"':''}>${ic(a[2])}${a[1]}</button>`:`<button class="dose" data-open="dose" aria-label="Måltidsdose">${ic('drop')}Dose</button>`).join(''));typeof himmel==='function'&&himmel()};
 const draw=()=>{if(!N||finger||dra)return;const om=rolig-performance.now();if(om>0){clearTimeout(draw.t);draw.t=setTimeout(draw,om+10);return}T[tab]();nav();vis()};
 const FANER=['hjem','logg','mat','mer'],hent=t=>{if(t==='mat'&&!FOOD.length)mat();if(t==='logg'&&lv==='stat')hentStat()},MS=280;
 // The other tabs are made ready while nothing happens, so a change of tab only has to move them

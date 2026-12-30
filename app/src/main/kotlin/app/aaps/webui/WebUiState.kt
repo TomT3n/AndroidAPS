@@ -215,6 +215,7 @@ class WebUiState(
             }
             put("laas", homePrefs.doseLock.label)
             put("tema", preferences.get(StringKey.GeneralDarkMode).takeIf { it in THEMES } ?: "system")
+            put("design", homePrefs.design.name)
             put("ikon", iconSwitcher.current().name)
             putJsonObject("pan") {
                 put("enkel", homePrefs.panelSimple); put("graf", homePrefs.panelGraph); put("endring", homePrefs.panelChange); put("aktivt", homePrefs.panelActive)
@@ -273,9 +274,13 @@ class WebUiState(
         val run = loop.lastRun?.takeIf { newest != null && now - it.lastAPSRun < T.mins(10).msecs() }
         val predictions = run?.constraintsProcessed?.predictions()
         // The same order as the home graph had: with carbs on board their line is the one to look at
-        val line = listOf(predictions?.COB, predictions?.UAM, predictions?.IOB).firstOrNull { !it.isNullOrEmpty() }
+        val lines = listOfNotNull(predictions?.COB, predictions?.UAM, predictions?.IOB).filter { it.isNotEmpty() }
+        val line = lines.firstOrNull()
         // The first value of a line is the reading itself
         putJsonArray("pred") { line?.drop(1)?.take(PREDICTED).orEmpty().forEach { add(mmol(it.toDouble())) } }
+        val spread = WebUiRules.spread(lines, PREDICTED)
+        putJsonArray("predL") { spread.forEach { add(mmol(it.first.toDouble())) } }
+        putJsonArray("predH") { spread.forEach { add(mmol(it.last.toDouble())) } }
     }
 
     private suspend fun JsonObjectBuilder.putProfile(running: Profile?, now: Long) {

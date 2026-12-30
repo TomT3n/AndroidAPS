@@ -1,0 +1,155 @@
+/* ===== Himmel: the look of version 14. Loaded after app.css. Every colour of the app is one of the names below. ===== */
+:root{
+--bg:light-dark(#F3F4F6,#1D2331);--card:light-dark(#FFFFFF,#293143);--ink:light-dark(#152033,#F1F4F9);--dim:light-dark(#536074,#AAB5C6);--line:light-dark(#E1E5EC,#39435A);--soft:light-dark(#E8ECF2,#364055);
+--blue:light-dark(#2456C7,#9CC2FF);--blueink:light-dark(#FFFFFF,#0B2350);--band:light-dark(rgba(36,86,199,.10),rgba(156,194,255,.11));
+--ok:light-dark(#2F9E69,#7FD3A3);--warn:#FFCF85;--warnbg:light-dark(#FFEBCB,#463619);--bad:#FF8F87;--badbg:light-dark(#FBDEDB,#552428);--badink:light-dark(#7A1413,#FFDAD5);
+--a1:light-dark(#E6EBF2,#2B3443);--a2:light-dark(#FFFFFF,#465268);--a3:light-dark(#8492A6,#97A4B8);--as:light-dark(#BDC8D6,#5A6880);--hud:light-dark(#DDE5EF,#3A465A);--hud2:light-dark(#C2CEDD,#2B3443);
+--dott:var(--ink);--hoyf:var(--warn);--lavf:var(--bad);
+--gl:light-dark(rgba(255,255,255,.62),rgba(120,140,175,.20));--gl2:light-dark(rgba(255,255,255,.34),rgba(70,86,116,.22));
+--glkant:light-dark(inset 0 1px 1px rgba(255,255,255,.95),inset 0 1px 1px rgba(255,255,255,.30)),light-dark(inset 0 -1px 1px rgba(255,255,255,.5),inset 0 -1px 1px rgba(255,255,255,.08));
+}
+/* ---- the sky: one layer for each state, and they fade into each other ---- */
+#sky{position:absolute;z-index:0;inset:0 0 auto;height:56%;pointer-events:none;overflow:hidden}
+#sky i{position:absolute;inset:0;opacity:0;transition:opacity .8s}#sky .n{opacity:1}
+#sky::after{content:"";position:absolute;inset:auto 0 0;height:55%;background:linear-gradient(transparent,var(--bg))}
+:root{--n:linear-gradient(180deg,#7FB2E3 0%,#A9CBEA 30%,#E7D3D0 58%,#F8DCC8 78%,#F3F4F6 100%);--h:linear-gradient(180deg,#E9A23C 0%,#F4BE68 32%,#F9DBA6 62%,#F3F4F6 100%);--l:linear-gradient(180deg,#DD5B55 0%,#EA867E 32%,#F6BDB6 62%,#F3F4F6 100%);--u:linear-gradient(180deg,#A3ADB9 0%,#C0C7D0 40%,#DEE2E7 70%,#F3F4F6 100%)}
+:root[data-mode=dark]{--n:linear-gradient(180deg,#21435F 0%,#35506E 28%,#5B5069 52%,#6A4B58 66%,#1D2331 100%);--h:linear-gradient(180deg,#24374F 0%,#45486A 30%,#77596C 50%,#BE8452 65%,#66505C 78%,#1D2331 100%);--l:linear-gradient(180deg,#3B1F36 0%,#6A2438 30%,#A8353C 58%,#8E2D38 70%,#1D2331 100%);--u:linear-gradient(180deg,#39424F 0%,#333B48 45%,#272E3A 75%,#1D2331 100%)}
+#sky .n{background:var(--n)}#sky .h{background:var(--h)}#sky .l{background:var(--l)}#sky .u{background:var(--u)}
+#app[data-bg=hoy] #sky .h{opacity:var(--styrke,1)}#app[data-bg=lav] #sky .l{opacity:1}#app[data-bg=uten] #sky .u{opacity:1}
+#app::before{display:none}#logg,#mat,#mer{-webkit-mask-image:linear-gradient(transparent calc(var(--topp,0px) - 6px),#000 calc(var(--topp,0px) + 8px));mask-image:linear-gradient(transparent calc(var(--topp,0px) - 6px),#000 calc(var(--topp,0px) + 8px))}
+.tab{z-index:1}
+/* ---- glass, as the menu of the budget app ---- */
+.glass{background:linear-gradient(180deg,var(--gl),var(--gl2));backdrop-filter:blur(16px) saturate(1.8);-webkit-backdrop-filter:blur(16px) saturate(1.8);box-shadow:0 14px 34px light-dark(rgba(30,50,90,.16),rgba(0,0,0,.28)),light-dark(inset 0 1px 1px rgba(255,255,255,.95),inset 0 1px 1px rgba(255,255,255,.30)),light-dark(inset 0 -1px 1px rgba(255,255,255,.5),inset 0 -1px 1px rgba(255,255,255,.08)),inset 0 0 0 1px light-dark(rgba(255,255,255,.45),rgba(255,255,255,.09))}
+.glass{box-shadow:0 14px 34px rgba(30,50,90,.16),inset 0 1px 1px rgba(255,255,255,.95),inset 0 -1px 1px rgba(255,255,255,.5),inset 0 0 0 1px rgba(255,255,255,.45)}
+:root[data-mode=dark] .glass{box-shadow:0 14px 34px rgba(0,0,0,.30),inset 0 1px 1px rgba(255,255,255,.32),inset 0 -1px 1px rgba(255,255,255,.08),inset 0 0 0 1px rgba(255,255,255,.09)}
+#hjem .pill,#hjem .ib,#logg>.row .ib,#mat>.row .ib{background:linear-gradient(180deg,var(--gl),var(--gl2));box-shadow:inset 0 1px 1px rgba(255,255,255,.6),inset 0 0 0 1px rgba(255,255,255,.18)}
+:root[data-mode=dark] :is(#hjem .pill,#hjem .ib,#logg>.row .ib,#mat>.row .ib){box-shadow:inset 0 1px 1px rgba(255,255,255,.22),inset 0 0 0 1px rgba(255,255,255,.07)}
+/* ---- home ---- */
+#hjem{padding-bottom:calc(100px + var(--bunn,0px));gap:11px}
+#hjem .hero{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;border-radius:34px;padding:18px 20px 15px 22px;text-align:start}
+#hjem .val{font-size:clamp(84px,25cqw,112px);line-height:.8;letter-spacing:-.04em;padding:0 .06em 0 0;font-weight:500}#hjem .val.to{font-size:clamp(74px,22.500cqw,100px)}#app{container-type:inline-size}
+#hjem .hero .u{display:block;margin-top:15px}.val.strek{text-decoration-thickness:5px}
+.retn{display:grid;justify-items:center;gap:5px;min-width:84px;text-align:center}.retn .tr{width:54px;height:54px;background:none;color:inherit;box-shadow:inset 0 0 0 2px currentColor}.retn b{font-size:17px;font-weight:600;line-height:1.2}.retn .d{font-size:15px;color:var(--dim)}
+.retn.fyll .tr{background:var(--c);color:light-dark(#fff,#1B1210);box-shadow:none}.retn.fyll b{color:var(--c)}
+.note{border-radius:20px;min-height:50px;padding:10px 16px}
+.note:not(.w){background:light-dark(#C22B2B,#FF8E85);color:light-dark(#fff,#33090A)}
+#app[data-bg=uten] #hjem .note:not(.w){background:var(--badbg);color:var(--badink)}
+/* the three numbers: same width, all in the middle */
+.v3{padding:6px 0!important;border-radius:24px}.v3 button{display:grid;justify-items:center;align-content:center;gap:1px;text-align:center;padding:8px 4px;min-height:62px;border-radius:18px;position:relative}
+.v3 button+button::before{content:"";position:absolute;left:0;top:22%;bottom:22%;width:1px;background:var(--line)}
+.v3 b{font-size:22px;font-weight:600;letter-spacing:-.3px;line-height:1.2}.v3 b small{font-size:15px;font-weight:500;color:var(--dim);letter-spacing:0;margin-left:3px}.v3 span{font-size:13px}
+.two{gap:10px}.two button{display:grid;grid-template-columns:38px minmax(0,1fr);align-items:center;gap:0 11px;padding:11px 14px 11px 12px;border-radius:24px;text-align:start;min-height:64px}
+.ut{width:38px;height:38px;border-radius:12px;background:var(--soft);display:grid;place-items:center;overflow:hidden;flex:none}.ut img{width:100%;height:100%;object-fit:cover;display:block}.ut .i{width:23px;height:23px}.ut svg:not(.i){width:40px;height:40px}
+.two .l1{display:flex;justify-content:space-between;gap:6px;font-weight:600}.two .l1 span{font-weight:500}.two .l2{display:flex;align-items:center;gap:6px;font-size:13.500px;color:var(--dim);white-space:nowrap}
+/* ---- the menu ---- */
+nav{left:12px;right:12px;bottom:max(12px,var(--bunn,0px));padding:5px;height:72px;border:0;border-radius:36px;grid-template-columns:1fr 1fr 84px 1fr 1fr;align-items:stretch;background:linear-gradient(180deg,light-dark(rgba(255,255,255,.72),rgba(66,78,102,.62)),light-dark(rgba(255,255,255,.52),rgba(40,49,66,.62)));backdrop-filter:blur(18px) saturate(1.9);-webkit-backdrop-filter:blur(18px) saturate(1.9);box-shadow:0 12px 32px rgba(20,35,70,.18),inset 0 1px 1px rgba(255,255,255,.95),inset 0 -1px 1px rgba(255,255,255,.45),inset 0 0 0 1px rgba(255,255,255,.4),0 0 0 .5px rgba(20,35,70,.14)}
+:root[data-mode=dark] nav{box-shadow:0 12px 32px rgba(0,0,0,.38),inset 0 1px 1px rgba(255,255,255,.22),inset 0 -1px 1px rgba(255,255,255,.06),inset 0 0 0 1px rgba(255,255,255,.07)}
+nav::before{content:"";position:absolute;top:5px;bottom:5px;left:5px;width:calc((100% - 94px)/4);border-radius:31px;background:light-dark(rgba(20,40,80,.09),rgba(255,255,255,.13));transform:translateX(calc(var(--at,0)*100% + var(--hopp,0px)));transition:transform .38s cubic-bezier(.3,1.18,.4,1)}
+nav>button{min-height:0;position:relative;font-size:12.500px;border-radius:31px;color:color-mix(in srgb,var(--ink) 74%,transparent)}nav>button[aria-current=page]{color:var(--ink)}
+.dose{margin:0;width:70px;height:62px!important;border-radius:26px!important;box-shadow:0 8px 18px -6px color-mix(in srgb,var(--blue) 70%,transparent),inset 0 1px 1px rgba(255,255,255,.4);align-self:center}.dose svg{width:24px;height:24px}
+.tab{padding-bottom:calc(110px + var(--bunn,0px))}#gib{bottom:calc(96px + var(--bunn,0px))}
+/* ---- the time buttons, sheets, lists ---- */
+.seg{background:light-dark(rgba(90,110,145,.13),rgba(150,170,205,.12));border-radius:24px}.seg button[aria-pressed=true]{background:light-dark(#FFF,#46536B)}
+#gbox .seg{background:light-dark(rgba(90,110,145,.13),rgba(150,170,205,.12));padding:3px}#gbox .seg button[aria-pressed=true]{background:var(--blue);color:var(--blueink);box-shadow:none}#gbox .over{height:42px}#gbox .seg button{min-height:36px}
+#sheet{background:linear-gradient(180deg,light-dark(#D9E6F5,#2A3A52),var(--bg) 150px);border-radius:34px 34px 0 0;box-shadow:inset 0 1px 1px light-dark(rgba(255,255,255,.9),rgba(255,255,255,.2))}
+#app[data-bg=lav] #sheet{background:linear-gradient(180deg,light-dark(#F7CFCB,#53273A),var(--bg) 150px)}#app[data-bg=hoy] #sheet{background:linear-gradient(180deg,light-dark(#FAE2B8,#4B3D3A),var(--bg) 150px)}
+#sheet .rnd,.tint{background:light-dark(rgba(255,255,255,.75),rgba(160,180,215,.14))}.li .tint{background:var(--soft)}
+#shade{background:light-dark(rgba(25,38,66,.42),rgba(6,9,16,.6))}
+.big{box-shadow:inset 0 1px 1px rgba(255,255,255,.35)}.hold{background:light-dark(#152033,#EEF2F8);color:light-dark(#fff,#152033)}.hold.go span{color:light-dark(#fff,#0B2350)}
+.chips button[aria-pressed=true]{background:var(--blue);color:var(--blueink)}.chips.flat button[aria-pressed=true]{background:var(--blue)}
+.site button[aria-pressed=true]{background:var(--blue);color:var(--blueink)}
+#toast{background:light-dark(#152033,#EEF2F8);color:light-dark(#fff,#152033);box-shadow:0 10px 30px rgba(0,0,0,.25)}
+/* ---- the picture of the pod and the sensor ---- */
+.bilde{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;padding:4px 20px 18px}.bilde>*{flex:none;width:76px;display:grid;justify-items:center;gap:7px;font-size:13px;color:var(--dim);cursor:pointer;text-align:center}.bilde .ut{width:60px;height:60px;border-radius:19px}.bilde .ut .i{width:32px;height:32px}.bilde .ut svg:not(.i){width:64px;height:64px}.bilde [aria-pressed=true]{color:var(--ink);font-weight:600}.bilde [aria-pressed=true] .ut{box-shadow:0 0 0 3px var(--card),0 0 0 6px var(--blue)}.bilde input{position:absolute;opacity:0;width:1px;height:1px}
+.klipp{display:flex;justify-content:center;align-items:flex-end;gap:16px;padding:10px 0}.klipp canvas{width:min(62cqw,260px);aspect-ratio:1;border-radius:31%;box-shadow:0 0 0 1px var(--line);touch-action:none;cursor:grab}.klipp canvas.pv{width:38px;border-radius:12px}
+.bakg{display:flex;align-items:center;gap:12px;padding:0 4px}.bakg button{width:44px;height:44px;border-radius:50%;box-shadow:inset 0 0 0 1px var(--as)}.bakg button[aria-pressed=true]{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--blue)}.bakg input{width:44px;height:44px;border:0;padding:0;background:none}
+.to2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (prefers-reduced-transparency:reduce){nav,.glass{background:var(--card)!important;backdrop-filter:none;-webkit-backdrop-filter:none}}
+
+
+#hjem .hero .dim,#hjem .hero .d{color:color-mix(in srgb,var(--ink) 76%,transparent)}
+#sheet::before{background:color-mix(in srgb,var(--ink) 28%,transparent)}
+.note .g{text-wrap:balance}
+@container (max-width:400px){.two button{gap:0 9px;padding:11px 10px}.two .l2{font-size:12.500px;gap:5px}}
+
+/* ===== second round ===== */
+:root{--h:linear-gradient(180deg,#8DB9E4 0%,#CBD3E4 24%,#F7DDBB 46%,#FFCF85 62%,#FDEBD0 82%,#F3F4F6 100%);--l:linear-gradient(180deg,#FF8F87 0%,#FFA59E 34%,#FFCDC8 64%,#F3F4F6 100%)}
+:root[data-mode=dark]{--h:linear-gradient(180deg,#24374F 0%,#45486A 30%,#7C6374 50%,#C9A07D 64%,#6E5A66 77%,#1D2331 100%)}
+#hjem .hero{display:flex;align-items:center;gap:0;padding:22px 18px 22px 22px;min-height:134px}
+#hjem .hero .u{display:grid;gap:1px;align-self:flex-end;margin:0 0 7px 5px;font-size:13.500px;line-height:1.25;color:color-mix(in srgb,var(--ink) 74%,transparent);white-space:nowrap}#hjem .hero .u b{font-size:16px;font-weight:600;color:var(--ink)}
+#hjem .val{font-size:clamp(78px,25cqw,108px)}#hjem .val.to{font-size:clamp(66px,20.500cqw,90px)}
+.retn{margin-left:auto;min-width:78px;gap:4px}.retn .tr{width:50px;height:50px}.retn b{font-size:16px}
+/* glass: the same clear pane as the menu of the budget app, with an edge that bends the sky */
+#hjem .hero.glass{--g:255,255,255;position:relative;isolation:isolate;background:linear-gradient(180deg,rgba(var(--g),.46),rgba(var(--g),.24));backdrop-filter:url(#linse) blur(5px) saturate(1.7) brightness(1.04);-webkit-backdrop-filter:blur(14px) saturate(1.9);
+  box-shadow:0 16px 36px rgba(20,40,80,.20),0 2px 6px rgba(20,40,80,.08),inset 0 1.500px 1px rgba(255,255,255,.95),inset 0 -1px 1px rgba(255,255,255,.55),inset 0 0 18px rgba(255,255,255,.35),0 0 0 .5px rgba(20,40,80,.16)}
+:root[data-mode=dark] :is(#hjem .hero.glass){background:linear-gradient(180deg,rgba(120,132,152,.40),rgba(70,80,100,.26));box-shadow:0 16px 36px rgba(0,0,0,.34),inset 0 1.500px 1px rgba(255,255,255,.38),inset 0 -1px 1px rgba(255,255,255,.14),inset 0 0 20px rgba(255,255,255,.07),0 0 0 .5px rgba(0,0,0,.45)}
+
+/* the lines that tell something: soft glass in the colour of what they say */
+.note,.note.w{min-height:46px;padding:9px 14px 9px 16px;border-radius:23px;font-weight:600;font-size:15.500px;color:var(--ink);box-shadow:inset 0 1px 1px light-dark(rgba(255,255,255,.7),rgba(255,255,255,.18)),inset 0 0 0 1px light-dark(rgba(255,255,255,.35),rgba(255,255,255,.07))}
+:root[data-mode=dark] .note{box-shadow:inset 0 1px 1px rgba(255,255,255,.18),inset 0 0 0 1px rgba(255,255,255,.07)}
+.note:not(.w){background:light-dark(rgba(200,36,40,.17),rgba(255,140,132,.20));color:light-dark(#7F1214,#FFDEDA)}.note.w{background:light-dark(rgba(240,160,40,.24),rgba(255,196,107,.17));color:light-dark(#6B3D00,#FFE0AE)}
+#app[data-bg=uten] #hjem .note:not(.w){background:light-dark(rgba(200,36,40,.15),rgba(255,140,132,.17));color:light-dark(#7F1214,#FFDEDA)}
+#hjem #gbox{min-height:206px}.v3{padding:4px 0!important}
+
+/* ===== one yellow, one red ===== The same two colours in both themes and everywhere. Where the ground is light they are a fill with dark text, or have a dark edge, so that they can be read */
+:root{--hoyt:var(--warn);--hoyf:var(--warn);--lavf:var(--bad);--paagul:#33220A;--paarod:#3D0C09;--warnbg:color-mix(in srgb,var(--warn) 17%,transparent);--badbg:color-mix(in srgb,var(--bad) 19%,transparent);--badink:var(--bad);--kant:transparent;--vifte:.34;--etikett:0}
+:root[data-mode=light]{--kant:rgba(21,32,51,.62);--vifte:.95}
+/* The glass is smoked in both themes: the colours look the same on it by day and by night */
+.retn.fyll .tr{background:var(--c)!important;color:#2A1712!important}.retn.fyll b{color:var(--c)!important}
+.note:not(.w),#app[data-bg=uten] #hjem .note:not(.w){background:var(--badbg);color:var(--bad)}.note.w{background:var(--warnbg);color:var(--warn)}
+:root[data-mode=light] :is(.note:not(.w),#app[data-bg=uten] #hjem .note:not(.w)){background:var(--bad);color:var(--paarod)}:root[data-mode=light] .note.w{background:var(--warn);color:var(--paagul)}
+.stop{color:var(--paarod)}.dot{box-shadow:0 0 0 1px var(--kant)}
+:root[data-mode=light] .dot[style*="--ok"]{box-shadow:none}
+:root[data-mode=light] :is(span,p,b)[style*="color:var(--warn)"]:not(.val){color:var(--paagul)!important;background:var(--warn);border-radius:8px;padding:1px 7px}
+:root[data-mode=light] :is(span,p,b)[style*="color:var(--bad)"]:not(.val){color:var(--paarod)!important;background:var(--bad);border-radius:8px;padding:1px 7px}
+:root[data-mode=light] .hero .val,:root[data-mode=light] .hero .retn{background:none!important;padding:0 .06em 0 0}
+:root[data-mode=light] .i[style*="color:var(--warn)"]{color:var(--paagul)!important;background:var(--warn);border-radius:50%;padding:3px}:root[data-mode=light] .i[style*="color:var(--bad)"]{color:var(--paarod)!important;background:var(--bad);border-radius:50%;padding:3px}
+:root[data-mode=light] .mid .i[style*="color:var(--"]{width:64px;height:64px;padding:13px}
+:root[data-mode=light] :is(.ghost,.hold)[style*="color:var(--bad)"]{background:var(--bad)!important;color:var(--paarod)!important}
+:root[data-mode=light] .pill[style*="--warn"]{background:var(--warn);color:var(--paagul)!important}
+:root[data-mode=dark] .note:not(.w),:root[data-mode=dark] #app[data-bg=uten] #hjem .note:not(.w){background:linear-gradient(180deg,rgba(62,20,32,.62),rgba(48,16,28,.62))}
+
+/* ===== the glass: the inner light of the second sketch, with the quiet edge of the first ===== */
+#hjem .hero.glass{background:linear-gradient(180deg,rgba(255,255,255,.50),rgba(255,255,255,.26));box-shadow:0 14px 34px rgba(30,50,90,.16),inset 0 1px 1px rgba(255,255,255,.75),inset 0 0 20px rgba(255,255,255,.38),inset 0 0 0 1px rgba(255,255,255,.18)}
+:root[data-mode=dark] :is(#hjem .hero.glass){background:linear-gradient(180deg,rgba(120,132,152,.40),rgba(70,80,100,.26));box-shadow:0 14px 34px rgba(0,0,0,.30),inset 0 1px 1px rgba(255,255,255,.20),inset 0 0 20px rgba(255,255,255,.07),inset 0 0 0 1px rgba(255,255,255,.06)}
+:root[data-mode=dark] #app[data-bg=lav] #hjem .hero.glass{background:linear-gradient(180deg,rgba(104,58,80,.62),rgba(66,20,36,.62))}
+#hjem .hero.glass::before{content:"";position:absolute;z-index:-1;inset:0 0 auto;height:52%;border-radius:34px 34px 0 0;background:linear-gradient(180deg,rgba(255,255,255,.24),transparent);pointer-events:none}
+:root[data-mode=dark] #hjem .hero.glass::before{background:linear-gradient(180deg,rgba(255,255,255,.10),transparent)}
+/* The same yellow and red by day as by night */
+:root[data-mode=light]{--kant:transparent;--vifte:.8;--h:linear-gradient(180deg,#8DB9E4 0%,#CFD2E2 22%,#FBDCB2 42%,#FFC772 60%,#FDE7C8 80%,#F3F4F6 100%);--l:linear-gradient(180deg,#E4736C 0%,#EE938B 32%,#F8C6C0 62%,#F3F4F6 100%)}
+/* The theme that is chosen in the app wins over the theme of what shows the page */
+:root[data-mode=light],:root[data-mode=light] body,:root[data-mode=light] #app{color-scheme:light!important}
+:root[data-mode=dark],:root[data-mode=dark] body,:root[data-mode=dark] #app{color-scheme:dark!important}
+/* The switch that lies straight on the sky needs darker words by day */
+:root[data-mode=light] #logg>.row .seg button{color:color-mix(in srgb,var(--ink) 80%,transparent)}
+:root[data-mode=light] #logg>.row .seg button[aria-pressed=true]{color:var(--ink)}
+
+/* ===== motion ===== Short, and only where it shows what belongs together. Nothing here holds back a press, and the glucose never counts up or down: only a real value may be on the screen */
+:root{--ut:cubic-bezier(.2,.9,.25,1)}
+/* The light part of a switch slides to the new choice. It takes its place from the pressed button */
+.seg{position:relative;--n:1;--k:0;--luft:4px}#gbox .seg{--luft:3px}
+.seg:has(>:nth-child(2):last-child){--n:2}.seg:has(>:nth-child(3):last-child){--n:3}.seg:has(>:nth-child(4):last-child){--n:4}.seg:has(>:nth-child(5):last-child){--n:5}
+.seg:has(>:nth-child(2)[aria-pressed=true]){--k:1}.seg:has(>:nth-child(3)[aria-pressed=true]){--k:2}.seg:has(>:nth-child(4)[aria-pressed=true]){--k:3}.seg:has(>:nth-child(5)[aria-pressed=true]){--k:4}
+.seg::before{content:"";position:absolute;top:var(--luft);bottom:var(--luft);left:var(--luft);width:calc((100% - 2*var(--luft))/var(--n));border-radius:20px;background:light-dark(#FFF,#46536B);box-shadow:0 1px 4px rgba(20,30,50,.16);transform:translateX(calc(var(--k)*100%));transition:transform .34s cubic-bezier(.3,1.12,.4,1),opacity .2s;opacity:0;pointer-events:none}
+.seg:has(>[aria-pressed=true])::before{opacity:1}#gbox .seg::before{background:var(--blue);box-shadow:none}
+.seg button{position:relative;min-width:0}.seg button[aria-pressed=true],#gbox .seg button[aria-pressed=true]{background:none;box-shadow:none}
+/* A press is felt at once and lets go softly */
+button{transition:background-color .2s,color .2s,transform .26s var(--ut),opacity .2s}button:not(:disabled):active{transition-duration:.2s,.2s,.09s,.2s}
+#hjem .hero:active,.two button:active,.big:not(:disabled):active{transform:scale(.982)}#hjem :is(.pill,.ib):active,.rnd:active,#logg>.row .ib:active{transform:scale(.94)}
+nav svg{transition:transform .28s cubic-bezier(.3,1.5,.5,1)}nav>button:active{transform:none}nav>button:active svg{transform:scale(.86)}nav>.dose:active{transform:scale(.94)}
+.li>button,.v3 button{transition:background-color .25s}.li>button:not(:disabled):active,.v3 button:active{transform:none;transition-duration:.05s}
+.sw,.sw::after{transition-duration:.26s;transition-timing-function:var(--ut)}
+/* A sheet comes up fast and lands softly, and goes away faster than it came */
+#sheet{transition:transform .26s cubic-bezier(.4,0,.7,.2),visibility 0s linear .26s}#sheet.on{transition:transform .36s var(--ut),visibility 0s}
+/* One step further in comes from the right, one step back from the left */
+#sheet.skift>*{animation:frem .28s var(--ut) backwards}#sheet.skift.bak>*{animation-name:tilb}
+@keyframes frem{from{opacity:0;transform:translateX(26px)}}@keyframes tilb{from{opacity:0;transform:translateX(-26px)}}
+#logg.bytt>:not(:first-child){animation:opp .3s var(--ut) backwards}@keyframes opp{from{opacity:0;transform:translateY(8px)}}
+#toast{transition:opacity .22s,transform .3s var(--ut)}.note{animation:opp .34s var(--ut) backwards}
+#hjem .val,.retn b,.retn .tr{transition:color .5s,background-color .5s,transform .4s var(--ut)}
+#app.forst{animation:inn .38s ease-out}@keyframes inn{from{opacity:0}}#app.ut{opacity:0;transition:opacity .16s}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.28s}
+/* A very narrow screen, or a large zoom of the phone */
+@container (max-width:350px){#hjem .hero{padding:18px 12px 18px 16px}#hjem .val,#hjem .val.to{font-size:58px}#hjem .hero .u{font-size:12px;margin-bottom:3px}#hjem .hero .u b{font-size:14px}.retn{min-width:62px}}
+/* While a sheet changes its height, what is in it keeps its own */
+#sheet{grid-auto-rows:max-content;align-content:start}

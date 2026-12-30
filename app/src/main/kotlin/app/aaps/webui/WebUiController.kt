@@ -176,6 +176,12 @@ class WebUiController(
         suspend fun pickSound(): AlertSound?
         fun setTheme()
 
+        /** Loads the page again, in the look that was just chosen. */
+        fun showDesign()
+
+        /** A picture of the phone, made small, as a `data:` address. Null when the user chose none, or it cannot be read. */
+        suspend fun pickPicture(): String?
+
         /** The files the user chose, with their names. */
         suspend fun pickFiles(): List<PickedFile>
 
@@ -318,6 +324,9 @@ class WebUiController(
         "varslene" -> { alertSettings.saveAll(a.ids(), AlertChoice.valueOf(a.text("c")), signalOf(a)); ok() }
         "melding"  -> message(a.text("i"), a.int("j"), host)
         "tema"     -> { useOwnSettings(); preferences.put(StringKey.GeneralDarkMode, a.text("v")); host.setTheme(); ok() }
+        "design"   -> HomeDesign.of(a.text("v"))?.let { homePrefs.design = it; host.showDesign(); ok() } ?: no("Ukjent design.")
+        "bilde"    -> host.pickPicture().let { picture -> buildJsonObject { put("ok", picture != null); put("v", picture.orEmpty()) } }
+        "bilder"   -> pictures(a["b"] as? JsonObject)
         "ikon"     -> AppIcon.entries.firstOrNull { it.name == a.text("v") }?.let { iconSwitcher.choose(it); ok() } ?: no("Ukjent ikon.")
         "panel"    -> togglePanel(a.text("k"))
         "laas"     -> lock(a.text("v"), host)
@@ -1055,6 +1064,20 @@ class WebUiController(
             ownSounds.preview(soundOf(name) ?: return no("Lyden finnes ikke lenger."))
         }
         return ok()
+    }
+
+    /** Keeps the pictures of the page when it gives some, and answers with the ones that are kept. */
+    private fun pictures(new: JsonObject?): JsonObject {
+        if (new != null) homePrefs.pictures = HomePictures.clean(new).toString()
+        val kept = homePrefs.pictures.takeIf { it.isNotEmpty() }?.let { runCatching { Json.parseToJsonElement(it).jsonObject }.getOrNull() } ?: JsonObject(emptyMap())
+        return buildJsonObject { put("ok", true); put("b", kept) }
+    }
+
+    val design: HomeDesign get() = homePrefs.design
+
+    /** For the message that the page did not come up: the older look is the one that is known to work. */
+    fun useOriginalDesign() {
+        homePrefs.design = HomeDesign.ORIGINAL
     }
 
     private suspend fun takeSounds(host: Host): JsonObject {

@@ -141,4 +141,16 @@ class WebUiRulesTest {
     fun `a number that is none does not make the text unreadable`() {
         assertThat(WebUiRules.validJson("""{"a":NaN,"b":[1.0,-Infinity,NaN],"c":"NaN og 3"}""")).isEqualTo("""{"a":null,"b":[1.0,null,null],"c":"NaN og 3"}""")
     }
+
+    @Test
+    fun `the spread is the lowest and the highest line at each time`() {
+        assertThat(WebUiRules.spread(listOf(listOf(120, 130, 140), listOf(120, 110, 100)), 10)).containsExactly(110..130, 100..140).inOrder()
+    }
+
+    @Test
+    fun `a line that ends early keeps its last value, and one line has no spread`() {
+        assertThat(WebUiRules.spread(listOf(listOf(120, 130, 140), listOf(120, 110)), 10)).containsExactly(110..130, 110..140).inOrder()
+        assertThat(WebUiRules.spread(listOf(listOf(120, 130, 140)), 10)).isEmpty()
+        assertThat(WebUiRules.spread(emptyList(), 10)).isEmpty()
+    }
 }

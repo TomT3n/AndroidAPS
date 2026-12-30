@@ -5,6 +5,8 @@ import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.ImageDecoder
 import android.graphics.pdf.PdfRenderer
 import android.media.RingtoneManager
 import android.net.Uri
@@ -12,11 +14,13 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.provider.Settings
+import android.util.Base64
 import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.browser.customtabs.CustomTabsIntent
@@ -161,8 +165,10 @@ import app.aaps.webui.WebUiPage
 import com.google.firebase.crashlytics.FirebaseCrashlytics
 import dev.zacsweers.metro.Inject
 import io.reactivex.rxjava3.disposables.CompositeDisposable
+import java.io.ByteArrayOutputStream
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
@@ -592,6 +598,23 @@ class ComposeMainActivity : MetroAppCompatActivity() {
         pickedFiles = null
     }
 
+    private var pickedPicture: CompletableDeferred<Uri?>? = null
+    private val picturePicker = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        pickedPicture?.complete(uri)
+        pickedPicture = null
+    }
+
+    /** Small enough for the page, turned the right way up, and with its transparent parts. */
+    private fun readPicture(uri: Uri): String? = runCatching {
+        val picture = ImageDecoder.decodeBitmap(ImageDecoder.createSource(contentResolver, uri)) { decoder, info, _ ->
+            val shrink = minOf(1f, PICTURE_SIZE / maxOf(info.size.width, info.size.height))
+            decoder.setTargetSize((info.size.width * shrink).toInt().coerceAtLeast(1), (info.size.height * shrink).toInt().coerceAtLeast(1))
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        }
+        val bytes = ByteArrayOutputStream().also { picture.compress(Bitmap.CompressFormat.WEBP_LOSSY, 90, it) }.toByteArray()
+        "data:image/webp;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
+    }.onFailure { aapsLogger.error(LTag.UI, "The picture cannot be read", it) }.getOrNull()
+
     private fun readPicked(uri: Uri): WebUiController.PickedFile {
         val name = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }.orEmpty()
         if (contentResolver.getType(uri) == "application/pdf" || name.endsWith(".pdf", ignoreCase = true)) {
@@ -678,6 +701,24 @@ class ComposeMainActivity : MetroAppCompatActivity() {
         // The theme of the other screens follows the setting by itself
         override fun setTheme() = Unit
 
+        // Later, so that the page still gets the answer to its call
+        override fun showDesign() {
+            lifecycleScope.launch {
+                delay(DESIGN_CHANGE_MS)
+                homePage?.startAgain()
+            }
+        }
+
+        override suspend fun pickPicture(): String? {
+            val answer = CompletableDeferred<Uri?>()
+            withContext(Dispatchers.Main) {
+                pickedPicture?.complete(null)
+                pickedPicture = answer
+                picturePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }
+            return answer.await()?.let { uri -> withContext(Dispatchers.IO) { readPicture(uri) } }
+        }
+
         override fun followMessage(id: NotificationId) = navigator(navController).handleNotificationAction(id)
     }
 
@@ -733,6 +774,10 @@ class ComposeMainActivity : MetroAppCompatActivity() {
     }
 
     private companion object {
+
+        /** The longest side of a picture for the home page, before the user cuts it. */
+        const val PICTURE_SIZE = 900f
+        const val DESIGN_CHANGE_MS = 200L
 
         /** The language this screen was shown in, to notice a recreate in another one (see onCreate). */
         const val STATE_LANGUAGE = "appLanguage"

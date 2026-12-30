@@ -10,6 +10,21 @@ import kotlin.math.roundToInt
 /** The rules of the home page that need no Android class, so they are tested on their own. */
 object WebUiRules {
 
+    /**
+     * How far apart the predicted lines are at each of the next [count] times, so the page can show that nobody knows the
+     * future. The first value of a line is the reading itself. A line that ends early stays at its last value. With only
+     * one line there is nothing to compare, and nothing is shown.
+     *
+     * The caller leaves out the line for "no basal at all": that is not what is going to happen.
+     */
+    fun spread(lines: List<List<Int>>, count: Int): List<IntRange> {
+        if (lines.size < 2) return emptyList()
+        return (1..minOf(count, lines.first().lastIndex)).map { i ->
+            val values = lines.map { it.getOrElse(i) { _ -> it.last() } }
+            values.min()..values.max()
+        }
+    }
+
     const val SLOT_MS = 5 * 60_000L
     private const val DAY_MINUTES = 24 * 60
     private const val MINUTE_MS = 60_000L

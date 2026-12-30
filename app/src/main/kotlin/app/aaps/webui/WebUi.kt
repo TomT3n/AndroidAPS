@@ -31,6 +31,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -58,7 +59,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import java.io.ByteArrayInputStream
 
 internal const val HOST = "home.invalid"
-private const val START = "https://$HOST/index.html"
 
 /** Lower than this, in the pixels of the page, there is no room for anything. */
 private const val MIN_HEIGHT = 200
@@ -106,7 +106,7 @@ class WebUiPage(private val context: Context, private val scope: CoroutineScope,
             }
             page.webViewClient = LocalPageClient(onGone = ::startAgain)
             page.addJavascriptInterface(Bridge(scope = scope, controller = controller, host = host, page = page, onReady = { ready = true }, onDeep = { deep = it }, onDrawn = { height -> if (height >= MIN_HEIGHT) drawn = true else problem = "height $height" }), "AAPS")
-            page.loadUrl(START)
+            page.loadUrl("https://$HOST/${controller.design.page}")
         }
 
     /** The system can end the process of the web view to free memory. The page is then made again. */
@@ -134,14 +134,14 @@ fun WebUi(page: WebUiPage, controller: WebUiController, modifier: Modifier = Mod
     Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding()) {
         key(page.generation) {
             Page(page, controller)
-            if (!page.drawn) Waiting(page)
+            if (!page.drawn) Waiting(page, controller)
         }
     }
 }
 
 /** What the user sees until the page is there. Never an empty screen: after some seconds it says what is wrong. */
 @Composable
-private fun BoxScope.Waiting(page: WebUiPage) {
+private fun BoxScope.Waiting(page: WebUiPage, controller: WebUiController) {
     var late by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         delay(LATE_MS)
@@ -152,6 +152,7 @@ private fun BoxScope.Waiting(page: WebUiPage) {
         Text(stringResource(R.string.home_page_missing), color = MaterialTheme.colorScheme.onBackground)
         if (page.problem.isNotEmpty()) Text(page.problem, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
         Button(onClick = page::startAgain) { Text(stringResource(R.string.home_page_again)) }
+        if (controller.design != HomeDesign.ORIGINAL) TextButton(onClick = { controller.useOriginalDesign(); page.startAgain() }) { Text(stringResource(R.string.home_page_original)) }
     }
 }
 
@@ -273,6 +274,6 @@ internal open class LocalPageClient(private val onGone: () -> Unit) : WebViewCli
 
         val NAME = Regex("[A-Za-z_-]+\\.[a-z0-9]+")
         val TYPES = mapOf("html" to "text/html", "css" to "text/css", "js" to "text/javascript", "svg" to "image/svg+xml", "woff2" to "font/woff2")
-        const val POLICY = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'"
+        const val POLICY = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'"
     }
 }

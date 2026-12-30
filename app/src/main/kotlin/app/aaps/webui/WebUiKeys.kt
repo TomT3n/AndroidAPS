@@ -10,6 +10,12 @@ enum class WebUiStringKey(override val key: String, override val defaultValue: S
     /** The name of a [DoseLock]. */
     DoseLock("home_dose_lock", app.aaps.webui.DoseLock.OFF.name),
 
+    /** The name of a [HomeDesign]. */
+    Design("home_design", HomeDesign.HIMMEL.name),
+
+    /** The user's own pictures of the pod and the sensor: see [HomePictures]. */
+    Pictures("home_pictures"),
+
     /** Where the pod of the change that is going on will sit: a name of `TE.Location`. */
     PodSite("home_pod_site", exportable = false),
 

@@ -32,6 +32,14 @@ class WebUiPrefs(private val preferences: Preferences) {
         get() = preferences.get(WebUiStringKey.DoseLock).let { name -> DoseLock.entries.firstOrNull { it.name == name } } ?: DoseLock.OFF
         set(value) = preferences.put(WebUiStringKey.DoseLock, value.name)
 
+    var design: HomeDesign
+        get() = HomeDesign.of(preferences.get(WebUiStringKey.Design)) ?: HomeDesign.HIMMEL
+        set(value) = preferences.put(WebUiStringKey.Design, value.name)
+
+    var pictures: String
+        get() = preferences.get(WebUiStringKey.Pictures)
+        set(value) = preferences.put(WebUiStringKey.Pictures, value)
+
     var penStep: Double
         get() = preferences.get(WebUiDoubleKey.PenStep)
         set(value) = preferences.put(WebUiDoubleKey.PenStep, value)
