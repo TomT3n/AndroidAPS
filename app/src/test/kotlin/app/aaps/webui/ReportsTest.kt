@@ -67,6 +67,18 @@ class ReportsTest {
         sut = Reports(context, persistence, profiles, dateUtil)
     }
 
+    @Test
+    fun `the patterns count the meals and doses of the app`() = runBlocking {
+        val rows = sut.patterns(7, 3.9, 10.0).getValue("r").jsonArray.map { it.jsonObject.getValue("k").jsonPrimitive.content }
+        assertThat(rows).containsExactly("dose", "natt", "mat", "sen", "hoyt").inOrder()
+    }
+
+    @Test
+    fun `with no change of the profile there is nothing to compare`() = runBlocking {
+        whenever(persistence.getProfileSwitches()).thenReturn(emptyList())
+        assertThat(sut.changes(3.9, 10.0).getValue("e").jsonArray).isEmpty()
+    }
+
     private suspend fun report() = sut.build("Test Person", "1 Jan 2000", listOf("Basal" to listOf("00:00" to "1.20 U/h")), 6.0)
     private fun JsonObject.day(day: String) = getValue("dag").jsonObject[day]?.jsonArray?.map { it.jsonPrimitive.double }
 

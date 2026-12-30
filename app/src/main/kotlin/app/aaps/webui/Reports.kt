@@ -210,6 +210,22 @@ class Reports(private val context: Context, private val persistenceLayer: Persis
         )
     }
 
+    /** What happened again and again in the last [days]. */
+    suspend fun patterns(days: Int, low: Double, high: Double): JsonObject = lock.withLock {
+        val now = dateUtil.now()
+        val span = span(now - T.days(days.toLong()).msecs(), now, ZoneId.systemDefault())
+        Patterns(low, high, ZoneId.systemDefault()).again(span.glucose.map { Statistics.Reading(it.first, it.second) }, span.carbs, span.doses.filter { !it.automatic }.map { it.time to it.units })
+    }
+
+    /** The time before and after the last changes of the profile. */
+    suspend fun changes(low: Double, high: Double): JsonObject = lock.withLock {
+        val now = dateUtil.now()
+        val changes = Patterns.changesOf(persistenceLayer.getProfileSwitches())
+        val from = Patterns.neededFrom(changes) ?: now
+        val readings = merge(glooko().glucose.filter { it.first in from until now }, ownReadings(from, now))
+        Patterns(low, high, ZoneId.systemDefault()).changes(changes, readings.map { Statistics.Reading(it.first, it.second) }, now)
+    }
+
     private suspend fun ownReadings(from: Long, to: Long): List<Pair<Long, Double>> =
         persistenceLayer.getBgReadingsDataFromTimeToTime(from, to, ascending = true).filter { it.isValid && it.value > MIN_BG }.map { it.timestamp to it.value * Constants.MGDL_TO_MMOLL }
 

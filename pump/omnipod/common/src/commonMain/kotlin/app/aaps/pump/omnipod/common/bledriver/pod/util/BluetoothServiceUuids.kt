@@ -44,8 +44,16 @@ object BluetoothServiceUuids {
     const val O5_HEARTBEAT_CHARACTERISTIC_UUID = "7DED7A6D-CA72-46A7-A3A2-6061F6FDCAEB"
 
     /** Builds the O5 advertisement UUID embedding a specific (already-paired) PDM id. */
-    fun o5AdvertisementUuidForPdmId(pdmId: Long): String =
-        "CE1F923D-C539-48EA-7300-0A${(pdmId and 0xFFFFFFFFL).toString(16).uppercase().padStart(8, '0')}00"
+    fun o5AdvertisementUuidForPdmId(pdmId: Long): String = o5AdvertisementUuid(pdmId, "00")
+
+    /**
+     * What the same pod advertises when it has a fault: only the last byte is different. OmnipodKit saw it on a real
+     * pod with an occlusion.
+     */
+    fun o5FaultAdvertisementUuidForPdmId(pdmId: Long): String = o5AdvertisementUuid(pdmId, "02")
+
+    private fun o5AdvertisementUuid(pdmId: Long, state: String): String =
+        "CE1F923D-C539-48EA-7300-0A${(pdmId and 0xFFFFFFFFL).toString(16).uppercase().padStart(8, '0')}$state"
 
     /** The data characteristic UUID to use for a given [podType] (Dash or O5). */
     fun dataCharacteristicUuid(podType: PodType): String = when (podType) {

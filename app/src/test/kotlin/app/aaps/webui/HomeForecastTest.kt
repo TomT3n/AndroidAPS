@@ -1,14 +1,17 @@
 package app.aaps.webui
 
+import app.aaps.core.data.iob.CobInfo
 import app.aaps.core.data.model.GV
 import app.aaps.core.data.model.RM
 import app.aaps.core.data.model.SourceSensor
 import app.aaps.core.data.model.TrendArrow
 import app.aaps.core.interfaces.aps.APS
 import app.aaps.core.interfaces.aps.APSResult
+import app.aaps.core.interfaces.aps.IobTotal
 import app.aaps.core.interfaces.aps.Loop
 import app.aaps.core.interfaces.aps.Predictions
 import app.aaps.core.interfaces.db.PersistenceLayer
+import app.aaps.core.interfaces.iob.IobCobCalculator
 import app.aaps.core.interfaces.plugin.ActivePlugin
 import app.aaps.core.interfaces.plugin.PluginBase
 import app.aaps.core.interfaces.utils.DateUtil
@@ -31,6 +34,7 @@ class HomeForecastTest : TestBase() {
     private val loop: Loop = mock()
     private val prefs: WebUiPrefs = mock()
     private val persistence: PersistenceLayer = mock()
+    private val calculator: IobCobCalculator = mock()
     private var kept = ""
     private val algorithm: PluginBase = org.mockito.Mockito.mock(PluginBase::class.java, withSettings().extraInterfaces(APS::class.java))
     private val aps get() = algorithm as APS
@@ -51,10 +55,16 @@ class HomeForecastTest : TestBase() {
         whenever(prefs.forecastErrors).thenAnswer { kept }
         doAnswer { kept = it.arguments[0] as String }.whenever(prefs).forecastErrors = any()
         mode(RM.Mode.DISABLED_LOOP)
-        sut = HomeForecast(loop, active, rxBus, prefs, persistence, dateUtil, aapsLogger)
+        atWork(carbs = 0.0, insulin = 0.0)
+        sut = HomeForecast(loop, active, rxBus, prefs, persistence, calculator, dateUtil, aapsLogger)
     }
 
     private fun mode(mode: RM.Mode) = runBlocking { whenever(loop.runningModeRecord()).thenReturn(RM(timestamp = now, mode = mode, duration = 0)) }
+
+    private fun atWork(carbs: Double?, insulin: Double) = runBlocking<Unit> {
+        whenever(calculator.getCobInfo(any())).thenReturn(CobInfo(now, carbs, 0.0))
+        whenever(calculator.calculateIobFromBolus()).thenReturn(IobTotal(now).also { it.iob = insulin })
+    }
 
     @Test
     fun `in manual mode the algorithm is asked, and its lines are shown while they are new`() = runBlocking<Unit> {
@@ -82,9 +92,39 @@ class HomeForecastTest : TestBase() {
         sut.learn()
 
         val step = kept.split(';')[0].split(',')
-        assertThat(step[1]).isEqualTo("1")
+        assertThat(step[2]).isEqualTo("1")
         assertThat(step[0].toDouble()).isWithin(0.01).of(1.0)
-        assertThat(kept.split(';')[1]).isEqualTo("0.0,0")
+        assertThat(kept.split(';')[1]).isEqualTo("0.0,0.0,0")
+    }
+
+    @Test
+    fun `an error belongs to the hours in which the forecast was made`() = runBlocking<Unit> {
+        val readings = mutableListOf(reading(now, 100.0))
+        whenever(persistence.getBgReadingsDataFromTimeToTime(any(), any(), any())).thenAnswer { readings.toList() }
+        atWork(carbs = 0.0, insulin = 2.0)
+        sut.calculate()
+        sut.learn()
+        atWork(carbs = 0.0, insulin = 0.0)
+        now += 5 * 60_000L
+        readings += reading(now, 108.0)
+        sut.learn()
+        assertThat(kept.split(';')[0]).isEqualTo("0.0,0.0,0")
+        assertThat(kept.split(';')[ForecastErrors.STEPS]).endsWith(",1")
+
+        // After a test it starts again, also with the lines that were shown before
+        sut.forget()
+        assertThat(kept).isEmpty()
+        now += 5 * 60_000L
+        readings += reading(now, 150.0)
+        sut.learn()
+        assertThat(kept).isEmpty()
+    }
+
+    @Test
+    fun `food or a dose makes it a busy hour`() {
+        assertThat(sut.isBusy(null, 0.2)).isFalse()
+        assertThat(sut.isBusy(5.0, 0.0)).isTrue()
+        assertThat(sut.isBusy(0.0, 0.3)).isTrue()
     }
 
     @Test

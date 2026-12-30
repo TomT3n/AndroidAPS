@@ -51,6 +51,9 @@ interface PodControl {
     /** The Omnipod 5 driver is the pump in use. */
     fun inUse(): Boolean
     fun info(): PodInfo
+
+    /** The Bluetooth id that this pod sends only when it has a fault. Null with no paired pod. Not for the log. */
+    fun faultSignal(): String?
     suspend fun prepare(): PodResult
     suspend fun insertCannula(): PodResult
     suspend fun deactivate(): PodResult

@@ -5,6 +5,7 @@ import app.aaps.core.interfaces.alerts.Alerts
 import app.aaps.core.interfaces.alerts.CoreAlert
 import app.aaps.core.interfaces.pump.BolusProgressData
 import app.aaps.core.interfaces.pump.BolusProgressState
+import app.aaps.core.interfaces.pump.PumpEnactResult
 import app.aaps.core.interfaces.queue.CommandQueue
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.shared.tests.TestBase
@@ -30,6 +31,7 @@ class PodGuardTest : TestBase() {
     private val alerts: Alerts = mock()
     private val progress: BolusProgressData = mock()
     private val dateUtil: DateUtil = mock()
+    private val listener: PodFaultListener = mock()
     private val dose = MutableStateFlow<BolusProgressState?>(null)
     private val now = 1_800_000_000_000L
     private val minute = 60_000L
@@ -42,7 +44,7 @@ class PodGuardTest : TestBase() {
         whenever(progress.state).thenReturn(dose)
         whenever(pod.inUse()).thenReturn(true)
         whenever(pod.deactivate()).thenReturn(PodResult(true, ""))
-        sut = PodGuard(mock(), prefs, queue, progress, alerts, mock(), dateUtil, aapsLogger, setOf(pod))
+        sut = PodGuard(mock(), prefs, queue, progress, alerts, mock(), dateUtil, aapsLogger, listener, setOf(pod))
     }
 
     private fun podIs(reservoir: Double?, alarm: String? = null, age: Long = 10 * hour, contact: Long = now) =
@@ -115,6 +117,76 @@ class PodGuardTest : TestBase() {
         whenever(dateUtil.now()).thenReturn(now + 15_000)
         assertThat(sut.check()).isEqualTo(now + 45_000)
         assertThat(WebUiRules.podRetryMs(20)).isEqualTo(10 * minute)
+    }
+
+    /** What the listener was given to call when the pod sends its signal. */
+    private fun signal(): () -> Unit = argumentCaptor<() -> Unit>().also { verify(listener).listen(any(), it.capture()) }.firstValue
+
+    @Test
+    fun `the fault signal is listened for only with the choice for it, and only for a pod that works`() = runBlocking {
+        whenever(pod.faultSignal()).thenReturn("id")
+        podIs(50.0)
+        sut.listenForFault()
+        whenever(prefs.stopBeforeAlarm).thenReturn(true)
+        sut.listenForFault()
+        whenever(prefs.stopTone).thenReturn(true)
+        podIs(0.0, alarm = "OCCLUSION")
+        sut.listenForFault()
+        verify(listener, never()).listen(any(), any())
+        verify(listener, times(3)).stop()
+
+        podIs(50.0)
+        sut.listenForFault()
+        verify(listener).listen(any(), any())
+    }
+
+    @Test
+    fun `after the signal the pod is asked at once, and stopped only when it tells of a fault itself`() = runBlocking<Unit> {
+        whenever(prefs.stopTone).thenReturn(true)
+        whenever(pod.faultSignal()).thenReturn("id")
+        podIs(50.0)
+        assertThat(sut.check()).isEqualTo(now + 10 * minute)
+        verify(queue, never()).readStatus(any())
+        sut.listenForFault()
+        signal()()
+
+        whenever(queue.readStatus(any())).thenAnswer { podIs(50.0, alarm = "OCCLUSION", contact = now + 1); mock<PumpEnactResult>() }
+        sut.check()
+        verify(queue).readStatus(any())
+        verify(pod).deactivate()
+    }
+
+    @Test
+    fun `a signal with no fault behind it does not make the app ask again and again`() = runBlocking<Unit> {
+        whenever(prefs.stopTone).thenReturn(true)
+        whenever(pod.faultSignal()).thenReturn("id")
+        podIs(50.0)
+        sut.listenForFault()
+        signal()()
+        whenever(queue.readStatus(any())).thenAnswer { podIs(50.0, contact = now + 1); mock<PumpEnactResult>() }
+
+        assertThat(sut.check()).isEqualTo(now + 10 * minute)
+        sut.listenForFault()
+        sut.check()
+        verify(listener, times(1)).listen(any(), any())
+        verify(queue, times(1)).readStatus(any())
+        verify(pod, never()).deactivate()
+
+        whenever(dateUtil.now()).thenReturn(now + 10 * minute)
+        sut.listenForFault()
+        verify(listener, times(2)).listen(any(), any())
+    }
+
+    @Test
+    fun `a pod that sent its signal but does not answer is asked again soon`() = runBlocking<Unit> {
+        whenever(prefs.stopTone).thenReturn(true)
+        whenever(pod.faultSignal()).thenReturn("id")
+        podIs(50.0)
+        sut.listenForFault()
+        signal()()
+
+        assertThat(sut.check()).isEqualTo(now + 15_000)
+        verify(pod, never()).deactivate()
     }
 
     @Test

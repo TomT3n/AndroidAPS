@@ -83,6 +83,12 @@ class PodAdvertisementTest {
     }
 
     @Test
+    fun `an Omnipod 5 pod with a fault differs only in the last byte`() {
+        assertEquals("CE1F923D-C539-48EA-7300-0A0000109200", BluetoothServiceUuids.o5AdvertisementUuidForPdmId(0x1092L))
+        assertEquals("CE1F923D-C539-48EA-7300-0A0000109202", BluetoothServiceUuids.o5FaultAdvertisementUuidForPdmId(0x1092L))
+    }
+
+    @Test
     fun `an Omnipod 5 advertisement has one id`() {
         assertNull(PodAdvertisement.parse(ids(NEW_OMNIPOD_5_POD, NEW_OMNIPOD_5_POD), PodType.OMNIPOD_5))
         assertNull(PodAdvertisement.parse(emptyList(), PodType.OMNIPOD_5))

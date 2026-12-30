@@ -37,7 +37,7 @@ import kotlinx.coroutines.launch
  * The pod makes that tone itself and has no setting for it. It ends when the pod is deactivated. So this asks the pod more
  * often when it is nearly empty or nearly out of time, and deactivates it as soon as it reports a fault: a pod with a fault
  * gives no insulin any more. When the user chose that too, it deactivates a working pod just before it runs empty or out of
- * time. Both are off until the user turns them on, and the phone always tells what was done.
+ * time. For a sudden fault it also listens for the signal of the pod, see [PodFaultListener]. Both are off until the user turns them on, and the phone always tells what was done.
  */
 @SingleIn(AppScope::class)
 @Inject
@@ -50,6 +50,7 @@ class PodGuard(
     private val rxBus: RxBus,
     private val dateUtil: DateUtil,
     private val aapsLogger: AAPSLogger,
+    private val listener: PodFaultListener,
     podControls: Set<PodControl>
 ) {
 
@@ -64,12 +65,22 @@ class PodGuard(
     private var lastTry = 0L
     @Volatile private var booked: Long? = null
 
+    /** The pod sent its fault signal, and has not been asked since. */
+    @Volatile private var heard = false
+
+    /** The signal came but the pod told of no fault. Until then it is not listened for, or the pod would be asked all the time. */
+    private var deafUntil = 0L
+
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            // Until the command queue has its own wake lock
-            context.getSystemService(PowerManager::class.java)?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AAPS:PodGuard")?.acquire(WAKE_MS)
-            wake.trySend(Unit)
+            wakeUp()
         }
+    }
+
+    private fun wakeUp() {
+        // Until the command queue has its own wake lock
+        context.getSystemService(PowerManager::class.java)?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AAPS:PodGuard")?.acquire(WAKE_MS)
+        wake.trySend(Unit)
     }
 
     @Synchronized
@@ -82,6 +93,7 @@ class PodGuard(
                 for (signal in wake) {
                     try {
                         book(check())
+                        listenForFault()
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -99,6 +111,7 @@ class PodGuard(
         scope?.cancel() ?: return
         scope = null
         runCatching { context.unregisterReceiver(receiver) }
+        listener.stop()
         book(null)
     }
 
@@ -109,6 +122,17 @@ class PodGuard(
         wake.trySend(Unit)
     }
 
+    /** Only for a pod that works, and only with the choice of the user. Never during a pod change. */
+    internal fun listenForFault() {
+        val control = pod?.takeIf { prefs.stopTone && it.inUse() && it.info().active }
+        val signal = control?.faultSignal()
+        if (signal == null || heard || dateUtil.now() < deafUntil) listener.stop()
+        else listener.listen(signal) {
+            heard = true
+            wakeUp()
+        }
+    }
+
     /** Does what is due now. Returns when to look again, or null when there is nothing to watch. */
     internal suspend fun check(): Long? {
         val control = pod?.takeIf { it.inUse() && (prefs.stopTone || prefs.stopBeforeAlarm) } ?: return null
@@ -116,6 +140,7 @@ class PodGuard(
         val info = control.info()
         // During a pod change the user has the pod in hand, and the change has its own steps
         val fault = info.step == PodStep.COMPLETE && info.alarm != null && info.alarm != ACTIVATION_EXCEEDED
+        if (!info.active) heard = false
         if (!info.active && !fault) {
             failures = 0
             return null
@@ -137,7 +162,7 @@ class PodGuard(
             return dateUtil.now() + WebUiRules.podRetryMs(failures)
         }
         if (fault) return null
-        val wait = WebUiRules.podCheckMs(info.reservoir, info.activatedAt, now)
+        val wait = if (heard) 0L else WebUiRules.podCheckMs(info.reservoir, info.activatedAt, now)
         val due = if (failures > 0) lastTry + maxOf(wait, WebUiRules.podRetryMs(failures)) else info.lastContact + wait
         if (now < due) return due
         if (commandQueue.performing() != null || commandQueue.size() > 0) return now + SHORT_MS
@@ -145,7 +170,14 @@ class PodGuard(
         commandQueue.readStatus("pod guard")
         val after = control.info()
         // A pod in alarm answers too, but the command may say that it failed
-        if (after.lastContact > info.lastContact || after.alarm != null) failures = 0 else failures++
+        if (after.lastContact > info.lastContact || after.alarm != null) {
+            failures = 0
+            if (heard && after.alarm == null) {
+                aapsLogger.warn(LTag.PUMP, "The pod sent its fault signal, but it tells of no fault")
+                deafUntil = dateUtil.now() + WebUiRules.POD_CHECK_MS
+            }
+            heard = false
+        } else failures++
         // At once when the answer was a fault
         return if (after.alarm != null || failures == 0 && prefs.stopBeforeAlarm && WebUiRules.podEndsNow(after.reservoir, after.activatedAt, dateUtil.now())) check()
         else dateUtil.now() + if (failures > 0) maxOf(wait, WebUiRules.podRetryMs(failures)) else WebUiRules.podCheckMs(after.reservoir, after.activatedAt, dateUtil.now())

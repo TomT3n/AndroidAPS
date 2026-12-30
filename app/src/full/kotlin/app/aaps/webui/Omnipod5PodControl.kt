@@ -12,6 +12,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.definition.ActivationProgress
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodConstants
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PodStatus
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.isFault
+import app.aaps.pump.omnipod.common.bledriver.pod.util.BluetoothServiceUuids
 import app.aaps.pump.omnipod.common.keys.OmnipodBooleanPreferenceKey
 import app.aaps.pump.omnipod.common.keys.OmnipodIntPreferenceKey
 import app.aaps.pump.omnipod.common.keys.OmnipodLongNonPreferenceKey
@@ -81,6 +82,8 @@ class Omnipod5PodControl(
             hasActiveAlerts = !state.activeAlerts.isNullOrEmpty()
         )
     }
+
+    override fun faultSignal(): String? = state.controllerId?.let(BluetoothServiceUuids::o5FaultAdvertisementUuidForPdmId)
 
     override suspend fun prepare() = run(CommandInitializePod())
     override suspend fun insertCannula() = run(CommandInsertCannula())

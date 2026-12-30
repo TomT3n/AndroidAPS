@@ -137,11 +137,12 @@ class WebUiState(
                     add(basal?.let { JsonPrimitive(WebUiRules.round2(it * 10) / 10 + (smbs[slot] ?: 0.0)) } ?: JsonNull)
                 }
             }
-            putPredictions(newest?.timestamp, now)
+            val carbs = iobCobCalculator.getCobInfo("home page").displayCob
+            putPredictions(newest?.timestamp, now, forecast.isBusy(carbs, bolusIob.iob))
             put("iobB", bolusIob.iob)
             put("iobBasal", basalIob.basaliob)
             // Unknown is not zero: without new readings the app cannot tell what is left
-            put("cob", iobCobCalculator.getCobInfo("home page").displayCob?.let { JsonPrimitive(it) } ?: JsonNull)
+            put("cob", carbs?.let { JsonPrimitive(it) } ?: JsonNull)
             put("mode", mode.mode.name)
             put("modeUntil", if (mode.duration > 0) mode.timestamp + mode.duration else 0L)
             putJsonArray("next") { loop.allowedNextModes().forEach { add(it.name) } }
@@ -275,7 +276,7 @@ class WebUiState(
     /** After a change of the past, for example a record that was removed. */
     fun forgetOldBasal() = oldBasal.clear()
 
-    private fun JsonObjectBuilder.putPredictions(newest: Long?, now: Long) {
+    private fun JsonObjectBuilder.putPredictions(newest: Long?, now: Long, busy: Boolean) {
         val predictions = if (newest == null) null else forecast.predictions(now)
         val lines = predictions?.lines().orEmpty()
         val line = lines.firstOrNull()
@@ -284,8 +285,8 @@ class WebUiState(
         // As wide as the forecast usually is wrong, and never less than the lines are apart
         val spread = line?.let { WebUiRules.spread(lines, PREDICTED) }.orEmpty()
         val steps = 1..minOf(PREDICTED, line?.lastIndex ?: 0)
-        putJsonArray("predL") { steps.forEach { add(WebUiRules.round1((mmol(line!![it].toDouble()) - forecast.width(it)).coerceAtMost(spread.getOrNull(it - 1)?.let { apart -> mmol(apart.first.toDouble()) } ?: 99.0).coerceAtLeast(LOWEST))) } }
-        putJsonArray("predH") { steps.forEach { add(WebUiRules.round1((mmol(line!![it].toDouble()) + forecast.width(it)).coerceAtLeast(spread.getOrNull(it - 1)?.let { apart -> mmol(apart.last.toDouble()) } ?: 0.0))) } }
+        putJsonArray("predL") { steps.forEach { add(WebUiRules.round1((mmol(line!![it].toDouble()) - forecast.width(it, busy)).coerceAtMost(spread.getOrNull(it - 1)?.let { apart -> mmol(apart.first.toDouble()) } ?: 99.0).coerceAtLeast(LOWEST))) } }
+        putJsonArray("predH") { steps.forEach { add(WebUiRules.round1((mmol(line!![it].toDouble()) + forecast.width(it, busy)).coerceAtLeast(spread.getOrNull(it - 1)?.let { apart -> mmol(apart.last.toDouble()) } ?: 0.0))) } }
     }
 
     private suspend fun JsonObjectBuilder.putProfile(running: Profile?, now: Long) {

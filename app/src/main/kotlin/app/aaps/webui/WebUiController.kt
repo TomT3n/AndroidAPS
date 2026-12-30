@@ -295,6 +295,9 @@ class WebUiController(
         "mattlag"  -> saveFood(a)
         "rapport"  -> report(a, host)
         "stats"    -> stats(a.int("d"))
+        "monster"  -> if (a.int("d") in STATISTICS) reports.patterns(a.int("d"), homePrefs.shownLow, homePrefs.shownHigh) else no("Ukjent periode.")
+        "endringer" -> reports.changes(homePrefs.shownLow, homePrefs.shownHigh)
+        "treff"    -> forecastHits()
         "kilde"    -> chooseSource(a.text("v"))
         "byttsensor" -> switchToSecondSensor()
         "share"    -> share(a)
@@ -807,6 +810,7 @@ class WebUiController(
             persistenceLayer.getExtendedBolusesStartingFromTime(0, ascending = true).filter { it.isValid }.forEach { persistenceLayer.invalidateExtendedBolus(it.id, Action.EXTENDED_BOLUS_REMOVED, source, listValues = emptyList()) }
             homePrefs.askedDoses = emptyList()
             state.forgetOldBasal()
+            forecast.forget()
             ok()
         }
     }
@@ -974,6 +978,19 @@ class WebUiController(
                         put("k", food.carbsPer100)
                         putJsonArray("p") { food.portions.forEach { portion -> addJsonArray { add(portion.name); add(portion.grams) } } }
                     }
+                }
+            }
+        }
+    }
+
+    /** How far off the forecast was, for 30 and 60 minutes ahead. */
+    private fun forecastHits(): JsonObject = buildJsonObject {
+        put("ok", true)
+        putJsonArray("r") {
+            listOf(6, 12).forEach { step ->
+                addJsonObject {
+                    put("m", step * 5)
+                    forecast.hits(step)?.let { put("b", it.width); put("s", it.lean) }
                 }
             }
         }
