@@ -4,6 +4,8 @@ import app.aaps.core.data.model.BS
 import app.aaps.core.data.model.GV
 import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.model.IDs
+import app.aaps.core.interfaces.maintenance.PrefsFile
+import app.aaps.core.interfaces.maintenance.PrefsFileInfo
 import app.aaps.core.interfaces.bolus.BatchAction
 import app.aaps.core.interfaces.bolus.MasterActionExecutor
 import app.aaps.core.interfaces.db.PersistenceLayer
@@ -50,6 +52,7 @@ class WebUiControllerTest : TestBase() {
     private val dateUtil: DateUtil = mock()
     private val progress: BolusProgressData = mock()
     private val host: WebUiController.Host = mock()
+    private val files: PrefsFileInfo = mock()
     private val queue: CommandQueue = mock()
     private val insulin = ICfg("Test", 75, 5.0, 1.0)
     private val plan = MutableStateFlow<SplitDose.Plan?>(null)
@@ -74,7 +77,7 @@ class WebUiControllerTest : TestBase() {
         state = mock(), executor = executor, bolusWizard = { mock() }, persistenceLayer = persistence, iobCobCalculator = mock(), profileFunction = profiles, profileRepository = mock(), profileUtil = mock(),
         loop = mock(), commandQueue = queue, bolusProgressData = progress, splitDose = split, activePlugin = mock(), notificationManager = mock(), alerts = mock(), alertSettings = mock(),
         sources = mock(), foodTable = mock(), reports = mock(), insulinManager = mock(), importExportPrefs = mock(), iconSwitcher = mock(), homePrefs = prefs, tddCalculator = mock(), uel = mock(),
-        panel = mock(), podGuard = mock(), podReminder = reminder, ownSounds = mock(), objectiveProgress = mock(), forecast = mock(), preferences = settings, rxBus = mock(), dateUtil = dateUtil, aapsLogger = aapsLogger, appScope = CoroutineScope(Dispatchers.Default), podControls = pods
+        panel = mock(), podGuard = mock(), podReminder = reminder, ownSounds = mock(), objectiveProgress = mock(), forecast = mock(), carTile = mock(), backupFiles = files, preferences = settings, rxBus = mock(), dateUtil = dateUtil, aapsLogger = aapsLogger, appScope = CoroutineScope(Dispatchers.Default), podControls = pods
     )
 
     private fun call(method: String, arguments: String): JsonObject = runBlocking { Json.parseToJsonElement(sut.call(method, arguments, host)).jsonObject }
@@ -84,6 +87,20 @@ class WebUiControllerTest : TestBase() {
         whenever(executor.prepareBatch(any(), anyOrNull())).thenReturn(MasterActionExecutor.PrepareResult.Preview(insulin = insulin, carbs = 40, bolusId = 7L))
 
     private suspend fun confirmed(times: Int) = verify(executor, times(times)).confirm(any(), any(), any(), any(), any(), anyOrNull(), any())
+
+    @Test
+    fun `the newest backup goes out of the phone and nothing else`() = runBlocking<Unit> {
+        whenever(files.listPreferenceFiles()).thenReturn(mutableListOf(PrefsFile("new.json", "locked", emptyMap()), PrefsFile("old.json", "older", emptyMap())))
+        assertThat(call("kopiut", "{}").isOk()).isTrue()
+        verify(host).share("new.json", "locked")
+    }
+
+    @Test
+    fun `without a backup there is nothing to send`() = runBlocking<Unit> {
+        whenever(files.listPreferenceFiles()).thenReturn(mutableListOf())
+        assertThat(call("kopiut", "{}").isOk()).isFalse()
+        verify(host, never()).share(any(), any())
+    }
 
     @Test
     fun `the page shows and gives the dose that is left after the limits`() = runBlocking {

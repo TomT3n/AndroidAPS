@@ -48,6 +48,7 @@ class ObjectiveProgressTest : TestBase() {
         }
     }
 
+    private val prefs: WebUiPrefs = mock()
     private lateinit var goals: List<Goal>
     private lateinit var sut: ObjectiveProgress
 
@@ -61,7 +62,7 @@ class ObjectiveProgressTest : TestBase() {
         val active: ActivePlugin = mock()
         whenever(active.getPluginsList()).thenReturn(arrayListOf(plugin))
         runBlocking { whenever(clock.ntpTime(any())).thenAnswer { networkTime?.let { SntpClient.NtpResult(true, true, it) } ?: SntpClient.NtpResult(false, true, 0L) } }
-        sut = ObjectiveProgress(active, clock, mock<ReceiverStatusStore>(), rxBus, dateUtil, aapsLogger)
+        sut = ObjectiveProgress(active, clock, mock<ReceiverStatusStore>(), prefs, rxBus, dateUtil, aapsLogger)
     }
 
     private fun name(argument: Any?): String = if (argument is Array<*>) argument.joinToString() else argument.toString()

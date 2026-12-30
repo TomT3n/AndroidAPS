@@ -51,6 +51,13 @@ enum class WebUiBooleanKey(override val key: String, override val defaultValue: 
     /** The points ahead of the last reading, see [HomeForecast]. */
     Forecast("home_forecast"),
 
+    /** The glucose on the screen of the car, and whether it takes the screen back from the music. */
+    CarTile("home_car_tile"),
+    CarHold("home_car_hold", false),
+
+    /** A goal was finished after the last backup. */
+    BackupDue("home_backup_due", false, exportable = false),
+
     /** The app deactivates a pod with a fault, which ends its alarm tone: see [PodGuard]. */
     StopPodTone("home_stop_pod_tone", false),
 

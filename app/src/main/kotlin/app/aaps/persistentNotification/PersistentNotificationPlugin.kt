@@ -9,6 +9,9 @@ import android.content.Intent
 import android.graphics.BitmapFactory
 import androidx.core.app.NotificationCompat
 import androidx.core.app.RemoteInput
+import app.aaps.car.CarTile
+import app.aaps.car.Glance
+import app.aaps.car.GlucoseWidgets
 import app.aaps.core.data.configuration.Constants
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.model.GV
@@ -126,6 +129,8 @@ class PersistentNotificationPlugin(
     private val podReminder: PodReminder,
     private val objectiveProgress: ObjectiveProgress,
     private val forecast: HomeForecast,
+    private val carTile: CarTile,
+    private val widgets: GlucoseWidgets,
     notificationManager: NotificationManager
 ) : PluginBase(
     PluginDescription()
@@ -173,6 +178,7 @@ class PersistentNotificationPlugin(
         newScope.launch { podReminder.watch() }
         newScope.launch { objectiveProgress.watch() }
         newScope.launch { forecast.watch() }
+        newScope.launch { carTile.watch() }
         // A new reading is shown as soon as it is stored. Its arrow and its change follow when they are worked out
         persistenceLayer.observeChanges(GV::class).map { }
             .collectResilient(newScope, aapsLogger, LTag.CORE) { triggerNotificationUpdate() }
@@ -435,6 +441,12 @@ class PersistentNotificationPlugin(
         }
         /// End Android Auto
         post(builder)
+        // Last, and on their own: a fault in a picture must not touch the panel
+        runCatching {
+            val glance = Glance(panelNow.value, panelNow.measuredAt, panelNow.arrow, panelNow.low, panelNow.high, panelNow.readings, dateUtil.now())
+            carTile.show(glance)
+            widgets.show(glance)
+        }.onFailure { aapsLogger.error(LTag.UI, "The car or the widget got no picture", it) }
     }
 
     private fun panelBuilder() = NotificationCompat.Builder(context, notificationHolder.channelID)

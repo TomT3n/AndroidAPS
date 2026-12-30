@@ -35,6 +35,12 @@
     <uses-permission android:name="android.permission.ACCESS_ADSERVICES_ATTRIBUTION" tools:node="remove" />
     <uses-permission android:name="android.permission.ACCESS_ADSERVICES_AD_ID" tools:node="remove" />
 
+    <!-- Android Auto answers here whether the phone is on the screen of a car (CarConnection). -->
+    <queries>
+        <provider android:authorities="androidx.car.app.connection" />
+        <package android:name="com.google.android.projection.gearhead" />
+    </queries>
+
     <application
         android:name="app.aaps.MainApp"
         android:allowBackup="false"
@@ -126,6 +132,28 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
+        </receiver>
+
+        <!-- The glucose on the screen of the car. The service itself lets only Android Auto in. -->
+        <service
+            android:name="app.aaps.car.CarTileService"
+            android:exported="true"
+            android:label="@string/car_tile">
+            <intent-filter>
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+
+        <receiver
+            android:name="app.aaps.car.GlucoseWidget"
+            android:exported="false"
+            android:label="@string/car_tile">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_glucose" />
         </receiver>
 
         <!-- Moved here from :plugins:main together with the class. The service field injects, and a

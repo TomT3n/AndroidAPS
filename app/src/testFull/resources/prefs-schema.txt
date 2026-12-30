@@ -150,6 +150,9 @@ high_temptarget_raises_sensitivity|BooleanKey|true
 higher_ISFrange_weight|DoubleKey|true
 home_alert_standard|WebUiDoubleKey|false
 home_asked_doses|WebUiStringKey|false
+home_backup_due|WebUiBooleanKey|false
+home_car_hold|WebUiBooleanKey|true
+home_car_tile|WebUiBooleanKey|true
 home_check_after_dose|WebUiDoubleKey|true
 home_controller_limits_taken|WebUiBooleanKey|false
 home_design|WebUiStringKey|true

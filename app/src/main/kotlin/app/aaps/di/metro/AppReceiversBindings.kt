@@ -8,6 +8,8 @@ import app.aaps.implementation.receivers.BTReceiver
 import app.aaps.implementation.receivers.ChargingStateReceiver
 import app.aaps.implementation.receivers.NetworkChangeReceiver
 import app.aaps.implementation.receivers.TimeDateOrTZChangeReceiver
+import app.aaps.car.CarTileService
+import app.aaps.car.GlucoseWidget
 import app.aaps.persistentNotification.DummyService
 import app.aaps.receivers.AutoStartReceiver
 import dev.zacsweers.metro.AppScope
@@ -77,6 +79,18 @@ object AppReceiversBindings {
     @IntoMap
     @ClassKey(DummyService::class)
     fun bindDummyService(injector: MembersInjector<DummyService>): MembersInjector<*> = injector
+
+    @Provides
+    @FeatureMemberInjectors
+    @IntoMap
+    @ClassKey(CarTileService::class)
+    fun bindCarTileService(injector: MembersInjector<CarTileService>): MembersInjector<*> = injector
+
+    @Provides
+    @FeatureMemberInjectors
+    @IntoMap
+    @ClassKey(GlucoseWidget::class)
+    fun bindGlucoseWidget(injector: MembersInjector<GlucoseWidget>): MembersInjector<*> = injector
 
     @Provides
     @FeatureMemberInjectors

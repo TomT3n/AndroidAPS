@@ -20,4 +20,5 @@
     <string name="home_page_original">Use the original design</string>
     <string name="report_close">Close</string>
     <string name="report_save">Save as PDF</string>
+    <string name="car_tile">Blood glucose</string>
 </resources>

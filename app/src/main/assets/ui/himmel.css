@@ -160,6 +160,8 @@ nav svg{transition:transform .28s cubic-bezier(.3,1.5,.5,1)}nav>button:active{tr
 /* ===== Fjell: the same page with a landscape in the haze under the sky ===== The nearest one is the ground */
 #fjell{display:none;position:absolute;inset:0;width:100%;height:100%}#app[data-design=FJELL] #fjell{display:block}
 #fjell stop{transition:stop-color .8s}
+/* One landscape for each colour of the sky. Which one goes with which means nothing. They change with the colour, slowly */
+#fjell g{opacity:0;transition:opacity 1.5s ease-in-out}#fjell .f1,#app[data-bg=hoy] #fjell .f2,#app[data-bg=lav] #fjell .f3{opacity:1}#app[data-bg=hoy] #fjell .f1,#app[data-bg=lav] #fjell .f1{opacity:0}
 :root[data-mode=dark]{--f1a:#5B6080;--f1b:#57526F;--f2a:#474864;--f2b:#443F56;--f3a:#3B3C56;--f3b:#2F3246;--f4a:#222938;--f4b:#1D2331}
 :root[data-mode=dark] #app[data-bg=hoy]{--f1a:#806776;--f1b:#745B6C;--f2a:#5E4C60;--f2b:#544459;--f3a:#473D50;--f3b:#343144;--f4a:#242736;--f4b:#1D2331}
 :root[data-mode=dark] #app[data-bg=lav]{--f1a:#83303F;--f1b:#74293A;--f2a:#642436;--f2b:#562033;--f3a:#4C1F30;--f3b:#38202E;--f4a:#251F2C;--f4b:#1D2331}

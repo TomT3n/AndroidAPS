@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
 import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
@@ -46,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.core.app.ActivityCompat
+import androidx.core.content.FileProvider
 import androidx.core.content.IntentCompat
 import androidx.core.net.toUri
 import androidx.fragment.app.FragmentActivity
@@ -166,6 +168,7 @@ import com.google.firebase.crashlytics.FirebaseCrashlytics
 import dev.zacsweers.metro.Inject
 import io.reactivex.rxjava3.disposables.CompositeDisposable
 import java.io.ByteArrayOutputStream
+import java.io.File
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
@@ -692,6 +695,18 @@ class ComposeMainActivity : MetroAppCompatActivity() {
                 filePicker.launch(arrayOf("*/*"))
             }
             return answer.await().let { files -> withContext(Dispatchers.IO) { files.map(::readPicked) } }
+        }
+
+        override suspend fun share(name: String, content: String) {
+            val file = withContext(Dispatchers.IO) {
+                // Only the newest one stays in the cache
+                val folder = File(cacheDir, "backup").apply { deleteRecursively(); mkdirs() }
+                File(folder, name).apply { writeText(content) }
+            }
+            val address = FileProvider.getUriForFile(this@ComposeMainActivity, "$packageName.fileprovider", file)
+            val send = Intent(Intent.ACTION_SEND).setType("application/json").putExtra(Intent.EXTRA_STREAM, address).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            send.clipData = ClipData.newRawUri(name, address)
+            withContext(Dispatchers.Main) { startActivity(Intent.createChooser(send, name)) }
         }
 
         override fun showReport(report: String) = ReportActivity.show(this@ComposeMainActivity, report)

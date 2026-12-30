@@ -123,6 +123,18 @@ class WebUiPrefs(private val preferences: Preferences) {
         get() = preferences.get(WebUiStringKey.SplitPlan)
         set(value) = preferences.put(WebUiStringKey.SplitPlan, value)
 
+    var carTile: Boolean
+        get() = preferences.get(WebUiBooleanKey.CarTile)
+        set(value) = preferences.put(WebUiBooleanKey.CarTile, value)
+
+    var carHold: Boolean
+        get() = preferences.get(WebUiBooleanKey.CarHold)
+        set(value) = preferences.put(WebUiBooleanKey.CarHold, value)
+
+    var backupDue: Boolean
+        get() = preferences.get(WebUiBooleanKey.BackupDue)
+        set(value) = preferences.put(WebUiBooleanKey.BackupDue, value)
+
     var stopTone: Boolean
         get() = preferences.get(WebUiBooleanKey.StopPodTone)
         set(value) = preferences.put(WebUiBooleanKey.StopPodTone, value)

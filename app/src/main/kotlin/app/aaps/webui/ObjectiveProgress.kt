@@ -33,6 +33,7 @@ class ObjectiveProgress(
     private val activePlugin: ActivePlugin,
     private val sntpClient: SntpClient,
     private val receiverStatusStore: ReceiverStatusStore,
+    private val prefs: WebUiPrefs,
     private val rxBus: RxBus,
     private val dateUtil: DateUtil,
     private val aapsLogger: AAPSLogger
@@ -75,7 +76,10 @@ class ObjectiveProgress(
             if (!starts && objective.lasts && !objective.isCompleted(time)) break
             if (starts) objective.startedOn = time
             // A moment ago: a goal counts as finished only after its time
-            else objective.accomplishedOn = dateUtil.now() - 1000
+            else {
+                objective.accomplishedOn = dateUtil.now() - 1000
+                prefs.backupDue = true
+            }
             aapsLogger.info(LTag.CORE, "Goal ${index + 1} ${if (starts) "started" else "finished"} by itself")
             rxBus.send(EventObjectivesUpdateGui())
             rxBus.send(EventSWUpdate(false))

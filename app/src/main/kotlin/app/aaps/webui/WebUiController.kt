@@ -1,5 +1,6 @@
 package app.aaps.webui
 
+import app.aaps.car.CarTile
 import app.aaps.core.data.configuration.Constants
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.HasIDs
@@ -25,6 +26,7 @@ import app.aaps.core.interfaces.logging.AAPSLogger
 import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.logging.UserEntryLogger
 import app.aaps.core.interfaces.maintenance.ImportExportPrefs
+import app.aaps.core.interfaces.maintenance.PrefsFileInfo
 import app.aaps.core.interfaces.notifications.AlarmSound
 import app.aaps.core.interfaces.notifications.NotificationHandle
 import app.aaps.core.interfaces.notifications.NotificationId
@@ -156,6 +158,8 @@ class WebUiController(
     private val ownSounds: OwnSounds,
     private val objectiveProgress: ObjectiveProgress,
     private val forecast: HomeForecast,
+    private val carTile: CarTile,
+    private val backupFiles: PrefsFileInfo,
     private val preferences: Preferences,
     private val rxBus: RxBus,
     private val dateUtil: DateUtil,
@@ -186,6 +190,9 @@ class WebUiController(
 
         /** The files the user chose, with their names. */
         suspend fun pickFiles(): List<PickedFile>
+
+        /** Gives a file to another app that the user picks. */
+        suspend fun share(name: String, content: String)
 
         /** Shows the report, with a button that makes a PDF of it. */
         fun showReport(report: String)
@@ -344,6 +351,14 @@ class WebUiController(
         "panel"    -> togglePanel(a.text("k"))
         "laas"     -> lock(a.text("v"), host)
         "kopi"     -> backup(a.text("p"))
+        "kopiut"   -> shareBackup(host)
+        "bil"      -> {
+            val on = a.getValue("v").jsonPrimitive.boolean
+            if (a.text("k") == "hold") homePrefs.carHold = on else homePrefs.carTile = on
+            carTile.choicesChanged()
+            ok()
+        }
+
         "apne"     -> { withContext(Dispatchers.Main) { host.open(a.text("v")) }; ok() }
         "tillat"   -> { withContext(Dispatchers.Main) { if (a["v"]?.jsonPrimitive?.contentOrNull == "bt") host.turnBluetoothOn() else a["v"]?.jsonPrimitive?.intOrNull?.let { host.requestPermission(it) } ?: host.requestNotificationAccess() }; ok() }
         else       -> no("Ukjent valg: $method")
@@ -1121,7 +1136,16 @@ class WebUiController(
         if (!importExportPrefs.isMasterPasswordCorrect(password)) return no("Passordet er feil.")
         importExportPrefs.prepareExport() ?: return no("Velg mappe for kopier under Systemsjekk først.")
         val result = importExportPrefs.executeExport(password)
-        return if (result.localSuccess == true || result.cloudSuccess == true) ok() else no("Kopien ble ikke lagret.")
+        if (result.localSuccess != true && result.cloudSuccess != true) return no("Kopien ble ikke lagret.")
+        homePrefs.backupDue = false
+        return ok()
+    }
+
+    /** The newest backup, to a place outside the phone that the user picks. It is locked with the master password. */
+    private suspend fun shareBackup(host: Host): JsonObject {
+        val newest = withContext(Dispatchers.IO) { backupFiles.listPreferenceFiles().firstOrNull() } ?: return no("Lag en kopi først.")
+        host.share(newest.name, newest.content)
+        return ok()
     }
 
     // endregion

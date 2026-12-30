@@ -23,4 +23,5 @@
     <string name="settings_unreadable_confirm_title">Starte med tomme innstillinger?</string>
     <string name="settings_unreadable_confirm_text">Filen med de uleselige innstillingene får nytt navn og beholdes. Alle innstillinger tilbakestilles til standardverdiene. Deretter setter du opp AAPS på nytt eller importerer en eksport av innstillingene.</string>
     <string name="settings_unreadable_notification">AAPS kjører ikke. Åpne AAPS for å se hva du skal gjøre.</string>
+    <string name="car_tile">Blodsukker</string>
 </resources>

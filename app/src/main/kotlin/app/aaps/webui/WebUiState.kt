@@ -224,7 +224,8 @@ class WebUiState(
                 put("enkel", homePrefs.panelSimple); put("graf", homePrefs.panelGraph); put("endring", homePrefs.panelChange); put("aktivt", homePrefs.panelActive)
                 put("basal", homePrefs.panelBasal); put("tall", homePrefs.panelNumber); put("laas", homePrefs.panelOnLockScreen)
             }
-            putJsonObject("kopi") { put("mp", importExportPrefs.isMasterPasswordSet()) }
+            putJsonObject("kopi") { put("mp", importExportPrefs.isMasterPasswordSet()); put("ny", homePrefs.backupDue) }
+            putJsonObject("bil") { put("vis", homePrefs.carTile); put("hold", homePrefs.carHold) }
             putJsonArray("sys") {
                 val missing = pluginPermissions.collectMissingPermissions().map { it.permissions.toSet() }.toSet()
                 pluginPermissions.collectAllPermissions().forEach { group -> addJsonObject { put("n", rh.gs(group.rationaleTitle)); put("ok", group.permissions.toSet() !in missing) } }
