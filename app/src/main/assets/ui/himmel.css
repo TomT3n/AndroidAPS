@@ -153,3 +153,5 @@ nav svg{transition:transform .28s cubic-bezier(.3,1.5,.5,1)}nav>button:active{tr
 @container (max-width:350px){#hjem .hero{padding:18px 12px 18px 16px}#hjem .val,#hjem .val.to{font-size:58px}#hjem .hero .u{font-size:12px;margin-bottom:3px}#hjem .hero .u b{font-size:14px}.retn{min-width:62px}}
 /* While a sheet changes its height, what is in it keeps its own */
 #sheet{grid-auto-rows:max-content;align-content:start}
+/* A button that gives insulin or moves the pod never moves itself: a finger may already be on it */
+#sheet.skift:has(#hold)>*{animation-name:inn}

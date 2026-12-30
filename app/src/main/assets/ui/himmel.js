@@ -35,7 +35,7 @@ let linseM='';const linse=()=>{const e=document.querySelector('#hjem .hero');if(
 const rolige=matchMedia('(prefers-reduced-motion:reduce)');
 {let h=0,vindu=0,gar=null;new ResizeObserver(()=>{if(gar)return;const ny=S.offsetHeight,f0=h;h=ny;
   // Not while a finger holds something, and not when the keyboard made the room smaller
-  if(!cur||!S.classList.contains('on')||S.style.transform||holder||rolige.matches||innerHeight!==vindu||performance.now()<vent||Math.abs(ny-f0)<3){vindu=innerHeight;return}
+  if(!cur||!S.classList.contains('on')||S.style.transform||holder||$('hold')||/^(vei|gi|dose|byttsensor|nestedel)/.test(cur)||rolige.matches||innerHeight!==vindu||performance.now()<vent||Math.abs(ny-f0)<3){vindu=innerHeight;return}
   gar=S.animate([{height:f0+'px'},{height:ny+'px'}],{duration:260,easing:'cubic-bezier(.2,.8,.2,1)'});gar.onfinish=gar.oncancel=()=>{gar=null;h=S.offsetHeight}}).observe(S);
 let vent=0;new MutationObserver(()=>{if(S.classList.contains('on')&&!S.dataset.oppe){S.dataset.oppe=1;vent=performance.now()+60}else if(!S.classList.contains('on'))delete S.dataset.oppe}).observe(S,{attributes:true,attributeFilter:['class']})}
 {const f=X.tema;X.tema=v=>document.startViewTransition&&!rolige.matches?void document.startViewTransition(()=>f(v)):f(v)}
