@@ -471,6 +471,32 @@ class O5DoseRecoveryTest : TestBaseWithProfile() {
         verify(ble, times(5)).sendCommand(argThat { this is GetStatusCommand }, any(), any())
     }
 
+    /**
+     * A pod that restarted itself during a bolus can answer with 0x07ff for the pulses that are left, which is no real
+     * number (other projects saw it on real Omnipod 5 pods). The whole bolus must stay counted then: insulin that was
+     * given and is not counted is the worse mistake.
+     */
+    @Test
+    fun `a pod fault with no usable count of the pulses left keeps the whole bolus counted`() = runBlocking<Unit> {
+        useBolusClock()
+        stubBolusDelivery(onStatus = {
+            val answer = ByteArray(24)
+            answer[0] = 2
+            answer[1] = 22
+            answer[3] = 13
+            answer[4] = DeliveryStatus.SUSPENDED.value
+            ByteBuffer.wrap(answer).putShort(5, 0x07ff).put(LAST_SEQUENCE_BYTE, requireNotNull(state.pendingDoseCommand?.sequenceNumber).toByte())
+            state.updateFromAlarmStatusResponse(AlarmStatusResponse(answer))
+            throw IllegalStateException("The pod reported a fault")
+        })
+
+        val result = plugin.deliverTreatment(DetailedBolusInfo().also { it.insulin = 1.0 })
+
+        assertThat(state.isPodKaput).isTrue()
+        assertThat(result.bolusDelivered).isEqualTo(1.0)
+        verifyBlocking(sync, never()) { syncBolusWithPumpId(any(), argThat { cU < 1.0 }, anyOrNull(), any(), any(), any()) }
+    }
+
     @Test
     fun `cancellation stops the estimate and confirms the partial delivery`() = runBlocking<Unit> {
         val clock = useBolusClock()
