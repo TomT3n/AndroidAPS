@@ -38,6 +38,8 @@ class ManifestComponentsTest {
             for (i in 0 until nodes.length) {
                 val element = nodes.item(i) as? Element ?: continue
                 val name = element.getAttribute("android:name").takeIf { it.isNotBlank() } ?: continue
+                // Not a component of the app: the merger takes out one that a library declares
+                if (element.getAttribute("tools:node") == "remove") continue
                 // A leading dot is relative to the manifest package; the merger resolves it. Nothing in
                 // this manifest uses that form, and resolving it here would just duplicate the merger.
                 if (name.startsWith(".")) continue
