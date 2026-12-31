@@ -29,6 +29,18 @@ const niva=()=>P0().alarm||P0().on&&(res()<=5||podh()>=79)?'bad':P0().on&&(res()
 const alarm=a=>/EMPTY/.test(a)?'Podden er tom og har stoppet':/PUMP_EXPIRED|POD_EXPIRED/.test(a)?'Podden er utløpt og har stoppet':/OCCL/.test(a)?'Podden er tilstoppet og har stanset':/ACTIVATION/.test(a)?'Podden ble ikke satt i tide':'Podden har en feil og har stoppet';
 const podv=()=>{const p=P0();return p.alarm?['',alarm(p.alarm)]:!p.on?null:p.susp?['','Podden gir ikke insulin']:podh()>=79?['',`Podden stopper om ${varer(80-podh())}`]:res()<=5?['',`${igjenE()} igjen, nok til ca. ${basalt()} t basal`]:podh()>=72?['w',`Bytt pod. Stopper om ${varer(80-podh())}`]:res()<=10?['w',`${igjenE()} igjen, nok til ca. ${basalt()} t basal`]:null};
 
+// When the insulin stopped, or 0 when that is not known
+const utenFra=()=>nopod()&&N.tb?.f&&N.basalNaa<.005?N.tb.f:0,utenT=()=>utenFra()?`Ingen basal siden ${dag(utenFra())}`:'Du får ingen basal';
+
+// ---------- high for a long time ----------
+// 13.9 is where the guides for a pump say: look for the reason, and measure ketones. A leak or a bent cannula gives no alarm on the pod
+const HOYT=13.9,hoytTid=()=>{const b=bg();if(!b||gml()||b.v<HOYT||b.d<=-.3)return 0;let s=0;for(let k=0,h=0;k<N.pts.length&&h<4;k++)if(N.pts[k]==null)h++;else if(N.pts[k]<HOYT)break;else{h=0;s=k}return s/12};
+
+// ---------- can the alarms be heard ----------
+const RINGT={NOTIFICATIONS:['Varslene er slått av i telefonen','varsler'],DO_NOT_DISTURB:['Ikke forstyrr stopper alarmene','ikkeforstyrr'],VOLUME:['Alarmvolumet er null','volum']};
+const tlfknapp=([t,v],w)=>`<button class="note ${w||''}" data-act="apne" data-v="${v}">${ic('mute')}<span class="g">${t}</span>${ic('right')}</button>`;
+const ringlinje=()=>{const r=RINGT[N.ring];return !r||N.altstille||N.ring!=='NOTIFICATIONS'&&/Vibrer|Stille/.test(N.snd)?'':tlfknapp(r)};
+
 // ---------- sensor ----------
 const Sh=()=>N.sen.start?(naa()-N.sen.start)/36e5:null,varm=()=>N.sen.start&&naa()-N.sen.start<30*6e4;
 const KILDE={konto:['Dexcom-konto','Henter tallet over nett'],direkte:['Direkte fra sensoren','Bluetooth, uten Dexcom-appen'],varsel:['Dexcom-appen','Leser tallet fra varselet']};

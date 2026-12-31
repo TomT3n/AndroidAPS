@@ -19,6 +19,7 @@ import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationLevel
 import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.plugin.ActivePlugin
+import app.aaps.core.interfaces.plugin.PermissionGroup
 import app.aaps.core.interfaces.plugin.PluginPermissions
 import app.aaps.core.interfaces.profile.Profile
 import app.aaps.core.interfaces.profile.ProfileFunction
@@ -87,6 +88,7 @@ class WebUiState(
     private val iconSwitcher: AppIconSwitcher,
     private val homePrefs: WebUiPrefs,
     private val sources: WebUiSources,
+    private val alarmReach: AlarmReach,
     private val hardLimits: HardLimits,
     private val preferences: Preferences,
     private val config: Config,
@@ -154,7 +156,7 @@ class WebUiState(
                 put("v", mmol(target.lowTarget))
                 put("u", target.end)
             }
-            putOrNull("tb", persistenceLayer.getTemporaryBasalActiveAt(now)) { basal -> put("u", basal.end) }
+            putOrNull("tb", persistenceLayer.getTemporaryBasalActiveAt(now)) { basal -> put("f", basal.timestamp); put("u", basal.end) }
             putJsonObject("ttp") { TARGETS.forEach { (reason, value) -> putJsonArray(reason) { add(value.first); add(value.second) } } }
             putPod(job)
             putSensor()
@@ -192,6 +194,9 @@ class WebUiState(
             }
             putSuggestion(mode.mode, now)
             put("snd", alertSettings.quickChoice(now))
+            put("dnd", preferences.get(BooleanKey.AlertOverrideDoNotDisturb))
+            put("ring", alarmReach.blocked()?.name)
+            put("svak", alarmReach.isQuiet())
             put("altstille", alertSettings.phoneSilentUntil(now))
             put("podstille", alertSettings.podSilentUntil(now))
             putJsonObject("podvakt") { put("tone", homePrefs.stopTone); put("for", homePrefs.stopBeforeAlarm) }
@@ -231,7 +236,7 @@ class WebUiState(
             putJsonObject("bil") { put("vis", homePrefs.carTile); put("hold", homePrefs.carHold) }
             putJsonArray("sys") {
                 val missing = pluginPermissions.collectMissingPermissions().map { it.permissions.toSet() }.toSet()
-                pluginPermissions.collectAllPermissions().forEach { group -> addJsonObject { put("n", rh.gs(group.rationaleTitle)); put("ok", group.permissions.toSet() !in missing) } }
+                pluginPermissions.collectAllPermissions().forEach { group -> addJsonObject { put("n", rh.gs(group.rationaleTitle)); put("ok", group.permissions.toSet() !in missing); put("v", needed(group)) } }
             }
             put("autosens", preferences.get(BooleanKey.ApsUseAutosens))
             putOrNull("run", loop.lastRun) { run ->
@@ -417,6 +422,9 @@ class WebUiState(
             addJsonObject { put("i", row.id); put("k", row.kind); put("t", row.time); put("a", WebUiRules.round2(row.amount)); put("x", row.text.orEmpty()); row.asked?.let { asked -> put("bedt", WebUiRules.round2(asked.units)); put("stopp", asked.stopped) } }
         }
     }
+
+    /** Without it an alarm can fail to come, or the pod and the sensor cannot be reached. The folder has its own reminder. */
+    private fun needed(group: PermissionGroup): Boolean = !group.optional && !group.alwaysShowAction
 
     private fun mmol(mgdl: Double): Double = inMmol(mgdl)
 

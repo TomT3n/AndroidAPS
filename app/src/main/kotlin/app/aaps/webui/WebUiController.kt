@@ -144,6 +144,7 @@ class WebUiController(
     private val alerts: Alerts,
     private val alertSettings: WebUiAlerts,
     private val sources: WebUiSources,
+    private val alarmReach: AlarmReach,
     private val foodTable: FoodTable,
     private val reports: Reports,
     private val insulinManager: InsulinManager,
@@ -229,7 +230,7 @@ class WebUiController(
         rxBus.toFlow(EventQueueChanged::class).map { },
         rxBus.toFlow(EventLoopUpdateGui::class).map { },
         bolusProgressData.state.map { }, splitDose.plan.map { }, notificationManager.notifications.map { }, alerts.choices.map { }, alerts.pauses.map { }, alerts.sounds.map { }, alerts.signals.map { }, alerts.night.map { },
-        profileRepository.revision.map { }, job.map { }, refresh.map { }, sources.bluetoothChanges()
+        profileRepository.revision.map { }, job.map { }, refresh.map { }, sources.bluetoothChanges(), alarmReach.changes()
     ).onStart { aapsLogger.quietly("first values") { takeControllerLimits(); alertSettings.takeNewDefaults(ownSounds.all()) }; keepMonths() }.sample(PACE_MS.milliseconds).conflate().mapNotNull { aapsLogger.quietly("state") { WebUiRules.validJson(state.build(job.value).toString()) } }
 
     private fun changed() { refresh.value++ }
@@ -302,6 +303,7 @@ class WebUiController(
         "byttsensor" -> switchToSecondSensor()
         "share"    -> share(a)
         "lyd"      -> { alertSettings.setQuickChoice(a.text("v")); ok() }
+        "dnd"      -> { useOwnSettings(); preferences.put(BooleanKey.AlertOverrideDoNotDisturb, a.getValue("v").jsonPrimitive.boolean); ok() }
         "altstille" -> silenceEverything(a.int("t"), a.text("d"))
         "podvakt"  -> {
             val on = a.getValue("v").jsonPrimitive.boolean

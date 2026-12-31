@@ -27,6 +27,7 @@ import app.aaps.core.interfaces.insulin.InsulinManager
 import app.aaps.core.interfaces.iob.IobCobCalculator
 import app.aaps.core.interfaces.notifications.NotificationManager
 import app.aaps.core.interfaces.plugin.ActivePlugin
+import app.aaps.core.interfaces.plugin.PermissionGroup
 import app.aaps.core.interfaces.plugin.PluginPermissions
 import app.aaps.core.interfaces.profile.EffectiveProfile
 import app.aaps.core.interfaces.profile.ProfileFunction
@@ -38,6 +39,7 @@ import app.aaps.core.interfaces.pump.PumpInsulin
 import app.aaps.core.interfaces.pump.PumpWithConcentration
 import app.aaps.core.interfaces.ui.AppIcon
 import app.aaps.core.interfaces.ui.AppIconSwitcher
+import app.aaps.core.interfaces.resources.TextResolver
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.interfaces.utils.HardLimits
 import app.aaps.core.keys.DoubleKey
@@ -52,6 +54,7 @@ import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
@@ -155,11 +158,18 @@ class WebUiStateTest : TestBase() {
         whenever(dateUtil.now()).thenReturn(now)
         val split: SplitDose = mock()
         whenever(split.plan).thenReturn(MutableStateFlow(null))
+        val reach: AlarmReach = mock()
+        val battery = PermissionGroup(listOf("battery"), TextRef.Literal("Batteri"), TextRef.Literal(""), special = true)
+        val overlay = PermissionGroup(listOf("overlay"), TextRef.Literal("Over andre"), TextRef.Literal(""), optional = true)
+        whenever(permissions.collectAllPermissions()).thenReturn(listOf(battery, overlay))
+        whenever(permissions.collectMissingPermissions()).thenReturn(listOf(battery, overlay))
+        val names: TextResolver = mock()
+        whenever(names.gs(any<TextRef>())).thenReturn("Tillatelse")
         val sut = WebUiState(
             persistenceLayer = persistence, iobCobCalculator = iob, glucoseStatusProvider = mock(), trendCalculator = mock(), profileFunction = profiles, profileRepository = repository, loop = loop,
             activePlugin = active, commandQueue = mock(), bolusProgressData = progress, splitDose = split, notificationManager = messages, alertSettings = alertRows, alerts = alerts, ownSounds = mock(), insulinManager = insulins, importExportPrefs = mock(),
-            pluginPermissions = permissions, objectives = objectives, objectiveProgress = mock(), forecast = mock(), iconSwitcher = icons, homePrefs = home, sources = sources, hardLimits = limits, preferences = preferences, config = config,
-            dateUtil = dateUtil, rh = mock(), podControls = setOf(pod)
+            pluginPermissions = permissions, objectives = objectives, objectiveProgress = mock(), forecast = mock(), iconSwitcher = icons, homePrefs = home, sources = sources, alarmReach = reach, hardLimits = limits, preferences = preferences, config = config,
+            dateUtil = dateUtil, rh = names, podControls = setOf(pod)
         )
 
         val state = sut.build(null)
@@ -182,6 +192,9 @@ class WebUiStateTest : TestBase() {
         assertThat(ratios.map { it.jsonArray[0].jsonPrimitive.int }).containsExactly(0, 360).inOrder()
         assertThat(state.getValue("pod").jsonObject.getValue("res")).isEqualTo(JsonNull)
         assertThat(state.getValue("pct").jsonPrimitive.int).isEqualTo(100)
+        assertThat(state.getValue("ring")).isEqualTo(JsonNull)
+        // Only a permission that an alarm or the connection needs is told on the home page
+        assertThat(state.getValue("sys").jsonArray.map { it.jsonObject.getValue("v").jsonPrimitive.boolean }).containsExactly(true, false).inOrder()
         listOf("bolus", "tt", "tb", "plan").forEach { assertThat(state.getValue(it)).isEqualTo(JsonNull) }
 
         // What runs now has to reach the page. In v6 it did not: a null was written over each of these
@@ -192,7 +205,10 @@ class WebUiStateTest : TestBase() {
         whenever(persistence.getTemporaryTargetActiveAt(any())).thenReturn(TT(timestamp = now, reason = TT.Reason.ACTIVITY, highTarget = 144.0, lowTarget = 144.0, duration = hour))
         whenever(persistence.getTemporaryBasalActiveAt(any())).thenReturn(TB(timestamp = now, type = TB.Type.NORMAL, isAbsolute = true, rate = 0.0, duration = hour))
         whenever(pod.info()).thenReturn(PodInfo(true, now - 38 * hour, null, now - minute, null, false, PodStep.COMPLETE, UncertainDose(2.0, now), true, true, false))
+        whenever(reach.blocked()).thenReturn(AlarmBlock.DO_NOT_DISTURB)
         val running = sut.build(null)
+        assertThat(running.getValue("ring").jsonPrimitive.content).isEqualTo("DO_NOT_DISTURB")
+        assertThat(running.getValue("tb").jsonObject.getValue("f").jsonPrimitive.long).isEqualTo(now)
         assertThat(running.getValue("bolus").jsonObject.getValue("g").jsonPrimitive.double).isEqualTo(1.25)
         assertThat(running.getValue("bolus").jsonObject.getValue("a").jsonPrimitive.double).isEqualTo(3.0)
         assertThat(running.getValue("tt").jsonObject.getValue("v").jsonPrimitive.double).isEqualTo(8.0)

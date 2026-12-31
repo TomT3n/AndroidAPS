@@ -81,7 +81,7 @@ class WebUiControllerTest : TestBase() {
     private fun controller(pods: Set<PodControl>) = WebUiController(
         state = mock(), executor = executor, bolusWizard = { mock() }, persistenceLayer = persistence, iobCobCalculator = mock(), profileFunction = profiles, profileRepository = mock(), profileUtil = mock(),
         loop = mock(), commandQueue = queue, bolusProgressData = progress, splitDose = split, activePlugin = mock(), notificationManager = mock(), alerts = mock(), alertSettings = mock(),
-        sources = sources, foodTable = mock(), reports = mock(), insulinManager = mock(), importExportPrefs = mock(), iconSwitcher = mock(), homePrefs = prefs, uel = mock(),
+        sources = sources, alarmReach = mock(), foodTable = mock(), reports = mock(), insulinManager = mock(), importExportPrefs = mock(), iconSwitcher = mock(), homePrefs = prefs, uel = mock(),
         panel = mock(), podGuard = mock(), podReminder = reminder, ownSounds = mock(), objectiveProgress = mock(), forecast = mock(), carTile = mock(), backupFiles = files, preferences = settings, rxBus = mock(), dateUtil = dateUtil, aapsLogger = aapsLogger, appScope = CoroutineScope(Dispatchers.Default), podControls = pods
     )
 
