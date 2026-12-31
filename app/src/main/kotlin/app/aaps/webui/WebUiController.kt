@@ -868,10 +868,10 @@ class WebUiController(
         appScope.launch {
             job.value = try {
                 val result = step()
-                PodJob(kind, if (result.success) "ok" else "err", started, result.message)
+                PodJob(kind, if (result.success) "ok" else "err", started, WebUiRules.podError(result.message))
             } catch (e: Exception) {
                 aapsLogger.error(LTag.PUMP, "Pod step $kind failed", e)
-                PodJob(kind, "err", started, e.message.orEmpty())
+                PodJob(kind, "err", started, WebUiRules.podError(e.message.orEmpty()))
             }
         }
         return ok()

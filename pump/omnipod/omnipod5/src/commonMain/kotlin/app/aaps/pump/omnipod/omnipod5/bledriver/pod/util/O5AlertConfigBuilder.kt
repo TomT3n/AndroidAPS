@@ -106,4 +106,4 @@ fun Preferences.podIsSilent(): Boolean = get(OmnipodLongNonPreferenceKey.PodSile
 fun Preferences.podBeeps(key: OmnipodBooleanPreferenceKey): Boolean = get(key) && !podIsSilent()
 
 /** The sound of a reminder. A silent one still runs, and the phone still shows it. */
-fun Preferences.podAlertBeep(): BeepType = if (podIsSilent()) BeepType.SILENT else BeepType.FOUR_TIMES_BIP_BEEP
+fun Preferences.podAlertBeep(): BeepType = if (podIsSilent()) BeepType.SILENT_ALERT else BeepType.FOUR_TIMES_BIP_BEEP

@@ -104,6 +104,9 @@ internal class O5PodActivation(
             }
             if (podStateManager.ltk == null) {
                 podStep { bleManager.pairNewPod(it) }
+            } else {
+                // A new try after a failed step. The link may be gone since then, and the first commands need it.
+                connect()
             }
 
             if (podStateManager.activationProgress.isBefore(ActivationProgress.GOT_POD_VERSION)) {
@@ -230,6 +233,9 @@ internal class O5PodActivation(
     suspend fun insertCannula(): PumpEnactResult {
         bleManager.isActivationRunning = true
         return try {
+            // The user puts the pod on before this part, and this can be a new try. The link may be gone since then.
+            if (podStateManager.activationProgress.isBefore(ActivationProgress.INSERTING_CANNULA)) connect()
+
             if (podStateManager.activationProgress.isBefore(ActivationProgress.PROGRAMMED_BASAL)) {
                 val profile = pumpSync.expectedPumpState().profile ?: throw IllegalStateException("No profile set")
                 val basalProgram = mapProfileToBasalProgram(profile, PumpType.OMNIPOD_5)

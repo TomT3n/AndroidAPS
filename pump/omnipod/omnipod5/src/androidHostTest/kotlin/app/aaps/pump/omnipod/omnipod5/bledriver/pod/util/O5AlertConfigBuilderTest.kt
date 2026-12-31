@@ -81,7 +81,7 @@ class O5AlertConfigBuilderTest {
         alertsOfAPodWith(hoursLeft = 60)
         whenever(preferences.get(OmnipodLongNonPreferenceKey.PodSilentUntil)).thenReturn(System.currentTimeMillis() + 3_600_000L)
         val silent = buildO5ExpirationAlerts(podStateManager, preferences, mock<AAPSLogger>()).map { it.encoded }
-        assertThat(silent.map { it[5] }.toSet()).containsExactly(BeepType.SILENT.value)
+        assertThat(silent.map { it[5] }.toSet()).containsExactly(BeepType.SILENT_ALERT.value)
         assertThat(silent.all { it[0].toInt() and 0x08 != 0 }).isTrue()
 
         whenever(preferences.get(OmnipodLongNonPreferenceKey.PodSilentUntil)).thenReturn(System.currentTimeMillis() - 1L)

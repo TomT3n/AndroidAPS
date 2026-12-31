@@ -102,6 +102,29 @@ internal class O5PodActivationTest {
         verify(bleManager, never()).pairNewPod(any())
     }
 
+    /** A pod refused a command, the link was closed, and "try again" could then never send anything. */
+    @Test
+    fun `a new try opens the link before its first command`() {
+        val state = InMemoryO5PodStateManager().also {
+            it.podId = 12345L
+            it.ltk = ByteArray(16)
+            it.activationProgress = ActivationProgress.SET_UNIQUE_ID
+        }
+        val activation = O5PodActivation(
+            bleManager, state, mock<Preferences>(), rh, history, pumpSync, mock<NotificationManager>(), { enactResult }, mock<AAPSLogger>(), TestO5Clock()
+        )
+        whenever(bleManager.connect(any(), any())).thenPlay(Observable.empty<PodEvent>())
+        whenever(bleManager.sendCommand(any(), any(), any())).thenPlay(Observable.error(IllegalStateException("refused")))
+
+        runBlocking { activation.initializePod() }
+        inOrder(bleManager) {
+            verify(bleManager).connect(any(), any())
+            verify(bleManager).sendCommand(any(), any(), any())
+        }
+        verify(bleManager, never()).pairNewPod(any())
+        assertThat(state.activationProgress.isBefore(ActivationProgress.PRIMING)).isTrue()
+    }
+
     @Test
     fun `pairing clears the running mark when it throws`() {
         whenever(podStateManager.ltk).thenReturn(null)

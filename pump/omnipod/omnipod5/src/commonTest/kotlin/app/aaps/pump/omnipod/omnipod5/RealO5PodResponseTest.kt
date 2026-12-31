@@ -228,6 +228,16 @@ class RealO5PodResponseTest {
     }
 
     @Test
+    fun `a NAK to a reminder that is on and has beep 0`() {
+        // During the activation, with the sound of the pod turned off. After the sound was on again the same pod took it.
+        val response = ResponseUtil.parseResponse(bytes("0603070003")) as NakResponse
+
+        assertEquals(NakErrorType.ILLEGAL_PARAM, response.nakErrorType)
+        assertEquals(AlarmType.NONE, response.alarmType)
+        assertEquals(PodStatus.UID_SET, response.podStatus)
+    }
+
+    @Test
     fun `a temp basal sent while another one runs is a fault and no NAK`() {
         // The driver cancels a running temp basal before it sends a new one. A test build left the cancel out: the pod
         // did not refuse the command, it stopped for good with fault 0x31. The last status answer before it:

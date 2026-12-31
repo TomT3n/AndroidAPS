@@ -71,6 +71,7 @@ class StopDeliveryCommand private constructor(
         override fun buildCommand(): StopDeliveryCommand {
             requireNotNull(deliveryType) { "deliveryType can not be null" }
             requireNotNull(beepType) { "beepType can not be null" }
+            require(beepType != BeepType.SILENT_ALERT) { "A pod can stop with a fault when a stop of delivery has this beepType" }
 
             return StopDeliveryCommand(
                 uniqueId!!,

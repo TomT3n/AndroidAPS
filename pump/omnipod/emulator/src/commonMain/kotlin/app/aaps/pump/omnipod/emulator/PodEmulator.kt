@@ -295,7 +295,11 @@ class PodEmulator(
                 for (slot in s.alertMinutes.indices) if (mask and (1 shl slot) != 0) s.alertMinutes[slot] = 0
             }
 
-            CMD_PROGRAM_ALERTS -> programAlerts(first.body)
+            CMD_PROGRAM_ALERTS -> {
+                // A real Omnipod 5 pod refused a reminder that was on with beep 0 (2026-12-31, during the activation).
+                if (hasActiveAlertWithoutSound(first.body)) return nak(NAK_ILLEGAL_PARAM)
+                programAlerts(first.body)
+            }
             CMD_PROGRAM_BEEPS  -> s.beepCommands++
             CMD_DEACTIVATE     -> {
                 // UNVERIFIED: the answer of a pod whose activation took too long.
@@ -325,6 +329,9 @@ class PodEmulator(
      * bytes 2 and 3. The timers of [TIMER_SLOTS] and the low reservoir alert fire by themselves: see [settleAlerts] and
      * [fireLowReservoirAt].
      */
+    private fun hasActiveAlertWithoutSound(body: ByteArray): Boolean =
+        (NONCE_SIZE..body.size - ALERT_SIZE step ALERT_SIZE).any { at -> body[at].toInt() and 0x08 != 0 && body[at + ALERT_SIZE - 1].toInt() == 0 }
+
     private fun programAlerts(body: ByteArray) {
         var at = NONCE_SIZE
         while (at + ALERT_SIZE <= body.size) {

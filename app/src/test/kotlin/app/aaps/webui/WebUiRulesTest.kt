@@ -153,4 +153,13 @@ class WebUiRulesTest {
         assertThat(WebUiRules.spread(listOf(listOf(120, 130, 140)), 10)).isEmpty()
         assertThat(WebUiRules.spread(emptyList(), 10)).isEmpty()
     }
+
+    @Test
+    fun `a refusal of the pod is told in a few words, and other errors lose the names of the code`() {
+        assertThat(WebUiRules.podError("Feil: app.aaps.pump.omnipod.common.bledriver.comm.exceptions.MessageIOException: Could not read response: CommandReceiveError(msg=Pod rejected command or reported a fault: NakResponse{messageType=6, messageLength=3, nakErrorType=ILLEGAL_PARAM, alarmType=NONE})"))
+            .isEqualTo("Podden avviste en innstilling (ILLEGAL_PARAM). Prøv igjen.")
+        assertThat(WebUiRules.podError("Feil: app.aaps.pump.ScanException: No pod found")).isEqualTo("Feil: No pod found")
+        assertThat(WebUiRules.podError("Podden er tilstoppet.")).isEqualTo("Podden er tilstoppet.")
+        assertThat(WebUiRules.podError("")).isEmpty()
+    }
 }

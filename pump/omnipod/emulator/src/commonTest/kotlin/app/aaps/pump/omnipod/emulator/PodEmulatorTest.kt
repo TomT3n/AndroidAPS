@@ -334,6 +334,17 @@ class PodEmulatorTest {
     }
 
     @Test
+    fun `a reminder that is on needs a beep the pod takes, also when it is silent`() {
+        activate()
+        assertTrue(send(lowReservoirAlert(units = 20, beep = BeepType.SILENT)) is NakResponse)
+        assertFalse(emulator.state.alertEnabled[AlertType.LOW_RESERVOIR.index.toInt()])
+
+        assertTrue(send(lowReservoirAlert(units = 20, beep = BeepType.SILENT_ALERT)) is DefaultStatusResponse)
+        assertTrue(emulator.state.alertEnabled[AlertType.LOW_RESERVOIR.index.toInt()])
+        assertTrue(send(lowReservoirAlert(units = 20, enabled = false, beep = BeepType.SILENT)) is DefaultStatusResponse)
+    }
+
+    @Test
     fun `the pod keeps the alerts the controller programs`() {
         activate()
         fun lowReservoir(enabled: Boolean, units: Int) = ProgramAlertsCommand.Builder().setUniqueId(ID).setSequenceNumber(next()).setNonce(NONCE)
@@ -1021,13 +1032,13 @@ class PodEmulatorTest {
             )
         ).build()
 
-    private fun lowReservoirAlert(units: Int, enabled: Boolean = true) = ProgramAlertsCommand.Builder()
+    private fun lowReservoirAlert(units: Int, enabled: Boolean = true, beep: BeepType = BeepType.FOUR_TIMES_BIP_BEEP) = ProgramAlertsCommand.Builder()
         .setUniqueId(ID).setSequenceNumber(next()).setNonce(NONCE)
         .setAlertConfigurations(
             listOf(
                 AlertConfiguration(
                     AlertType.LOW_RESERVOIR, enabled = enabled, durationInMinutes = 0, autoOff = false,
-                    AlertTrigger.ReservoirVolumeTrigger((units * 10).toShort()), BeepType.FOUR_TIMES_BIP_BEEP, BeepRepetitionType.XXX
+                    AlertTrigger.ReservoirVolumeTrigger((units * 10).toShort()), beep, BeepRepetitionType.XXX
                 )
             )
         ).build()

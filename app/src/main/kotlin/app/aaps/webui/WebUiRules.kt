@@ -10,6 +10,13 @@ import kotlin.math.roundToInt
 /** The rules of the home page that need no Android class, so they are tested on their own. */
 object WebUiRules {
 
+    private val REFUSED = Regex("NakResponse\\{.*?nakErrorType=(\\w+)", RegexOption.DOT_MATCHES_ALL)
+    private val CLASS_NAME = Regex("(?:[a-z]\\w*\\.){2,}\\w+(?::\\s*)?")
+
+    /** The reason a step of the pod change failed, without the names of the code. The log keeps the whole text. */
+    fun podError(text: String): String =
+        REFUSED.find(text)?.let { "Podden avviste en innstilling (${it.groupValues[1]}). Prøv igjen." } ?: text.replace(CLASS_NAME, "").trim()
+
     /**
      * How far apart the predicted lines are at each of the next [count] times, so the page can show that nobody knows the
      * future. The first value of a line is the reading itself. A line that ends early stays at its last value. With only
