@@ -111,6 +111,7 @@
     <string name="omnipod_common_alert_expiration_advisory">Pod will expire soon</string>
     <string name="omnipod_common_alert_shutdown_imminent">Shutdown is imminent</string>
     <string name="omnipod_common_alert_low_reservoir">Low Reservoir</string>
+    <string name="omnipod_common_alert_low_reservoir_text" comment="%1$d=units of insulin, the limit the user set. Example: Less than 20 U left in the Pod">Less than %1$d U left in the Pod</string>
     <string name="omnipod_common_alert_unknown_alert">Unknown Alert</string>
 
     <!-- Omnipod - Alert kinds (Dash and Omnipod 5) -->

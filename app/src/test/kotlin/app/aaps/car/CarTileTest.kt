@@ -104,6 +104,17 @@ class CarTileTest {
     }
 
     @Test
+    fun `a pod that beeps waits in the car too, also when the phone is silent about it`() {
+        val pod = Alert(CoreAlert.CHECK_BG, "pod", AlertSeverity.WARNING, TextRef.Literal("pod"), raisedAt = now, answeredByAction = true)
+        active.value = listOf(pod)
+        whenever(alerts.nightChoice(any(), any())).thenReturn(AlertChoice.SILENT)
+        assertThat(CarTile.waiting(alerts, now)?.key).isEqualTo("pod")
+        assertThat(pod.canDismiss).isTrue()
+        whenever(alerts.nightChoice(any(), any())).thenReturn(AlertChoice.OFF)
+        assertThat(CarTile.waiting(alerts, now)).isNull()
+    }
+
+    @Test
     fun `what is answered, silent or only information does not take the screen`() {
         active.value = listOf(alert("info", AlertSeverity.INFO))
         assertThat(CarTile.waiting(alerts, now)).isNull()

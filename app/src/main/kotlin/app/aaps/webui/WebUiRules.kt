@@ -105,6 +105,7 @@ object WebUiRules {
     /** What stays in the pod, and how long before its end it is stopped, when the user wants no alarm tone. */
     const val POD_LAST_UNITS = 0.5
     private const val POD_END_MARGIN_MS = 10 * MINUTE_MS
+    private const val POD_LIFE_HOURS = 72
     const val POD_CHECK_MS = 10 * MINUTE_MS
 
     /** A working pod is so near its end that it would soon start its alarm. */
@@ -122,6 +123,29 @@ object WebUiRules {
         val left = activatedAt?.let { it + POD_END_MS - now } ?: return byInsulin
         val byTime = if (left <= 20 * MINUTE_MS) MINUTE_MS else minOf(POD_CHECK_MS, left - 20 * MINUTE_MS)
         return maxOf(MINUTE_MS, minOf(byInsulin, byTime))
+    }
+
+    /**
+     * When the pod is expected to beep next after [info] was read, so that the phone can read it then and show why. Null when that
+     * is not known. The clock of the pod counts whole minutes, so it is asked a moment later.
+     *
+     * @param before what was left at the read before [info]: a dose can take the pod under [limit] a moment before it notices.
+     */
+    fun podBeepsAt(info: PodInfo, beeps: Map<PodBeep, Boolean>, limit: Int, basal: Double, reminderHours: Int, before: Double?): Long? {
+        val times = buildList {
+            info.activatedAt?.let { start ->
+                if (beeps[PodBeep.EXPIRY_REMINDER] == true) add(start + (POD_LIFE_HOURS - reminderHours) * 3_600_000L)
+                if (beeps[PodBeep.EXPIRY] == true) { add(start + POD_LIFE_HOURS * 3_600_000L); add(start + POD_END_MS - 3_600_000L) }
+            }
+        }.map { it + MINUTE_MS }.filter { it > info.lastContact }
+        val left = info.reservoir
+        val byInsulin = when {
+            beeps[PodBeep.LOW_RESERVOIR] != true || left == null -> null
+            left > limit                                         -> if (basal <= 0.0) null else info.lastContact + maxOf(2 * MINUTE_MS, ((left - limit) / basal * 3_600_000).toLong() + MINUTE_MS)
+            before != null && before > limit && !info.hasActiveAlerts -> info.lastContact + MINUTE_MS + 10_000L
+            else                                                 -> null
+        }
+        return (times + listOfNotNull(byInsulin)).minOrNull()
     }
 
     /** The wait after [failures] tries with no answer: short at first, then up to 10 minutes. */

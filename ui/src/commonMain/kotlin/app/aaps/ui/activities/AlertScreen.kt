@@ -120,7 +120,7 @@ fun AlertScreen(
         },
         glucose = shown,
         // A fault that lasts has none: it is silenced, or its cause is dealt with
-        onDismiss = if (alert.canDismiss) {
+        onDismiss = if (alert.canDismiss && !alert.answeredByAction) {
             {
                 uel.log(Action.ERROR_DIALOG_OK, Sources.Unknown)
                 alerts.dismiss(source, key)
@@ -135,6 +135,7 @@ fun AlertScreen(
         actionRunning = (source to key) in acting,
         // One tap: silenced on this phone for that long, and closed (decided 2026-11-26)
         silenceLengths = when {
+            alert.answeredByAction -> emptyList()
             lasts         -> Alerts.silenceLengths(alert.kind)
             alert.canMute -> listOf(UiInteraction.MUTE_MINUTES)
             // Its own action is already the delay, as of the "time to eat" timer

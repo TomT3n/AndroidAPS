@@ -50,7 +50,9 @@
     <string name="omnipod_common_alert_kind_delivery_not_confirmed">Dosen er ikke bekreftet</string>
     <string name="omnipod_common_alert_kind_time_difference">Klokken i podden er feil</string>
     <string name="omnipod_common_alert_kind_certificate_missing">Pod-sertifikatet mangler</string>
-    <string name="omnipod_common_alert_action_silence">Stopp varselet på podden</string>
+    <string name="omnipod_common_alert_action_silence">Mottatt</string>
+    <string name="omnipod_common_alert_low_reservoir">Lite insulin i podden</string>
+    <string name="omnipod_common_alert_low_reservoir_text">Under %1$d enheter igjen</string>
     <string name="omnipod_common_alert_delivery_suspended">Insulinet er stoppet</string>
     <string name="alarm_channel_bell">Klokke</string>
     <string name="alarm_channel_marimba">Marimba</string>

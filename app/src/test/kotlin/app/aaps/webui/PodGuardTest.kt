@@ -122,6 +122,48 @@ class PodGuardTest : TestBase() {
     /** What the listener was given to call when the pod sends its signal. */
     private fun signal(): () -> Unit = argumentCaptor<() -> Unit>().also { verify(listener).listen(any(), it.capture()) }.firstValue
 
+    private fun podBeeps(vararg on: PodBeep) {
+        whenever(pod.beeps()).thenReturn(on.associateWith { true })
+        whenever(pod.lowReservoirUnits).thenReturn(20)
+        whenever(pod.reminderHoursBeforeExpiry).thenReturn(4)
+        whenever(pod.basalRate()).thenReturn(1.0)
+    }
+
+    @Test
+    fun `without a choice the pod is read when it is about to beep, and never stopped`() = runBlocking<Unit> {
+        podBeeps(PodBeep.LOW_RESERVOIR)
+        podIs(20.5)
+        assertThat(sut.check()).isEqualTo(now + 31 * minute)
+        verify(queue, never()).readStatus(any())
+
+        podIs(20.5, contact = now - 31 * minute)
+        whenever(queue.readStatus(any())).thenAnswer { podIs(19.9, contact = now + 1); mock<PumpEnactResult>() }
+        // The pod may need a moment more to notice
+        assertThat(sut.check()).isEqualTo(now + 70_000)
+        verify(queue).readStatus(any())
+        verify(pod, never()).deactivate()
+    }
+
+    @Test
+    fun `a pod that is long under the limit is not read more often`() = runBlocking<Unit> {
+        podBeeps(PodBeep.LOW_RESERVOIR)
+        podIs(17.0)
+        assertThat(sut.check()).isNull()
+    }
+
+    @Test
+    fun `the pod is read when its time beeps come`() = runBlocking<Unit> {
+        podBeeps(PodBeep.EXPIRY_REMINDER, PodBeep.EXPIRY)
+        podIs(null, age = 60 * hour)
+        assertThat(sut.check()).isEqualTo(now + 8 * hour + minute)
+        podIs(null, age = 70 * hour)
+        assertThat(sut.check()).isEqualTo(now + 2 * hour + minute)
+        podIs(null, age = 73 * hour)
+        assertThat(sut.check()).isEqualTo(now + 6 * hour + minute)
+        podIs(null, age = 79 * hour + 5 * minute)
+        assertThat(sut.check()).isNull()
+    }
+
     @Test
     fun `the fault signal is listened for only with the choice for it, and only for a pod that works`() = runBlocking {
         whenever(pod.faultSignal()).thenReturn("id")

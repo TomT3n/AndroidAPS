@@ -9,6 +9,7 @@ import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlarmType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PdmFaultCategory
 import app.aaps.pump.omnipod.common.keys.DashStringNonPreferenceKey
+import app.aaps.pump.omnipod.common.keys.OmnipodIntPreferenceKey
 import app.aaps.shared.tests.RecordingAlerts
 import app.aaps.shared.tests.TestBase
 import com.google.common.truth.Truth.assertThat
@@ -101,6 +102,26 @@ class OmnipodAlertsTest : TestBase() {
         sut.update(state(slots = setOf(AlertType.LOW_RESERVOIR)), texts, silence)
 
         assertThat(alerts.raised.single().title).isEqualTo(OmnipodAlertKind.LOW_RESERVOIR.title)
+    }
+
+    @Test
+    fun lowReservoirTellsTheLimitOfTheUserAndIsAnsweredOnThePod() = runBlocking<Unit> {
+        whenever(preferences.get(OmnipodIntPreferenceKey.LowReservoirAlertUnits)).thenReturn(35)
+
+        sut.update(state(slots = setOf(AlertType.LOW_RESERVOIR)), texts, silence)
+
+        val alert = alerts.raised.single()
+        assertThat(alert.answeredByAction).isTrue()
+        assertThat(alert.text.toString()).contains("35")
+        alert.action!!.run()
+        assertThat(silenced).containsExactly(setOf(AlertType.LOW_RESERVOIR))
+    }
+
+    @Test
+    fun aStopOfTheInsulinIsNoReminder() {
+        sut.update(state(slots = setOf(AlertType.SUSPEND_ENDED)), texts, silence)
+
+        assertThat(alerts.raised.single().answeredByAction).isFalse()
     }
 
     @Test

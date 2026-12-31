@@ -2387,7 +2387,13 @@ class O5PumpPlugin(
         if (doseWaits()) return unresolvedDoseResult()
 
         return try {
-            val alerts = buildO5ExpirationAlerts(podStateManager, preferences, aapsLogger) + AlertConfiguration(
+            // Set again under its limit, the pod starts to beep again for what the user has answered. A pod keeps a slot that is
+            // not in the command.
+            val before = podStateManager.syncedAlertSettings
+            val answered = before != null && lowReservoirAlertEnabled && before.lowReservoirAlertEnabled && before.lowReservoirAlertUnits == lowReservoirAlertUnits &&
+                podStateManager.activeAlerts?.contains(AlertType.LOW_RESERVOIR) == false &&
+                podStateManager.reservoirPulsesRemaining?.let { it * PodConstants.POD_PULSE_BOLUS_UNITS < lowReservoirAlertUnits } == true
+            val lowReservoir = AlertConfiguration(
                 AlertType.LOW_RESERVOIR,
                 enabled = lowReservoirAlertEnabled,
                 durationInMinutes = 0,
@@ -2396,6 +2402,7 @@ class O5PumpPlugin(
                 preferences.podAlertBeep(),
                 BeepRepetitionType.XXX
             )
+            val alerts = buildO5ExpirationAlerts(podStateManager, preferences, aapsLogger) + listOfNotNull(lowReservoir.takeUnless { answered })
             val cmd = ProgramAlertsCommand.Builder()
                 .setUniqueId(requirePodId())
                 .setSequenceNumber(podStateManager.msgSequenceNumber.toShort())

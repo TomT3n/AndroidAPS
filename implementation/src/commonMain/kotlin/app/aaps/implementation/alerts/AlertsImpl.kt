@@ -243,7 +243,7 @@ class AlertsImpl(
      * sounded once. Not when it is silenced or dismissed, and not a kind that does not ring here.
      */
     private fun waits(entry: Entry): Boolean =
-        entry.card != null && entry.alert.severity != AlertSeverity.INFO && entry.silencedUntil <= dateUtil.now() && choiceFor(entry.alert).rings
+        entry.card != null && entry.alert.severity != AlertSeverity.INFO && entry.silencedUntil <= dateUtil.now() && (entry.alert.answeredByAction || choiceFor(entry.alert).rings)
 
     override fun pause(kinds: Collection<AlertKind>, until: Long): Unit = change {
         if (until <= dateUtil.now()) return@change
@@ -804,6 +804,7 @@ class AlertsImpl(
         // The watch answers a test as it answers an alarm. A test is no alert: the answer ends it, and nothing is kept
         if (key == Alerts.TEST_KEY) return endTest(tellWatch = true)
         val alert = lock.withLock { activeOrKeep(PendingTap(source, key, minutes, dismiss = false, at = dateUtil.now())) } ?: return
+        if (alert.answeredByAction) return act(source, key)
         if (minutes == null && alert.lifetime == AlertLifetime.EVENT) return endEvent(source, key)
         change {
             entries[source to key]?.let { silenceEntry(it, minutes ?: usualMinutes(it.alert)) }
@@ -830,6 +831,7 @@ class AlertsImpl(
     override fun dismiss(source: String, key: String) {
         if (key == Alerts.TEST_KEY) return endTest(tellWatch = true)
         val alert = lock.withLock { activeOrKeep(PendingTap(source, key, minutes = null, dismiss = true, at = dateUtil.now())) } ?: return
+        if (alert.answeredByAction) return act(source, key)
         if (alert.lifetime == AlertLifetime.EVENT) return endEvent(source, key)
         val (dismissed, until) = change {
             val entry = entries[source to key] ?: return
@@ -936,7 +938,14 @@ class AlertsImpl(
         val action = alert.action ?: return
         appScope.launch {
             val done = try {
-                action.run()
+                var ran = action.run()
+                // The user may have answered in the car or on the notification, and does not see that the device was out of reach
+                var tries = 1
+                while (!ran && alert.answeredByAction && tries++ < ANSWER_TRIES && lock.withLock { entries[source to key] === entry }) {
+                    delay(ANSWER_RETRY_MS)
+                    ran = action.run()
+                }
+                ran
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -958,6 +967,13 @@ class AlertsImpl(
                         // An event whose card the notification list took away with the press: the card comes back,
                         // so the alarm goes on as it was before the press
                         if (alert.lifetime == AlertLifetime.EVENT && entries[source to key] === entry && entry.card == null) showCard(entry, ring = false)
+                        // The device did not get the answer, so it is not answered
+                        if (alert.answeredByAction && entries[source to key] === entry) {
+                            clearSilence(entry)
+                            entry.held = true
+                            showCard(entry, ring = false)
+                            publish()
+                        }
                     }
                     rxBus.send(EventShowSnackbar(rh.gs(CoreUiStrings.pump_alert_action_failed), EventShowSnackbar.Type.Error))
                 }
@@ -966,7 +982,11 @@ class AlertsImpl(
 
                 // The action succeeded, so the next alarm that rings can have the screen. After a failure this alert
                 // keeps the screen, because the screen shows the failure.
-                else                                  -> change { showNextScreen() }
+                else                                  -> change {
+                    // The device has the answer. Its next report ends the alert, and the user need not wait for that
+                    if (alert.answeredByAction) entry.held = false
+                    showNextScreen()
+                }
             }
         }
     }
@@ -1185,7 +1205,8 @@ class AlertsImpl(
     private fun Alert.raisedAt(at: Long) = Alert(
         kind = kind, key = key, severity = severity, title = title, text = text, raisedAt = at, action = action,
         lifetime = lifetime, notificationTitle = notificationTitle, canMute = canMute, tellWatch = tellWatch, sound = sound,
-        silenceMinutes = silenceMinutes, breakThroughDnd = breakThroughDnd, stage = stage, onAnswered = onAnswered
+        silenceMinutes = silenceMinutes, breakThroughDnd = breakThroughDnd, stage = stage, onAnswered = onAnswered,
+        answeredByAction = answeredByAction
     )
 
     // ---- the cards ----------------------------------------------------------------------------
@@ -1264,7 +1285,7 @@ class AlertsImpl(
                 onOpen = if (alert.severity == AlertSeverity.INFO) null else ({ openScreen(alert.source, alert.key) }),
                 // Only a card that is no alarm on this phone: what rings has a system notification of its own, and what was
                 // silenced or paused has none
-                inSystemTray = alert.severity == AlertSeverity.INFO || (quiet && !paused),
+                inSystemTray = alert.severity == AlertSeverity.INFO || (quiet && !paused && !alert.answeredByAction),
                 silenced = silenced,
                 signal = signal
             ),
@@ -1277,6 +1298,11 @@ class AlertsImpl(
         // that one makes no sound, but its card must not say that it is silenced after the time is over
         if (silenced) scheduleSilenceEnd(entry)
         if (ring && !quiet && !silenced) entry.told = alert.stage
+        // The device beeps, so the screen says why, also when the phone makes no sound
+        if (ring && !silenced && alert.answeredByAction) {
+            entry.held = true
+            showScreen(alert, vibrate = false)
+        }
         when {
             alert.severity == AlertSeverity.INFO     -> Unit
             // The start or the end of the night rings it
@@ -1852,6 +1878,10 @@ class AlertsImpl(
 
         /** An alarm of the phone may come a moment before its time; that is still its time. */
         val SIGNALS = MapSerializer(String.serializer(), AlertSignal.serializer())
+
+        /** How often an answer is sent to a device that does not take it, see [Alert.answeredByAction]. */
+        private const val ANSWER_TRIES = 3
+        private const val ANSWER_RETRY_MS = 20_000L
 
         const val EARLY_MS = 1_000L
 

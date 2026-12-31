@@ -268,6 +268,8 @@ class WebUiAlerts(
         else AlertDefaults.all.keys.forEach { kind ->
             alerts.signals.value[kind.id]?.takeIf { it.vibration == AlertDefaults.oldVibration(kind) }?.let { alerts.setSignal(kind, it.copy(vibration = AlertVibration.FOLLOW)) }
         }
+        // Version 23: the pod beeps itself, and the phone shows a card for the answer. A choice of the user stays
+        POD_REMINDERS.filter { chosenFor(it, alerts.choices.value) == AlertChoice.RING }.forEach { alerts.setOwnChoice(it, AlertChoice.SILENT) }
         homePrefs.alertStandard = STANDARD
     }
 
@@ -276,7 +278,10 @@ class WebUiAlerts(
     private companion object {
 
         /** One more when the standard changes, so every phone takes it one time. */
-        const val STANDARD = 2
+        const val STANDARD = 3
+
+        /** The pod beeps for them while the insulin goes on. The last hour is not here: the phone rings for that too. */
+        val POD_REMINDERS = listOf(OmnipodAlertKind.LOW_RESERVOIR, OmnipodAlertKind.POD_EXPIRES, OmnipodAlertKind.EXPIRY_REMINDER)
         const val SOUND = "Lyd"
         const val VIBRATE = "Vibrer"
         const val SILENT = "Stille"

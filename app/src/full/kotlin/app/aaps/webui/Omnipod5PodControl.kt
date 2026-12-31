@@ -83,6 +83,8 @@ class Omnipod5PodControl(
         )
     }
 
+    override fun basalRate(): Double = plugin.baseBasalRate.cU
+
     override fun faultSignal(): String? = state.controllerId?.let(BluetoothServiceUuids::o5FaultAdvertisementUuidForPdmId)
 
     override suspend fun prepare() = run(CommandInitializePod())

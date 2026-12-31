@@ -11,11 +11,13 @@ import app.aaps.core.interfaces.logging.LTag
 import app.aaps.core.interfaces.utils.DateUtil
 import app.aaps.core.keys.interfaces.Preferences
 import app.aaps.core.keys.interfaces.TextRef
+import app.aaps.core.keys.interfaces.TextRef.Companion.withArgs
 import app.aaps.pump.omnipod.common.OmnipodCommonStrings
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlarmType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.AlertType
 import app.aaps.pump.omnipod.common.bledriver.pod.definition.PdmFaultCategory
 import app.aaps.pump.omnipod.common.keys.DashStringNonPreferenceKey
+import app.aaps.pump.omnipod.common.keys.OmnipodIntPreferenceKey
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
@@ -111,7 +113,7 @@ class OmnipodAlerts(
                         raise(kind, title = faultTexts.title(category), text = faultTexts.text(category, state.faultRef), action = null)
                     }
 
-                    else                                       -> raise(kind, text = null, action = silenceAction(slots, silence))
+                    else                                       -> raise(kind, text = textOf(kind), action = silenceAction(slots, silence))
                 }
             }
             if (unannouncedFault != null) aapsLogger.debug(LTag.PUMP, "Pod fault found during deactivation, not raised: $unannouncedFault")
@@ -196,6 +198,10 @@ class OmnipodAlerts(
         return wanted
     }
 
+    /** The limit that the pod has: it rings when the insulin comes under it. */
+    private fun textOf(kind: OmnipodAlertKind): TextRef? =
+        if (kind == OmnipodAlertKind.LOW_RESERVOIR) OmnipodCommonStrings.omnipod_common_alert_low_reservoir_text.withArgs(preferences.get(OmnipodIntPreferenceKey.LowReservoirAlertUnits)) else null
+
     private fun OmnipodAlertKind.isFault(): Boolean =
         this == OmnipodAlertKind.OCCLUSION || this == OmnipodAlertKind.EMPTY_RESERVOIR || this == OmnipodAlertKind.POD_EXPIRED ||
             this == OmnipodAlertKind.POD_SHUT_OFF || this == OmnipodAlertKind.POD_ERROR
@@ -219,7 +225,8 @@ class OmnipodAlerts(
                 text = text,
                 raisedAt = active?.raisedAt ?: raisedAt(kind),
                 action = action,
-                lifetime = AlertLifetime.CONDITION
+                lifetime = AlertLifetime.CONDITION,
+                answeredByAction = action != null && kind in BEEPS_UNTIL_ANSWERED
             )
         )
     }
@@ -265,5 +272,11 @@ class OmnipodAlerts(
             DashStringNonPreferenceKey.AlertsRaisedAt,
             if (updated.isEmpty()) "" else "$pod|" + updated.entries.joinToString(",") { "${it.key}=${it.value}" }
         )
+    }
+
+    private companion object {
+
+        /** The pod goes on delivering, and beeps again and again until it is told that the user knows. */
+        val BEEPS_UNTIL_ANSWERED = setOf(OmnipodAlertKind.LOW_RESERVOIR, OmnipodAlertKind.POD_EXPIRES, OmnipodAlertKind.POD_SHUTS_OFF_SOON, OmnipodAlertKind.EXPIRY_REMINDER)
     }
 }

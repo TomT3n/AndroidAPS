@@ -133,9 +133,28 @@ class PodGuard(
         }
     }
 
+    /** What was left at the read before the last one, see [WebUiRules.podBeepsAt]. Over 50 U counts as much. */
+    private var leftBefore: Double? = null
+    private var leftNow: Double? = null
+    private var leftAt = 0L
+
+    private fun remember(info: PodInfo) {
+        if (info.lastContact == leftAt) return
+        leftBefore = leftNow.takeIf { leftAt > 0L }
+        leftNow = info.reservoir ?: Double.MAX_VALUE
+        leftAt = info.lastContact
+    }
+
+    /** Null: the pod is not expected to beep. */
+    private fun beepsAt(control: PodControl, info: PodInfo): Long? {
+        remember(info)
+        return WebUiRules.podBeepsAt(info, control.beeps(), control.lowReservoirUnits, control.basalRate(), control.reminderHoursBeforeExpiry, leftBefore)
+    }
+
     /** Does what is due now. Returns when to look again, or null when there is nothing to watch. */
     internal suspend fun check(): Long? {
-        val control = pod?.takeIf { it.inUse() && (prefs.stopTone || prefs.stopBeforeAlarm) } ?: return null
+        val control = pod?.takeIf { it.inUse() } ?: return null
+        val guards = prefs.stopTone || prefs.stopBeforeAlarm
         val now = dateUtil.now()
         val info = control.info()
         // During a pod change the user has the pod in hand, and the change has its own steps
@@ -146,7 +165,7 @@ class PodGuard(
             return null
         }
         val early = info.active && prefs.stopBeforeAlarm && WebUiRules.podEndsNow(info.reservoir, info.activatedAt, now)
-        if (fault && info.canBeStopped || early) {
+        if (guards && fault && info.canBeStopped || early) {
             val due = lastTry + WebUiRules.podRetryMs(failures)
             if (failures > 0 && now < due) return due
             // Never into a dose, and a command that runs now ends first. Its end is an event that comes here again
@@ -162,8 +181,11 @@ class PodGuard(
             return dateUtil.now() + WebUiRules.podRetryMs(failures)
         }
         if (fault) return null
-        val wait = if (heard) 0L else WebUiRules.podCheckMs(info.reservoir, info.activatedAt, now)
-        val due = if (failures > 0) lastTry + maxOf(wait, WebUiRules.podRetryMs(failures)) else info.lastContact + wait
+        fun wait(of: PodInfo, at: Long): Long? =
+            listOfNotNull(WebUiRules.podCheckMs(of.reservoir, of.activatedAt, at).takeIf { guards }, beepsAt(control, of)?.let { it - of.lastContact }).minOrNull()
+
+        val wait = if (heard) 0L else wait(info, now) ?: return null
+        val due = if (failures > 0) lastTry + maxOf(wait.coerceAtMost(WebUiRules.POD_CHECK_MS), WebUiRules.podRetryMs(failures)) else info.lastContact + wait
         if (now < due) return due
         if (commandQueue.performing() != null || commandQueue.size() > 0) return now + SHORT_MS
         lastTry = now
@@ -179,8 +201,8 @@ class PodGuard(
             heard = false
         } else failures++
         // At once when the answer was a fault
-        return if (after.alarm != null || failures == 0 && prefs.stopBeforeAlarm && WebUiRules.podEndsNow(after.reservoir, after.activatedAt, dateUtil.now())) check()
-        else dateUtil.now() + if (failures > 0) maxOf(wait, WebUiRules.podRetryMs(failures)) else WebUiRules.podCheckMs(after.reservoir, after.activatedAt, dateUtil.now())
+        return if (guards && after.alarm != null || failures == 0 && prefs.stopBeforeAlarm && WebUiRules.podEndsNow(after.reservoir, after.activatedAt, dateUtil.now())) check()
+        else dateUtil.now() + if (failures > 0) maxOf(wait.coerceAtMost(WebUiRules.POD_CHECK_MS), WebUiRules.podRetryMs(failures)) else wait(after, dateUtil.now()) ?: return null
     }
 
     private fun tell(alarm: String?) {

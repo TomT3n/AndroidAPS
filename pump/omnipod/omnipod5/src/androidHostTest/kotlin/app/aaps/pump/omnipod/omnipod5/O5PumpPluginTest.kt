@@ -81,6 +81,9 @@ import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.mockito.kotlin.argumentCaptor
+import app.aaps.pump.omnipod.common.keys.OmnipodBooleanPreferenceKey
+import app.aaps.pump.omnipod.common.keys.OmnipodIntPreferenceKey
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.Mock
@@ -902,6 +905,45 @@ class O5PumpPluginTest : TestBaseWithProfile() {
         assertThat(result.enacted).isTrue()
         verify(bleManager).sendCommand(any(), any(), any())
         verify(podStateManager).syncedAlertSettings = any()
+    }
+
+    /** The alerts that go to the pod when only the reminder hours changed since the last time. */
+    private fun alertsSent(reservoir: Double?, active: Set<AlertType>, limit: Int = 20): String {
+        whenever(preferences.get(OmnipodBooleanPreferenceKey.LowReservoirAlert)).thenReturn(true)
+        whenever(preferences.get(OmnipodIntPreferenceKey.LowReservoirAlertUnits)).thenReturn(limit)
+        whenever(podStateManager.activationProgress).thenReturn(ActivationProgress.COMPLETED)
+        whenever(podStateManager.syncedAlertSettings).thenReturn(O5PodStateManager.SyncedAlertSettings(false, 9, false, 0, true, 20))
+        whenever(podStateManager.activeAlerts).thenReturn(active)
+        whenever(podStateManager.reservoirPulsesRemaining).thenReturn(reservoir?.let { (it / 0.05).toInt().toShort() })
+        whenever(podStateManager.podId).thenReturn(12345L)
+        whenever(podStateManager.podLifeInHours).thenReturn(80.toShort())
+        whenever(podStateManager.minutesSinceActivation).thenReturn(60.toShort())
+        whenever(podStateManager.lastStatusResponseReceived).thenReturn(System.currentTimeMillis())
+        whenever(bleManager.sendCommand(any(), any(), any())).thenPlay(Observable.empty())
+        assertThat(plugin.executeCustomCommand(CommandUpdateAlertConfiguration()).success).isTrue()
+        val sent = argumentCaptor<Command>()
+        verify(bleManager).sendCommand(sent.capture(), any(), any())
+        return sent.firstValue.toString()
+    }
+
+    @Test
+    fun `the limit of the user is what the pod gets`() {
+        assertThat(alertsSent(reservoir = null, active = emptySet(), limit = 35)).contains("type=LOW_RESERVOIR, enabled=true")
+    }
+
+    @Test
+    fun `an answered low reservoir is not set again by another setting`() {
+        assertThat(alertsSent(reservoir = 17.0, active = emptySet())).doesNotContain("LOW_RESERVOIR")
+    }
+
+    @Test
+    fun `a low reservoir that waits, or has not come yet, is set with the others`() {
+        assertThat(alertsSent(reservoir = 17.0, active = setOf(AlertType.LOW_RESERVOIR))).contains("LOW_RESERVOIR")
+    }
+
+    @Test
+    fun `a new limit is set, also under the old one`() {
+        assertThat(alertsSent(reservoir = 17.0, active = emptySet(), limit = 10)).contains("LOW_RESERVOIR")
     }
 
     @Test

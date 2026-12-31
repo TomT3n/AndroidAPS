@@ -52,6 +52,9 @@ interface PodControl {
     fun inUse(): Boolean
     fun info(): PodInfo
 
+    /** Units per hour of the basal profile now. */
+    fun basalRate(): Double
+
     /** The Bluetooth id that this pod sends only when it has a fault. Null with no paired pod. Not for the log. */
     fun faultSignal(): String?
     suspend fun prepare(): PodResult

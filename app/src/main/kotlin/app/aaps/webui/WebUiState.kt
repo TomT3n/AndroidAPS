@@ -178,12 +178,14 @@ class WebUiState(
             }
             putJsonArray("msgs") {
                 // The page has its own line for Bluetooth, with a button that turns it on
+                val waiting = alerts.active.value.filter { it.answeredByAction && alerts.silencedUntil(it.source, it.key) == 0L }
                 notificationManager.notifications.value.filter { it.id != NotificationId.BLUETOOTH_NOT_ENABLED }.sortedBy { it.level.priority }.forEach { message ->
                     addJsonObject {
                         put("i", "${message.id.name}/${message.instanceKey}")
                         put("t", message.text)
                         put("u", message.level == NotificationLevel.URGENT)
                         message.alertCard?.let { card -> put("s", card.source); put("k", card.key) }
+                        put("q", message.alertCard?.let { card -> waiting.any { it.source == card.source && it.key == card.key } } == true)
                         putJsonArray("b") { message.actions.forEach { add(rh.gs(it.buttonText)) } }
                     }
                 }

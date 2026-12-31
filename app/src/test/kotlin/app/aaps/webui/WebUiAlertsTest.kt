@@ -19,6 +19,8 @@ import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.mockito.kotlin.argThat
+import app.aaps.pump.omnipod.common.alerts.OmnipodAlertKind
 import org.mockito.kotlin.any
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
@@ -93,8 +95,21 @@ class WebUiAlertsTest : TestBase() {
         // Everything else the user has stays as it is
         verify(alerts).setSignal(BgAlert.URGENT_LOW, urgent.copy(vibration = AlertVibration.FOLLOW))
         verify(alerts, never()).setSignal(eq(BgAlert.LOW), any())
-        verify(alerts, never()).setOwnChoice(any(), any())
+        verify(alerts, never()).setOwnChoice(argThat { source != OmnipodAlertKind.SOURCE }, any())
         verify(alerts, never()).setSound(any(), any())
-        verify(prefs).alertStandard = 2
+        verify(prefs).alertStandard = 3
+    }
+
+    @Test
+    fun `the phone makes no sound for what the pod beeps for, but a choice of the user stays`() {
+        whenever(prefs.alertStandard).thenReturn(2)
+        choices.value = mapOf(OmnipodAlertKind.EXPIRY_REMINDER.id to AlertChoice.VIBRATE)
+        sut.takeNewDefaults(emptyList())
+
+        verify(alerts).setOwnChoice(OmnipodAlertKind.LOW_RESERVOIR, AlertChoice.SILENT)
+        verify(alerts).setOwnChoice(OmnipodAlertKind.POD_EXPIRES, AlertChoice.SILENT)
+        verify(alerts, never()).setOwnChoice(eq(OmnipodAlertKind.EXPIRY_REMINDER), any())
+        verify(alerts, never()).setOwnChoice(eq(OmnipodAlertKind.POD_SHUTS_OFF_SOON), any())
+        verify(alerts, never()).setOwnChoice(eq(OmnipodAlertKind.EMPTY_RESERVOIR), any())
     }
 }

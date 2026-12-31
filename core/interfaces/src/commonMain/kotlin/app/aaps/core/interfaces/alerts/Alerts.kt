@@ -252,7 +252,13 @@ class Alert(
      * "the time is up" ([EatReminder.stop]). Not saved with a booking, like [action]: the timer books its alarm again at
      * every app start.
      */
-    val onAnswered: (() -> Unit)? = null
+    val onAnswered: (() -> Unit)? = null,
+    /**
+     * The device itself makes a sound and waits for the answer: a pod beeps again until it hears that the user knows. So the
+     * alarm screen opens also when its kind is silent on this phone, and it has one answer, which runs [action], wherever the
+     * user gives it. A silence of the phone alone would leave the device beeping. Needs an [action]. Not saved with a booking.
+     */
+    val answeredByAction: Boolean = false
 ) {
 
     /** Who raised it: a driver ("carelevo", "eversense"), or "aaps" for the app's own alarms. */
@@ -267,13 +273,14 @@ class Alert(
      * does something about it with its [action]. Bluetooth off is the exception: the user knows best why it is off, the
      * panel goes on saying so, and the alert for missing readings still comes.
      */
-    val canDismiss: Boolean get() = lifetime == AlertLifetime.EVENT || source == BgAlert.SOURCE || kind == CoreAlert.BLUETOOTH_OFF
+    val canDismiss: Boolean get() = lifetime == AlertLifetime.EVENT || source == BgAlert.SOURCE || kind == CoreAlert.BLUETOOTH_OFF || answeredByAction
 
     /** Its buttons on the system notification and on the watch. Android shows three at most. */
     val answers: AlertAnswers
         get() = AlertAnswers(
             dismiss = canDismiss,
             silenceMinutes = when {
+                answeredByAction                   -> emptyList()
                 lifetime == AlertLifetime.EVENT    -> if (canMute) listOf(UiInteraction.MUTE_MINUTES) else emptyList()
                 canDismiss                         -> if (severity == AlertSeverity.CRITICAL) listOf(15) else listOf(15, 30)
                 severity == AlertSeverity.CRITICAL -> listOf(15, 30)

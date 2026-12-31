@@ -141,6 +141,7 @@ class WebUiStateTest : TestBase() {
         whenever(home.askedDoses).thenReturn(listOf(WebUiRules.Asked(now - hour, 5.0)))
         val alertRows: WebUiAlerts = mock()
         val alerts: Alerts = mock()
+        whenever(alerts.active).thenReturn(MutableStateFlow(emptyList()))
         whenever(alerts.night).thenReturn(MutableStateFlow(AlertNight()))
         whenever(alertRows.quickChoice(any())).thenReturn("Lyd")
         val sources: WebUiSources = mock()

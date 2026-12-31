@@ -279,10 +279,11 @@ class AlertsImplTest : TestBase() {
         action: AlertAction? = null,
         lifetime: AlertLifetime = AlertLifetime.CONDITION,
         kind: AlertKind = TestKind(source, origin, key),
-        onAnswered: (() -> Unit)? = null
+        onAnswered: (() -> Unit)? = null,
+        answeredByAction: Boolean = false
     ) = Alert(
         kind = kind, key = key, severity = severity, title = TextRef.Literal(key), raisedAt = raisedAt,
-        action = action, lifetime = lifetime, onAnswered = onAnswered
+        action = action, lifetime = lifetime, onAnswered = onAnswered, answeredByAction = answeredByAction
     )
 
     private fun verifyNoAppAnnouncement() = verifyBlocking(persistenceLayer, never()) {
@@ -1156,6 +1157,70 @@ class AlertsImplTest : TestBase() {
         val snackbars = sent.allValues.filterIsInstance<EventShowSnackbar>()
         assertThat(snackbars).hasSize(1)
         assertThat(snackbars.single().type).isEqualTo(EventShowSnackbar.Type.Error)
+    }
+
+    // ---- a device that beeps until it is answered ----
+
+    private var told = 0
+    private var takes = true
+
+    private fun beeping() = alert(key = "low_reservoir", severity = AlertSeverity.WARNING, action = AlertAction(TextRef.Literal("Received")) { told++; takes }, answeredByAction = true)
+
+    @Test
+    fun `a device that beeps opens the screen, also when its kind is silent here`() {
+        sut.setOwnChoice(beeping().kind, AlertChoice.SILENT)
+        sut.raise(beeping())
+        scope.runCurrent()
+
+        assertThat(sut.alarmScreen.value).isEqualTo("pump" to "low_reservoir")
+        assertThat(card().sound).isNull()
+        // Another change does not close it
+        sut.raise(alert(key = "other", severity = AlertSeverity.INFO))
+        assertThat(sut.alarmScreen.value).isEqualTo("pump" to "low_reservoir")
+        assertThat(told).isEqualTo(0)
+    }
+
+    @Test
+    fun `a kind that is off opens no screen`() {
+        sut.setOwnChoice(beeping().kind, AlertChoice.OFF)
+        sut.raise(beeping())
+        scope.runCurrent()
+
+        assertThat(sut.alarmScreen.value).isNull()
+    }
+
+    @Test
+    fun `every answer goes to the device, and closes the screen when it took it`() {
+        listOf<() -> Unit>({ sut.dismiss("pump", "low_reservoir") }, { sut.silence("pump", "low_reservoir", 5) }, { sut.act("pump", "low_reservoir") }).forEachIndexed { i, answer ->
+            sut.raise(beeping())
+            answer()
+            scope.runCurrent()
+
+            assertThat(told).isEqualTo(i + 1)
+            assertThat(sut.alarmScreen.value).isNull()
+            sut.resolve("pump", "low_reservoir")
+        }
+    }
+
+    @Test
+    fun `an answer that the device does not take is sent again, and then the alert waits again`() {
+        takes = false
+        sut.raise(beeping())
+        sut.dismiss("pump", "low_reservoir")
+        scope.runCurrent()
+        assertThat(told).isEqualTo(1)
+        assertThat(sut.silencedUntil("pump", "low_reservoir")).isGreaterThan(0L)
+
+        scope.advanceTimeBy(45_000)
+        scope.runCurrent()
+        assertThat(told).isEqualTo(3)
+        assertThat(sut.silencedUntil("pump", "low_reservoir")).isEqualTo(0L)
+
+        takes = true
+        sut.dismiss("pump", "low_reservoir")
+        scope.runCurrent()
+        assertThat(told).isEqualTo(4)
+        assertThat(sut.silencedUntil("pump", "low_reservoir")).isGreaterThan(0L)
     }
 
     /**

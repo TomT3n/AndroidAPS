@@ -17,6 +17,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import app.aaps.R
 import app.aaps.core.interfaces.alerts.Alert
+import app.aaps.core.interfaces.alerts.AlertChoice
 import app.aaps.core.interfaces.alerts.AlertSeverity
 import app.aaps.core.interfaces.alerts.Alerts
 import app.aaps.core.interfaces.alerts.BgAlert
@@ -297,7 +298,7 @@ class CarTile(
 
         /** What rings on this phone and has no answer yet, as the notifications of the phone show it. */
         internal fun waiting(alerts: Alerts, now: Long): Alert? = alerts.active.value
-            .filter { it.severity != AlertSeverity.INFO && alerts.silencedUntil(it.source, it.key) == 0L && (alerts.nightChoice(it.kind, now) ?: alerts.choiceAt(it.kind, now)).rings }
+            .filter { it.severity != AlertSeverity.INFO && alerts.silencedUntil(it.source, it.key) == 0L && (alerts.nightChoice(it.kind, now) ?: alerts.choiceAt(it.kind, now)).let { choice -> choice.rings || it.answeredByAction && choice != AlertChoice.OFF } }
             .sortedWith(compareBy<Alert> { it.severity != AlertSeverity.CRITICAL }.thenByDescending { it.raisedAt })
             .firstOrNull()
     }

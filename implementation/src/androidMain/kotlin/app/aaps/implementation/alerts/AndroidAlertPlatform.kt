@@ -237,7 +237,7 @@ class AndroidAlertPlatform(
         val owed = unanswered ?: return null
         val source = owed.getStringExtra(AlarmIntent.EXTRA_ALERT_SOURCE)
         val key = owed.getStringExtra(AlarmIntent.EXTRA_ALERT_KEY)
-        val rings = synchronized(trayLock) { ringing.any { it.severity == AlertSeverity.CRITICAL && it.source == source && it.key == key } }
+        val rings = synchronized(trayLock) { ringing.any { (it.severity == AlertSeverity.CRITICAL || it.answeredByAction) && it.source == source && it.key == key } }
         return if (rings) Intent(owed) else null
     }
 
