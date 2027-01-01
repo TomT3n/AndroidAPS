@@ -755,7 +755,7 @@ class WebUiController(
             "ca" -> {
                 val carbs = persistenceLayer.getCarbsById(id) ?: return no("Posten finnes ikke lenger.")
                 if (amount !in 1.0..400.0) return no("Skriv mellom 1 og 400 g.")
-                persistenceLayer.insertOrUpdateCarbs(carbs.copy(amount = amount.roundToInt().toDouble(), timestamp = sameMinute(carbs.timestamp, time)), Action.CARBS, Sources.Treatments)
+                persistenceLayer.insertOrUpdateCarbs(carbs.copy(amount = amount.roundToInt().toDouble(), timestamp = sameMinute(carbs.timestamp, time), notes = if ("x" in a) a.text("x").ifEmpty { null } else carbs.notes), Action.CARBS, Sources.Treatments)
             }
 
             "te" -> {
@@ -918,6 +918,7 @@ class WebUiController(
             var data = GlookoExport.Data(suggestions = suggestions)
             if (texts.isNotEmpty()) data += GlookoExport.readCsv(texts, zone)
             reports.add(data)
+            forecast.learnSoon()
             reportStatus()
         } catch (e: GlookoExport.NotReadable) {
             no(e.message.orEmpty())
@@ -993,6 +994,7 @@ class WebUiController(
                 addJsonObject {
                     put("m", step * 5)
                     forecast.hits(step)?.let { put("b", it.width); put("s", it.lean) }
+                    forecast.hitsOfStill(step)?.let { put("u", it.width) }
                 }
             }
         }

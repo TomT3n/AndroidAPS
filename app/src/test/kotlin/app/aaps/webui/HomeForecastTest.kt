@@ -35,7 +35,9 @@ class HomeForecastTest : TestBase() {
     private val prefs: WebUiPrefs = mock()
     private val persistence: PersistenceLayer = mock()
     private val calculator: IobCobCalculator = mock()
+    private val reports: Reports = mock()
     private var kept = ""
+    private var still = ""
     private val algorithm: PluginBase = org.mockito.Mockito.mock(PluginBase::class.java, withSettings().extraInterfaces(APS::class.java))
     private val aps get() = algorithm as APS
     private val lines = Predictions(IOB = listOf(100, 90, 80))
@@ -54,9 +56,11 @@ class HomeForecastTest : TestBase() {
         whenever(prefs.forecast).thenReturn(true)
         whenever(prefs.forecastErrors).thenAnswer { kept }
         doAnswer { kept = it.arguments[0] as String }.whenever(prefs).forecastErrors = any()
+        whenever(prefs.stillErrors).thenAnswer { still }
+        doAnswer { still = it.arguments[0] as String }.whenever(prefs).stillErrors = any()
         mode(RM.Mode.DISABLED_LOOP)
         atWork(carbs = 0.0, insulin = 0.0)
-        sut = HomeForecast(loop, active, rxBus, prefs, persistence, calculator, dateUtil, aapsLogger)
+        sut = HomeForecast(loop, active, rxBus, prefs, persistence, calculator, reports, dateUtil, aapsLogger)
     }
 
     private fun mode(mode: RM.Mode) = runBlocking { whenever(loop.runningModeRecord()).thenReturn(RM(timestamp = now, mode = mode, duration = 0)) }
@@ -95,6 +99,30 @@ class HomeForecastTest : TestBase() {
         assertThat(step[2]).isEqualTo("1")
         assertThat(step[0].toDouble()).isWithin(0.01).of(1.0)
         assertThat(kept.split(';')[1]).isEqualTo("0.0,0.0,0")
+    }
+
+    /** The learned line takes the place of the algorithm, also with no pod. It starts with the reading itself. */
+    @Test
+    fun `after enough readings the line is learned from them, and the guess that nothing changes is measured too`() = runBlocking<Unit> {
+        val week = GlucoseModelTest.waves(12, now)
+        val readings = week.map { (time, mmol) -> reading(time, mmol * 18.0182) }.toMutableList()
+        whenever(persistence.getBgReadingsDataFromTimeToTime(any(), any(), any())).thenAnswer { call -> readings.filter { it.timestamp >= call.arguments[0] as Long } }
+        whenever(reports.imported()).thenReturn(GlookoExport.Data())
+        assertThat(sut.learned(readings)).isNull()
+        sut.train()
+
+        val line = checkNotNull(sut.learned(readings))
+        assertThat(line).hasSize(GlucoseModel.STEPS + 1)
+        assertThat(line.first()).isWithin(0.01).of(week.last().second)
+        sut.learn()
+        now += 5 * 60_000L
+        readings += reading(now, line[1] * 18.0182)
+        sut.learn()
+        assertThat(kept.split(';')[0].split(',')[0].toDouble()).isWithin(0.001).of(0.0)
+        assertThat(still.split(';')[0]).endsWith(",1")
+
+        whenever(prefs.forecast).thenReturn(false)
+        assertThat(sut.learned(readings)).isNull()
     }
 
     @Test

@@ -75,9 +75,12 @@ class WebUiStateTest : TestBase() {
     private val hour = 60 * minute
     private val insulin = ICfg("NovoRapid", 75, 5.0, 1.0)
 
+    private val forecast: HomeForecast = mock()
+
     @Test
     fun `the page gets the readings, the insulin and the pod as they are`() = runBlocking {
         val persistence: PersistenceLayer = mock()
+        whenever(forecast.learned(any())).thenReturn(null)
         val readings = (0..287).filter { it !in 40..42 }.map { GV(timestamp = now - 2 * minute - it * 5 * minute, value = 120.0 + it % 30, raw = null, trendArrow = TrendArrow.FLAT, noise = null, sourceSensor = SourceSensor.DEXCOM_UNKNOWN) }
         whenever(persistence.getBgReadingsDataFromTimeToTime(any(), any(), any())).thenReturn(readings)
         whenever(persistence.getBolusesFromTime(any(), any())).thenReturn(
@@ -168,7 +171,7 @@ class WebUiStateTest : TestBase() {
         val sut = WebUiState(
             persistenceLayer = persistence, iobCobCalculator = iob, glucoseStatusProvider = mock(), trendCalculator = mock(), profileFunction = profiles, profileRepository = repository, loop = loop,
             activePlugin = active, commandQueue = mock(), bolusProgressData = progress, splitDose = split, notificationManager = messages, alertSettings = alertRows, alerts = alerts, ownSounds = mock(), insulinManager = insulins, importExportPrefs = mock(),
-            pluginPermissions = permissions, objectives = objectives, objectiveProgress = mock(), forecast = mock(), iconSwitcher = icons, homePrefs = home, sources = sources, alarmReach = reach, hardLimits = limits, preferences = preferences, config = config,
+            pluginPermissions = permissions, objectives = objectives, objectiveProgress = mock(), forecast = forecast, iconSwitcher = icons, homePrefs = home, sources = sources, alarmReach = reach, hardLimits = limits, preferences = preferences, config = config,
             dateUtil = dateUtil, rh = names, podControls = setOf(pod)
         )
 

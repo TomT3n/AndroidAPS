@@ -157,7 +157,8 @@ home_check_after_dose|WebUiDoubleKey|true
 home_controller_limits_taken|WebUiBooleanKey|false
 home_design|WebUiStringKey|true
 home_dose_lock|WebUiStringKey|true
-home_forecast_errors|WebUiStringKey|true
+home_forecast_errors_2|WebUiStringKey|true
+home_forecast_still|WebUiStringKey|true
 home_forecast|WebUiBooleanKey|true
 home_lowest_for_dose|WebUiDoubleKey|true
 home_panel_active|WebUiBooleanKey|true

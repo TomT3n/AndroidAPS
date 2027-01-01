@@ -1,6 +1,7 @@
 package app.aaps.webui
 
 import app.aaps.core.data.configuration.Constants
+import app.aaps.core.data.model.GV
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.model.GlucoseUnit
 import app.aaps.core.data.model.RM
@@ -140,7 +141,7 @@ class WebUiState(
                 }
             }
             val carbs = iobCobCalculator.getCobInfo("home page").displayCob
-            putPredictions(newest?.timestamp, now, forecast.isBusy(carbs, bolusIob.iob))
+            putPredictions(readings, now, forecast.isBusy(carbs, bolusIob.iob))
             put("iobB", bolusIob.iob)
             put("iobBasal", basalIob.basaliob)
             // Unknown is not zero: without new readings the app cannot tell what is left
@@ -283,17 +284,20 @@ class WebUiState(
     /** After a change of the past, for example a record that was removed. */
     fun forgetOldBasal() = oldBasal.clear()
 
-    private fun JsonObjectBuilder.putPredictions(newest: Long?, now: Long, busy: Boolean) {
-        val predictions = if (newest == null) null else forecast.predictions(now)
-        val lines = predictions?.lines().orEmpty()
-        val line = lines.firstOrNull()
+    private fun JsonObjectBuilder.putPredictions(readings: List<GV>, now: Long, busy: Boolean) {
+        val newest = readings.firstOrNull()?.timestamp
+        val learned = if (newest != null && WebUiRules.age(newest, now) == WebUiRules.Age.FRESH) forecast.learned(readings) else null
+        val lines = if (newest == null || learned != null) emptyList() else forecast.predictions(now)?.lines().orEmpty()
         // The first value of a line is the reading itself
-        putJsonArray("pred") { line?.drop(1)?.take(PREDICTED).orEmpty().forEach { add(mmol(it.toDouble())) } }
-        // As wide as the forecast usually is wrong, and never less than the lines are apart
-        val spread = line?.let { WebUiRules.spread(lines, PREDICTED) }.orEmpty()
+        val line = learned ?: lines.firstOrNull()?.map { it * Constants.MGDL_TO_MMOLL }
+        putJsonArray("pred") { line?.drop(1)?.take(PREDICTED).orEmpty().forEach { add(WebUiRules.round1(it)) } }
+        // As wide as the forecast usually is wrong, and never less than the lines of the algorithm are apart
+        val spread = if (lines.isEmpty()) emptyList() else WebUiRules.spread(lines, PREDICTED)
         val steps = 1..minOf(PREDICTED, line?.lastIndex ?: 0)
-        putJsonArray("predL") { steps.forEach { add(WebUiRules.round1((mmol(line!![it].toDouble()) - forecast.width(it, busy)).coerceAtMost(spread.getOrNull(it - 1)?.let { apart -> mmol(apart.first.toDouble()) } ?: 99.0).coerceAtLeast(LOWEST))) } }
-        putJsonArray("predH") { steps.forEach { add(WebUiRules.round1((mmol(line!![it].toDouble()) + forecast.width(it, busy)).coerceAtLeast(spread.getOrNull(it - 1)?.let { apart -> mmol(apart.last.toDouble()) } ?: 0.0))) } }
+        putJsonArray("predL") { steps.forEach { add(WebUiRules.round1((line!![it] - forecast.width(it, busy)).coerceAtMost(spread.getOrNull(it - 1)?.let { apart -> mmol(apart.first.toDouble()) } ?: 99.0).coerceAtLeast(LOWEST))) } }
+        putJsonArray("predH") { steps.forEach { add(WebUiRules.round1((line!![it] + forecast.width(it, busy)).coerceAtLeast(spread.getOrNull(it - 1)?.let { apart -> mmol(apart.last.toDouble()) } ?: 0.0))) } }
+        // Red only when a low is likely. The line of the algorithm has no such limit, so there it is as it was
+        put("fare", learned == null || learned[GlucoseModel.DANGER_STEP] < GlucoseModel.DANGER)
     }
 
     private suspend fun JsonObjectBuilder.putProfile(running: Profile?, now: Long) {

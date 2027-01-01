@@ -42,6 +42,9 @@ class WebUiPrefs(private val preferences: Preferences) {
     var forecastErrors: String
         get() = preferences.get(WebUiStringKey.ForecastErrors)
         set(value) = preferences.put(WebUiStringKey.ForecastErrors, value)
+    var stillErrors: String
+        get() = preferences.get(WebUiStringKey.StillErrors)
+        set(value) = preferences.put(WebUiStringKey.StillErrors, value)
 
     /**
      * The target as the user wants to see it, in mmol/L: the colours, the graph and the time in range. It is not the line of AAPS

@@ -47,8 +47,8 @@ object AlertDefaults {
         DexcomG7AlertKind.PRE_SOAK_READY to ring(AlarmSound.TONE_REMINDER, SHORT_SECONDS, repeat = 0),
         DexcomG7AlertKind.SWITCHED to ring(AlarmSound.TONE_REMINDER, SHORT_SECONDS, repeat = 0),
 
-        // As the Omnipod controller: once more after 15 minutes, here until the user answers
-        CoreAlert.NO_ACTIVE_POD to ring(AlarmSound.TONE_REMINDER, SHORT_SECONDS, repeat = 15),
+        // As the Omnipod controller: once more after 15 minutes, here until the user answers. After the answer once an hour, as there is no basal
+        CoreAlert.NO_ACTIVE_POD to ring(AlarmSound.TONE_REMINDER, SHORT_SECONDS, repeat = 15, reminder = 60),
         CoreAlert.CHECK_BG to Default(AlertChoice.OFF, AlarmSound.TONE_REMINDER, AlertSignal(SHORT_SECONDS, 15, 0, AlertVibration.FOLLOW)),
         CoreAlert.LOOP_SUGGESTION to Default(AlertChoice.OFF, AlarmSound.TONE_REMINDER, AlertSignal(SHORT_SECONDS, 0, 0, AlertVibration.FOLLOW)),
         CoreAlert.CARBS_REQUIRED to Default(AlertChoice.OFF, AlarmSound.TONE_FALLING, AlertSignal(SHORT_SECONDS, AGAIN, 0, AlertVibration.FOLLOW)),

@@ -186,10 +186,12 @@ class AlertMatrixTest : TestBase() {
         phone.alerts.silence(kind.source, "k", null)
         assertWithMessage(name).that(phone.waiting).isEmpty()
         val reminder = AlertDefaults.all[kind]?.signal?.let { it.reminderMinutes } ?: 30
-        repeat(29) { phone.passes(minute) }
-        assertWithMessage("$name after 29 min").that(phone.rings).isEqualTo(1)
+        // An alert with no reminder is watched for as long as the others
+        val before = (if (reminder == 0) 30 else reminder) - 1
+        repeat(before) { phone.passes(minute) }
+        assertWithMessage("$name just before").that(phone.rings).isEqualTo(1)
         repeat(2) { phone.passes(minute) }
-        assertWithMessage("$name after 31 min").that(phone.rings).isEqualTo(if (reminder == 0) 1 else 2)
+        assertWithMessage("$name just after").that(phone.rings).isEqualTo(if (reminder == 0) 1 else 2)
         phone.alerts.resolve(kind.source, "k")
         val rang = phone.rings
         repeat(60) { phone.passes(minute) }

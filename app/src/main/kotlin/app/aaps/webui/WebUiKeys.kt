@@ -29,7 +29,10 @@ enum class WebUiStringKey(override val key: String, override val defaultValue: S
     AskedDoses("home_asked_doses", exportable = false),
 
     /** How far off the forecast was: see [app.aaps.webui.ForecastErrors]. */
-    ForecastErrors("home_forecast_errors"),
+    ForecastErrors("home_forecast_errors_2"),
+
+    /** The same for the guess that the glucose stays where it is. */
+    StillErrors("home_forecast_still"),
 
     /** What stands on the report for the clinic. */
     ReportName("home_report_name"),

@@ -19,6 +19,8 @@ import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.mockito.kotlin.clearInvocations
+import org.mockito.Mockito.mockingDetails
 import org.mockito.kotlin.argThat
 import app.aaps.pump.omnipod.common.alerts.OmnipodAlertKind
 import org.mockito.kotlin.any
@@ -97,7 +99,7 @@ class WebUiAlertsTest : TestBase() {
         verify(alerts, never()).setSignal(eq(BgAlert.LOW), any())
         verify(alerts, never()).setOwnChoice(argThat { source != OmnipodAlertKind.SOURCE }, any())
         verify(alerts, never()).setSound(any(), any())
-        verify(prefs).alertStandard = 3
+        verify(prefs).alertStandard = 4
     }
 
     @Test
@@ -111,5 +113,22 @@ class WebUiAlertsTest : TestBase() {
         verify(alerts, never()).setOwnChoice(eq(OmnipodAlertKind.EXPIRY_REMINDER), any())
         verify(alerts, never()).setOwnChoice(eq(OmnipodAlertKind.POD_SHUTS_OFF_SOON), any())
         verify(alerts, never()).setOwnChoice(eq(OmnipodAlertKind.EMPTY_RESERVOIR), any())
+    }
+
+    @Test
+    fun `a missing pod comes back every hour from version 28 on, but not where the user changed how it rings`() {
+        val standard = checkNotNull(AlertDefaults.all[CoreAlert.NO_ACTIVE_POD]?.signal)
+        assertThat(standard.reminderMinutes).isEqualTo(60)
+        fun taken(before: AlertSignal, from: Int): Boolean {
+            clearInvocations(alerts)
+            whenever(prefs.alertStandard).thenReturn(from)
+            whenever(alerts.signals).thenReturn(MutableStateFlow(mapOf(CoreAlert.NO_ACTIVE_POD.id to before)))
+            sut.takeNewDefaults(emptyList())
+            return mockingDetails(alerts).invocations.any { it.method.name == "setSignal" && it.arguments[1] == standard }
+        }
+        assertThat(taken(standard.copy(reminderMinutes = 0), 3)).isTrue()
+        assertThat(taken(standard.copy(reminderMinutes = 0, repeatMinutes = 5), 3)).isFalse()
+        // Turned off after version 28: it stays off
+        assertThat(taken(standard.copy(reminderMinutes = 0), 4)).isFalse()
     }
 }

@@ -1,6 +1,6 @@
 // Tab: settings, with their sheets.
 // The number of the file the user installs: aaps-test-v13.apk. Count it up for each file
-const BYGG=27;
+const BYGG=28;
 // The report for the clinic: what the app has, and what it is doing now
 let RP=null,RD=30;const rd=t=>new Date(t).toLocaleDateString('nb-NO',{day:'numeric',month:'short',year:'numeric'}),rapportNaa=async(a,jobb)=>{const f=RP;if(jobb){RP={...RP,jobb};if(cur==='rapport')redo()}const s=await kall('rapport',a);RP=s.ok?{...f,jobb:null,...s}:{...f,jobb:null};if(!s.ok)toast(s.msg||'Det gikk ikke. Prøv igjen.');if(cur==='rapport')redo();return s.ok};
 Object.assign(T,{

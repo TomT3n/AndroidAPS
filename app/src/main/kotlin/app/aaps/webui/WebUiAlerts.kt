@@ -270,6 +270,11 @@ class WebUiAlerts(
         }
         // Version 23: the pod beeps itself, and the phone shows a card for the answer. A choice of the user stays
         POD_REMINDERS.filter { chosenFor(it, alerts.choices.value) == AlertChoice.RING }.forEach { alerts.setOwnChoice(it, AlertChoice.SILENT) }
+        // Version 28: a pod that is missing comes back every hour, unless the user changed how it rings
+        if (homePrefs.alertStandard < 4) CoreAlert.NO_ACTIVE_POD.let { kind ->
+            val standard = AlertDefaults.all[kind]?.signal
+            if (alerts.signals.value[kind.id].let { it == null || it == standard?.copy(reminderMinutes = 0) }) alerts.setSignal(kind, standard)
+        }
         homePrefs.alertStandard = STANDARD
     }
 
@@ -278,7 +283,7 @@ class WebUiAlerts(
     private companion object {
 
         /** One more when the standard changes, so every phone takes it one time. */
-        const val STANDARD = 3
+        const val STANDARD = 4
 
         /** The pod beeps for them while the insulin goes on. The last hour is not here: the phone rings for that too. */
         val POD_REMINDERS = listOf(OmnipodAlertKind.LOW_RESERVOIR, OmnipodAlertKind.POD_EXPIRES, OmnipodAlertKind.EXPIRY_REMINDER)
