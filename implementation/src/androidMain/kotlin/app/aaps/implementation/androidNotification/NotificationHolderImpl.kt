@@ -74,6 +74,7 @@ class NotificationHolderImpl(
             .setLargeIcon(BitmapFactory.decodeResource(context.resources, iconsProvider.getIcon()))
             .setContentTitle(rh.gs(app.aaps.core.ui.R.string.loading))
             .setContentIntent(openAppIntent())
+            .standAlone(context)
             .build()
     }
 

@@ -73,7 +73,7 @@ class AndroidSystemNotificationPlatform(
     }
 
     /**
-     * Five outcomes, and the whole reason this method takes the notification rather than a few
+     * Six outcomes, and the whole reason this method takes the notification rather than a few
      * chosen fields:
      * 1. the card of an alert that rings, or that the user answered, is not shown here. While it rings it has a
      *    notification of its own, with its buttons, from `AndroidAlertPlatform`: an alarm is in one place at a time
@@ -86,13 +86,16 @@ class AndroidSystemNotificationPlatform(
      *    with actions is answered in the app, not from the tray. The card of an alert that does not ring
      *    on this phone is shown with no sound, because the alert core owns its sound.
      * 4. the queue's own notice that Bluetooth is off is never shown here: it said the same as the panel and the alert.
-     * 5. otherwise nothing is shown at all, which is a legitimate outcome here.
+     * 5. an answer to what the user just did in the app ([CONFIRMATIONS]) is never shown here, only in the app: the
+     *    notifications of the phone are for what the user may not have noticed (decided 2027-01-01).
+     * 6. otherwise nothing is shown at all, which is a legitimate outcome here.
      */
     override fun show(notification: AapsNotification, title: String) {
         ensureStarted()
         if (notification.alertCard?.inSystemTray == false) return
         // The panel says it already, and the alert `CoreAlert.BLUETOOTH_OFF` rings for it after a minute
         if (notification.id == NotificationId.BLUETOOTH_NOT_ENABLED) return
+        if (notification.id in CONFIRMATIONS && notification.sound == null) return
         if (notification.level == NotificationLevel.URGENT && notification.sound != null) {
             alarmNotificationManager().postSilentAlarmNotification(
                 notificationKey = notification.instanceKey,
@@ -235,6 +238,9 @@ class AndroidSystemNotificationPlatform(
     }
 
     private companion object {
+
+        /** Each comes only when something the user did went well. What failed has other ids. */
+        val CONFIRMATIONS = setOf(NotificationId.PROFILE_SET_OK, NotificationId.IMPORTED_INSULIN_ADDED)
 
         /**
          * Was `alertID` carrying a `NotificationId` ordinal. The registry dismisses by instance now,

@@ -23,6 +23,7 @@ import app.aaps.core.data.configuration.Constants
 import app.aaps.core.data.model.BS
 import app.aaps.core.data.model.GV
 import app.aaps.core.data.model.TrendArrow
+import app.aaps.implementation.androidNotification.standAlone
 import app.aaps.webui.WebUiPrefs
 import app.aaps.webui.WebUiRules
 import app.aaps.webui.WebUiText
@@ -59,6 +60,7 @@ class HomePanel(private val context: Context, private val prefs: WebUiPrefs) {
         builder.setVisibility(if (prefs.panelOnLockScreen) Notification.VISIBILITY_PUBLIC else Notification.VISIBILITY_SECRET)
         if (prefs.panelNumber && !(screenOff && prefs.panelOnLockScreen) && content.value != null) builder.setSmallIcon(IconCompat.createWithBitmap(number(value, late)))
         if (screenOff && prefs.panelOnLockScreen) return alwaysOn(builder, value, beside, active, content, late)
+        builder.standAlone(context)
         builder.setStyle(NotificationCompat.DecoratedCustomViewStyle())
         fun views(layout: Int) = RemoteViews(context.packageName, layout).apply {
             setTextViewText(R.id.value, value)

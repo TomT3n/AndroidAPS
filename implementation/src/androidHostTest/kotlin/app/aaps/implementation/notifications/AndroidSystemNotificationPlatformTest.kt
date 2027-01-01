@@ -98,6 +98,19 @@ class AndroidSystemNotificationPlatformTest {
         assertThat(shadowOf(context.getSystemService(Context.NOTIFICATION_SERVICE) as AndroidNotificationManager).size()).isEqualTo(0)
     }
 
+    /** The notifications of the phone are for what the user may not have noticed (2027-01-01). */
+    @Test
+    fun `the answer to what the user did stays in the app, and a profile that was refused is shown`() {
+        whenever(preferences.get(BooleanKey.AlertCardsInNotificationBar)).thenReturn(true)
+        val shown = shadowOf(context.getSystemService(Context.NOTIFICATION_SERVICE) as AndroidNotificationManager)
+
+        sut.show(notification(NotificationLevel.INFO, id = NotificationId.PROFILE_SET_OK), "Info")
+        assertThat(shown.size()).isEqualTo(0)
+
+        sut.show(notification(NotificationLevel.NORMAL, id = NotificationId.INVALID_PROFILE_NOT_ACCEPTED), "Info")
+        assertThat(shown.size()).isEqualTo(1)
+    }
+
     @Test
     fun `an urgent alarm carrying a sound is posted silently`() {
         // The ramping audio belongs to AlarmSoundPlayer, so the tray entry must not make noise of its

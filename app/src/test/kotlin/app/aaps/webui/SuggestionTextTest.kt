@@ -98,5 +98,12 @@ class SuggestionTextTest {
         assertThat(checkNotNull(SuggestionText.facts(run("IOB 7.1 > max_iob 7.0, temp"))).mostActive).isEqualTo(7.0)
         assertThat(checkNotNull(SuggestionText.facts(run("Eventual BG 9,0 >= 6,7, "))).limit).isNull()
         assertThat(reason(checkNotNull(SuggestionText.facts(run("BG data is too old", early = true))))).startsWith("Sensorverdien")
+
+        // The notification of the phone says the same as the page, but these words do not cover a dose
+        val stop = run("minGuardBG −7,8 < 4,5")
+        assertThat(SuggestionText.sentence(stop)).isEqualTo("Stopp basalen i 2 timer. Du har 12,4 E aktivt insulin og ingen aktive karbohydrater. Blodsukkeret kan falle under 4,5.")
+        whenever(checkNotNull(stop.constraintsProcessed).isBolusRequested).thenReturn(true)
+        assertThat(SuggestionText.sentence(stop)).isNull()
+        assertThat(SuggestionText.sentence(Loop.LastRun())).isNull()
     }
 }

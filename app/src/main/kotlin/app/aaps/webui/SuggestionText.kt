@@ -59,6 +59,13 @@ object SuggestionText {
         )
     }
 
+    /** What and why in one text, or null when a dose is part of the suggestion: the words here are only about the basal. */
+    fun sentence(run: Loop.LastRun): String? {
+        if (run.constraintsProcessed?.isBolusRequested == true) return null
+        val facts = facts(run) ?: return null
+        return listOf(title(facts) + ".", reason(facts)).filter { it.isNotEmpty() }.joinToString(" ")
+    }
+
     fun title(facts: Facts): String {
         val rate = "${WebUiText.number(facts.rate, 2)} E/t"
         val time = duration(facts.minutes)

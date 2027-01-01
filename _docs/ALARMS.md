@@ -52,7 +52,7 @@ WARNING alert had two entries there, its chime and its card.
 | Alarm: standard, bolus error, error, urgent, eat reminder | `AlarmNotificationManager` (one per `AlarmSound`, in one group) | HIGH | Sounding cards and alerts |
 | Alarm silent, silent urgent | `AlarmNotificationManager` | HIGH | The same, while Do Not Disturb is on and its override is off (`DoNotDisturbRule`) |
 | Ongoing | `NotificationHolderImpl` | HIGH | The foreground service and the status notification |
-| Loop, loop silent | `AndroidLoopNotifier` | HIGH | The open-loop suggestion |
+| Loop, loop silent | `AndroidLoopNotifier` (in `:app`) | HIGH | The open-loop suggestion |
 | Eat reminder | `AndroidEatReminderAlarm` | LOW | The countdown |
 | Insight alert | `InsightPlugin` | HIGH | Insight's own alerts |
 | Watch: phone alarm (and silent), bolus progress (and silent), open loop, eat reminder (and silent), the service | The wear module | HIGH or LOW | On the watch |
