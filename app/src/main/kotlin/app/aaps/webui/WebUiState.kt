@@ -395,8 +395,9 @@ class WebUiState(
         }
         putJsonObject("sug") {
             put("i", run.lastAPSRun)
-            put("t", if (result.duration == 0) "Tilbake til vanlig basal" else "Basal ${WebUiText.number(result.rate, 2)} E/t i ${result.duration} min")
-            put("w", result.reason)
+            val facts = SuggestionText.facts(run)
+            put("t", facts?.let(SuggestionText::title).orEmpty())
+            put("w", facts?.let(SuggestionText::reason).orEmpty())
         }
     }
 
