@@ -169,6 +169,41 @@ internal class ImportViewModelTest {
     }
 
     @Test
+    fun `a backup without a password opens by itself`() = runTest(testDispatcher) {
+        val prefsFile = PrefsFile("backup.json", "", emptyMap())
+        val opened = ImportDecryptResult.Success(Prefs(mapOf("k" to "v"), mutableMapOf()), importOk = true, importPossible = true)
+        whenever(importExportPrefs.decryptImportFile(prefsFile, ImportExportPrefs.NO_PASSWORD)).thenReturn(opened)
+
+        sut.selectFile(ImportFileItem(prefsFile, ImportSource.LOCAL))
+        advanceUntilIdle()
+
+        val review = sut.importStep.value as ImportStep.Review
+        assertThat(review.decryptResult).isEqualTo(opened)
+        assertThat(review.isProcessing).isFalse()
+    }
+
+    @Test
+    fun `an older backup still asks for its password, and opens with it`() = runTest(testDispatcher) {
+        val prefsFile = PrefsFile("backup.json", "", emptyMap())
+        val opened = ImportDecryptResult.Success(Prefs(mapOf("k" to "v"), mutableMapOf()), importOk = true, importPossible = true)
+        whenever(importExportPrefs.isMasterPasswordSet()).thenReturn(true)
+        whenever(importExportPrefs.decryptImportFile(prefsFile, ImportExportPrefs.NO_PASSWORD)).thenReturn(ImportDecryptResult.WrongPassword)
+        whenever(importExportPrefs.decryptImportFile(prefsFile, "old")).thenReturn(opened)
+
+        sut.selectFile(ImportFileItem(prefsFile, ImportSource.LOCAL))
+        advanceUntilIdle()
+        val asks = sut.importStep.value as ImportStep.Review
+        assertThat(asks.decryptResult).isNull()
+        assertThat(asks.isProcessing).isFalse()
+        assertThat(asks.needsDecryptionPassword).isFalse()
+
+        sut.onMasterPasswordChanged("old")
+        sut.decrypt()
+        advanceUntilIdle()
+        assertThat((sut.importStep.value as ImportStep.Review).decryptResult).isEqualTo(opened)
+    }
+
+    @Test
     fun `onMasterPasswordChanged is a no-op while step is Idle`() {
         sut.onMasterPasswordChanged("secret")
         assertThat(sut.importStep.value).isEqualTo(ImportStep.Idle)
@@ -283,8 +318,6 @@ internal class ImportViewModelTest {
         whenever(importExportPrefs.previewImport(any(), any())).thenReturn(ImportExportPrefs.ImportOutcome())
 
         sut.selectFile(ImportFileItem(prefsFile, ImportSource.LOCAL))
-        sut.onMasterPasswordChanged("pw")
-        sut.decrypt()
         advanceUntilIdle()
 
         sut.confirmImport()

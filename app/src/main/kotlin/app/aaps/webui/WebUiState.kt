@@ -15,7 +15,6 @@ import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.insulin.InsulinManager
 import app.aaps.core.interfaces.iob.GlucoseStatusProvider
 import app.aaps.core.interfaces.iob.IobCobCalculator
-import app.aaps.core.interfaces.maintenance.ImportExportPrefs
 import app.aaps.core.interfaces.notifications.NotificationId
 import app.aaps.core.interfaces.notifications.NotificationLevel
 import app.aaps.core.interfaces.notifications.NotificationManager
@@ -81,7 +80,6 @@ class WebUiState(
     private val alerts: Alerts,
     private val ownSounds: OwnSounds,
     private val insulinManager: InsulinManager,
-    private val importExportPrefs: ImportExportPrefs,
     private val pluginPermissions: PluginPermissions,
     private val objectives: Objectives,
     private val objectiveProgress: ObjectiveProgress,
@@ -233,7 +231,7 @@ class WebUiState(
                 put("enkel", homePrefs.panelSimple); put("graf", homePrefs.panelGraph); put("endring", homePrefs.panelChange); put("aktivt", homePrefs.panelActive)
                 put("basal", homePrefs.panelBasal); put("tall", homePrefs.panelNumber); put("laas", homePrefs.panelOnLockScreen)
             }
-            putJsonObject("kopi") { put("mp", importExportPrefs.isMasterPasswordSet()); put("ny", homePrefs.backupDue) }
+            putJsonObject("kopi") { put("ny", homePrefs.backupDue) }
             putJsonObject("bil") { put("vis", homePrefs.carTile); put("hold", homePrefs.carHold) }
             putJsonArray("sys") {
                 val missing = pluginPermissions.collectMissingPermissions().map { it.permissions.toSet() }.toSet()

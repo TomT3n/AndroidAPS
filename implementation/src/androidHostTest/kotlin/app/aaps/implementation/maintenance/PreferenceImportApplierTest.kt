@@ -98,6 +98,16 @@ class PreferenceImportApplierTest {
         verify(preferences).reloadFromStore()
     }
 
+    /** A backup without a password has no master password in it. The one of this phone stays. */
+    @Test fun `what the file does not have stays as it is`() = runTest {
+        store.putString(StringKey.ProtectionMasterPassword.key, "hash")
+        store.putBoolean(BooleanKey.GeneralSimpleMode.key, true)
+
+        sut().apply(prefs(BooleanKey.GeneralSimpleMode.key to "false"), keepPumpSettings = false)
+
+        assertThat(store.getString(StringKey.ProtectionMasterPassword.key, "")).isEqualTo("hash")
+    }
+
     @Test fun `an unchanged value is not written at all`() = runTest {
         store.putBoolean(BooleanKey.GeneralSimpleMode.key, false)
 

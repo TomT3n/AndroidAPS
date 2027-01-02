@@ -334,8 +334,16 @@ class ImportViewModel(
             fileSource = item.source,
             // No local master password → skip the "try master password first" optimization
             // and ask for the file's decryption password directly.
-            needsDecryptionPassword = !importExportPrefs.isMasterPasswordSet()
+            needsDecryptionPassword = !importExportPrefs.isMasterPasswordSet(),
+            isProcessing = true
         )
+        // A backup that was made without a password opens by itself. Any other asks for its password
+        viewModelScope.launch {
+            val result = withContext(applyDispatcher) { importExportPrefs.decryptImportFile(item.prefsFile, ImportExportPrefs.NO_PASSWORD) }
+            val current = importStep.value as? ImportStep.Review ?: return@launch
+            if (current.file != item.prefsFile) return@launch
+            _importStep.value = current.copy(isProcessing = false, decryptResult = result.takeIf { it is ImportDecryptResult.Success })
+        }
     }
 
     fun onMasterPasswordChanged(pw: String) {

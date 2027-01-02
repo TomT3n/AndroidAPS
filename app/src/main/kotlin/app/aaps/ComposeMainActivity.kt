@@ -654,7 +654,6 @@ class ComposeMainActivity : MetroAppCompatActivity() {
                 "mal"      -> openPlugin(navController) { it is ObjectivesPlugin }
                 "tidepool" -> openPlugin(navController) { it is TidepoolPlugin }
                 "import"   -> navController.navigate(AppRoute.ImportSettings.createRoute(ImportSource.LOCAL.name))
-                "passord"  -> navController.navigate(AppRoute.Preferences.route)
                 "varsler"  -> phoneSettings(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
                 "ikkeforstyrr" -> phoneSettings(Intent(Settings.ACTION_ZEN_MODE_PRIORITY_SETTINGS))
                 "volum"    -> phoneSettings(Intent(Settings.ACTION_SOUND_SETTINGS))

@@ -67,6 +67,15 @@ interface ImportExportPrefs {
 
     // Compose export support — discrete steps, no UI
 
+    companion object {
+
+        /**
+         * For a backup that the user does not want to lock. The file has the usual format and its checks for damage, but
+         * this word is public, so anybody who has the file can read it. The master password is not in such a file.
+         */
+        const val NO_PASSWORD = "no-password"
+    }
+
     /** Check if master password has been configured */
     fun isMasterPasswordSet(): Boolean
 
@@ -76,7 +85,7 @@ interface ImportExportPrefs {
     /** Prepare export file and check for cached password. Returns null if file creation fails. */
     fun prepareExport(): ExportPreparation?
 
-    /** Execute the actual export with the given password. Returns per-destination results. */
+    /** Execute the actual export with the given password, or [NO_PASSWORD]. Returns per-destination results. */
     suspend fun executeExport(password: String): ExportResult
 
     /** Cache the password for future exports. Returns the (possibly transformed) password to use. */

@@ -484,6 +484,9 @@ internal fun ImportReviewContent(
     val focusManager = LocalFocusManager.current
     val successResult = state.decryptResult as? ImportDecryptResult.Success
     val canImport = successResult != null && successResult.importPossible
+    // Not while the file is tried without a password, and not when that opened it
+    val hasPassword = state.masterPassword.isNotEmpty() || state.decryptionPassword.isNotEmpty()
+    val asksForPassword = hasPassword || !state.isProcessing && successResult == null
 
     Scaffold(
         topBar = {
@@ -536,7 +539,7 @@ internal fun ImportReviewContent(
             // Master password (shown only if user has a local master password — we try it first
             // as a shortcut for "importing your own backup". No local master pw → skip straight
             // to the decryption password field below.)
-            if (!state.needsDecryptionPassword) {
+            if (!state.needsDecryptionPassword && asksForPassword) {
                 OutlinedTextField(
                     value = state.masterPassword,
                     onValueChange = onMasterPasswordChanged,
@@ -576,7 +579,7 @@ internal fun ImportReviewContent(
 
             // Decryption password (progressive disclosure)
             AnimatedVisibility(
-                visible = state.needsDecryptionPassword,
+                visible = state.needsDecryptionPassword && asksForPassword,
                 enter = expandVertically(),
                 exit = shrinkVertically()
             ) {

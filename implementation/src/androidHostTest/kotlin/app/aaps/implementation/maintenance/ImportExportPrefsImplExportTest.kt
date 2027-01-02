@@ -5,6 +5,7 @@ import app.aaps.core.interfaces.db.PersistenceLayer
 import app.aaps.core.interfaces.maintenance.CloudStorageProvider
 import app.aaps.core.interfaces.maintenance.ExportResult
 import app.aaps.core.interfaces.maintenance.FileListProvider
+import app.aaps.core.interfaces.maintenance.ImportExportPrefs
 import app.aaps.core.interfaces.maintenance.Prefs
 import app.aaps.core.interfaces.protection.ExportPasswordDataStore
 import app.aaps.core.interfaces.sharedPreferences.KeyValueStore
@@ -30,6 +31,7 @@ import org.mockito.Mock
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.doSuspendableAnswer
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -150,6 +152,29 @@ class ImportExportPrefsImplExportTest : TestBaseWithProfile() {
         val prefs = argumentCaptor<Prefs>()
         verify(encryptedPrefsFormat).savePreferences(any(), prefs.capture(), any())
         return prefs.firstValue.metadata[PrefsMetadataKeyImpl.DEVICE_NAME]?.value
+    }
+
+    // ----- A backup without a password -----
+
+    /** Everybody can read such a file, so the master password must not be in it. All else is, as in a locked one. */
+    @Test
+    fun aBackupWithoutAPassword_hasAllButTheMasterPassword() = runTest {
+        assertThat(exported(ImportExportPrefs.NO_PASSWORD)).containsExactly("other", "1")
+        assertThat(exported(PASSWORD)).containsExactly("other", "1", StringKey.ProtectionMasterPassword.key, "hash")
+    }
+
+    private suspend fun exported(password: String): Map<String, String> {
+        whenever(preferences.get(StringKey.GeneralInstanceName)).thenReturn("")
+        whenever(config.VERSION_NAME).thenReturn("4.1.0")
+        whenever(config.FLAVOR).thenReturn("full")
+        whenever(config.currentDeviceModelString).thenReturn("model")
+        whenever(sp.getAll()).thenReturn(mapOf("other" to 1, StringKey.ProtectionMasterPassword.key to "hash"))
+        whenever(preferences.isExportableKey(any())).thenReturn(true)
+        sut.prepareExport()
+        assertThat(sut.executeExport(password).localSuccess).isTrue()
+        val prefs = argumentCaptor<Prefs>()
+        verify(encryptedPrefsFormat).savePreferences(any(), prefs.capture(), eq(password))
+        return prefs.firstValue.values
     }
 
     // ----- The unattended export (#5796) -----

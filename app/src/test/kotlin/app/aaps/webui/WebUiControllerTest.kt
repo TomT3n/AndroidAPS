@@ -4,6 +4,10 @@ import app.aaps.core.data.model.BS
 import app.aaps.core.data.model.GV
 import app.aaps.core.data.model.ICfg
 import app.aaps.core.data.model.IDs
+import app.aaps.core.interfaces.maintenance.ImportExportPrefs
+import app.aaps.core.interfaces.maintenance.ExportResult
+import app.aaps.core.interfaces.maintenance.ExportPreparation
+import app.aaps.core.interfaces.maintenance.ExportDestination
 import app.aaps.core.interfaces.maintenance.PrefsFile
 import app.aaps.core.interfaces.maintenance.PrefsFileInfo
 import app.aaps.core.interfaces.bolus.BatchAction
@@ -77,11 +81,12 @@ class WebUiControllerTest : TestBase() {
 
     private val reminder: PodReminder = mock()
     private val settings: Preferences = mock()
+    private val backups: ImportExportPrefs = mock()
 
     private fun controller(pods: Set<PodControl>) = WebUiController(
         state = mock(), executor = executor, bolusWizard = { mock() }, persistenceLayer = persistence, iobCobCalculator = mock(), profileFunction = profiles, profileRepository = mock(), profileUtil = mock(),
         loop = mock(), commandQueue = queue, bolusProgressData = progress, splitDose = split, activePlugin = mock(), notificationManager = mock(), alerts = mock(), alertSettings = mock(),
-        sources = sources, alarmReach = mock(), foodTable = mock(), reports = mock(), insulinManager = mock(), importExportPrefs = mock(), iconSwitcher = mock(), homePrefs = prefs, uel = mock(),
+        sources = sources, alarmReach = mock(), foodTable = mock(), reports = mock(), insulinManager = mock(), importExportPrefs = backups, iconSwitcher = mock(), homePrefs = prefs, uel = mock(),
         panel = mock(), podGuard = mock(), podReminder = reminder, ownSounds = mock(), objectiveProgress = mock(), forecast = mock(), carTile = mock(), backupFiles = files, preferences = settings, rxBus = mock(), dateUtil = dateUtil, aapsLogger = aapsLogger, appScope = CoroutineScope(Dispatchers.Default), podControls = pods
     )
 
@@ -129,6 +134,15 @@ class WebUiControllerTest : TestBase() {
         whenever(files.listPreferenceFiles()).thenReturn(mutableListOf(PrefsFile("new.json", "locked", emptyMap()), PrefsFile("old.json", "older", emptyMap())))
         assertThat(call("kopiut", "{}").isOk()).isTrue()
         verify(host).share("new.json", "locked")
+    }
+
+    @Test
+    fun `a backup is made without asking for a password`() = runBlocking<Unit> {
+        whenever(backups.prepareExport()).thenReturn(ExportPreparation("new.json", null, ExportDestination.LOCAL, null))
+        whenever(backups.executeExport(ImportExportPrefs.NO_PASSWORD)).thenReturn(ExportResult(localSuccess = true, cloudSuccess = null))
+        assertThat(call("kopi", "{}").isOk()).isTrue()
+        whenever(backups.executeExport(ImportExportPrefs.NO_PASSWORD)).thenReturn(ExportResult(localSuccess = false, cloudSuccess = null))
+        assertThat(call("kopi", "{}").isOk()).isFalse()
     }
 
     @Test

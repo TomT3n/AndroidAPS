@@ -170,7 +170,7 @@ class WebUiStateTest : TestBase() {
         whenever(names.gs(any<TextRef>())).thenReturn("Tillatelse")
         val sut = WebUiState(
             persistenceLayer = persistence, iobCobCalculator = iob, glucoseStatusProvider = mock(), trendCalculator = mock(), profileFunction = profiles, profileRepository = repository, loop = loop,
-            activePlugin = active, commandQueue = mock(), bolusProgressData = progress, splitDose = split, notificationManager = messages, alertSettings = alertRows, alerts = alerts, ownSounds = mock(), insulinManager = insulins, importExportPrefs = mock(),
+            activePlugin = active, commandQueue = mock(), bolusProgressData = progress, splitDose = split, notificationManager = messages, alertSettings = alertRows, alerts = alerts, ownSounds = mock(), insulinManager = insulins,
             pluginPermissions = permissions, objectives = objectives, objectiveProgress = mock(), forecast = forecast, iconSwitcher = icons, homePrefs = home, sources = sources, alarmReach = reach, hardLimits = limits, preferences = preferences, config = config,
             dateUtil = dateUtil, rh = names, podControls = setOf(pod)
         )

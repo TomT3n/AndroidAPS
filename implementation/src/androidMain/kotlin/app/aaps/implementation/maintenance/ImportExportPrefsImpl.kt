@@ -390,6 +390,8 @@ class ImportExportPrefsImpl(
         try {
             val entries: MutableMap<String, String> = mutableMapOf()
             for ((key, value) in sp.getAll()) {
+                // The user may use the same password elsewhere, and everybody can read this file
+                if (password == ImportExportPrefs.NO_PASSWORD && key == StringKey.ProtectionMasterPassword.key) continue
                 if (preferences.isExportableKey(key))
                     entries[key] = value.toString()
                 // The name only: a key is kept out of the export because it is a secret (a password, a token, a

@@ -354,7 +354,7 @@ class WebUiController(
         "ikon"     -> AppIcon.entries.firstOrNull { it.name == a.text("v") }?.let { iconSwitcher.choose(it); ok() } ?: no("Ukjent ikon.")
         "panel"    -> togglePanel(a.text("k"))
         "laas"     -> lock(a.text("v"), host)
-        "kopi"     -> backup(a.text("p"))
+        "kopi"     -> backup()
         "kopiut"   -> shareBackup(host)
         "kalibrer" -> calibrate(a.getValue("a").jsonPrimitive.double)
         "bil"      -> {
@@ -1146,16 +1146,16 @@ class WebUiController(
         return ok()
     }
 
-    private suspend fun backup(password: String): JsonObject {
-        if (!importExportPrefs.isMasterPasswordCorrect(password)) return no("Passordet er feil.")
+    /** Without a password: the user does not want to write or remember one (2027-01-02). */
+    private suspend fun backup(): JsonObject {
         importExportPrefs.prepareExport() ?: return no("Velg mappe for kopier under Systemsjekk først.")
-        val result = importExportPrefs.executeExport(password)
+        val result = importExportPrefs.executeExport(ImportExportPrefs.NO_PASSWORD)
         if (result.localSuccess != true && result.cloudSuccess != true) return no("Kopien ble ikke lagret.")
         homePrefs.backupDue = false
         return ok()
     }
 
-    /** The newest backup, to a place outside the phone that the user picks. It is locked with the master password. */
+    /** The newest backup, to a place outside the phone that the user picks. */
     private suspend fun shareBackup(host: Host): JsonObject {
         val newest = withContext(Dispatchers.IO) { backupFiles.listPreferenceFiles().firstOrNull() } ?: return no("Lag en kopi først.")
         host.share(newest.name, newest.content)

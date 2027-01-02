@@ -1,5 +1,6 @@
 package app.aaps.implementation.maintenance.formats
 
+import app.aaps.core.interfaces.maintenance.ImportExportPrefs
 import app.aaps.core.interfaces.maintenance.PrefMetadata
 import app.aaps.core.interfaces.maintenance.Prefs
 import app.aaps.core.interfaces.protection.SecureEncrypt
@@ -84,6 +85,22 @@ class PrefsFormatCodecTest {
         val prefs = sut.decode(upperCased, "sikret")
 
         assertEquals(mapOf("key1" to "A", "keyB" to "2"), prefs.values)
+    }
+
+    /** The user does not write a password, and the file still tells when it is damaged. */
+    @Test
+    fun `a backup without a password opens by itself and a damaged one does not`() {
+        val values = mapOf("key1" to "A", "keyB" to "2")
+        val file = sut.encode(Prefs(values, mutableMapOf()), ImportExportPrefs.NO_PASSWORD)
+        val opened = sut.decode(file, ImportExportPrefs.NO_PASSWORD)
+        assertEquals(values, opened.values)
+        assertEquals(PrefsStatusImpl.OK, opened.metadata[PrefsMetadataKeyImpl.ENCRYPTION]?.status)
+
+        val at = file.indexOf("\"content\":") + 40
+        val damaged = file.replaceRange(at, at + 1, if (file[at] == 'A') "B" else "A")
+        val refused = sut.decode(damaged, ImportExportPrefs.NO_PASSWORD)
+        assertTrue(refused.values.isEmpty())
+        assertEquals(PrefsStatusImpl.ERROR, refused.metadata[PrefsMetadataKeyImpl.ENCRYPTION]?.status)
     }
 
     /** A typo is an ordinary event, so it is an answer with a reason on it and never an exception. */
